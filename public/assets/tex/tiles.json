@@ -77,12 +77,12 @@
    4.05
   ],
   "baseColor": [
-   0.918,
-   0.724,
-   0.458
+   0.7043,
+   0.5319,
+   0.328
   ],
   "metalness": 1.0,
-  "roughness": 0.535,
+  "roughness": 0.464,
   "maps": {
    "diff": "bronze_diff.webp",
    "nor": "bronze_nor.webp",
@@ -95,12 +95,12 @@
    4.05
   ],
   "baseColor": [
-   0.7677,
-   0.5902,
-   0.368
+   0.5901,
+   0.4306,
+   0.26
   ],
   "metalness": 0.96,
-  "roughness": 0.688,
+  "roughness": 0.554,
   "maps": {
    "diff": "bronzeDark_diff.webp",
    "nor": "bronzeDark_nor.webp",
@@ -113,7 +113,7 @@
    9.0
   ],
   "baseColor": [
-   0.7912,
+   0.7913,
    0.6656,
    0.4922
   ],
@@ -131,7 +131,7 @@
    9.0
   ],
   "baseColor": [
-   0.6231,
+   0.6232,
    0.5155,
    0.3641
   ],
@@ -419,9 +419,9 @@
    1.0
   ],
   "baseColor": [
-   0.7061,
-   0.5834,
-   0.4375
+   0.6228,
+   0.4528,
+   0.2866
   ],
   "metalness": 0.0,
   "roughness": 0.92,
@@ -709,5 +709,23 @@
   },
   "woven": "woven_screen"
  },
- "_note": "Tile sizes in cubits, UVs in cubits, wood grain runs along V. Linear colour = sRGB map x baseColor, roughness = map x roughness. Normal maps are OpenGL (+Y up)."
+ "_note": "Tile sizes in cubits, UVs in cubits, wood grain runs along V. Linear colour = sRGB map x baseColor, roughness = map x roughness. Normal maps are OpenGL (+Y up).",
+ "charred": {
+  "tile": [
+   1.6,
+   1.6
+  ],
+  "baseColor": [
+   0.3261,
+   0.3093,
+   0.2856
+  ],
+  "metalness": 0.0,
+  "roughness": 0.869,
+  "maps": {
+   "diff": "charred_diff.webp",
+   "nor": "charred_nor.webp",
+   "rough": "charred_rough.webp"
+  }
+ }
 }

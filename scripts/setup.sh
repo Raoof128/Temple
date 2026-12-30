@@ -15,5 +15,5 @@ command -v python3.13 >/dev/null || { echo "Install Python 3.13 first (macOS: br
 [ -d .venv ] || python3.13 -m venv .venv
 .venv/bin/pip install -r studio/requirements.txt
 python3.13 studio/pack.py unpack
-[ -f studio/fetch_all.sh ] && PYTHON=.venv/bin/python bash studio/fetch_all.sh
+sh studio/fetch_all.sh "$PWD/.venv/bin/python"
 echo; echo "Studio is ready. Start with: source .venv/bin/activate"

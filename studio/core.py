@@ -98,6 +98,12 @@ def save_asset(name, objects, replaces, notes=""):
 def load_asset(name, material=None):
     with bpy.data.libraries.load(str(ASSETS / f"{name}.blend"), link=False) as (src, dst): dst.collections = [name]
     col = dst.collections[0]; bpy.context.scene.collection.children.link(col)
+    for d in [*bpy.data.volumes, *(i for i in bpy.data.images if not i.packed_file)]:  # saved on another computer: look in our own work folder
+        old = d.filepath.replace("\\", "/")
+        if "/work/" in old and not pathlib.Path(bpy.path.abspath(old)).exists():
+            new = WORK / old.split("/work/")[-1]
+            if new.exists(): d.filepath = str(new)
+            else: print(f"[asset] {name}: missing file {new}", file=sys.stderr)
     if material:  # any material that carries a library name is swapped for the shared one
         for o in col.all_objects:
             for s in o.material_slots:

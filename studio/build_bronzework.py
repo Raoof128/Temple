@@ -44,9 +44,9 @@ def rivets(pts, nrm, r=.026, h=.013, seed=0):
 def sheet(w, h, th, seed, dent=.010, cuts=14):
     """Beaten sheet standing in XZ, front face towards -Y, buckled a little between its fixings."""
     nu, nv = max(2, n_(cuts * w / max(w, h), 3)), max(2, n_(cuts * h / max(w, h), 3)); u, v = np.meshgrid(np.linspace(-w / 2, w / 2, nu + 1), np.linspace(-h / 2, h / 2, nv + 1)); e = np.minimum(w / 2 - np.abs(u), h / 2 - np.abs(v)); k = smoothstep(e, 0, min(w, h) * .3)
-    q = np.stack([u, v, 0 * u + seed * 3.7], -1); d = dent * (vnoise(q, 1.5, seed, 2) * 1.2 + .25 * vnoise(q, 5, seed + 3)) * k; f = np.stack([u, -th / 2 - d, v], -1); b = .006; ring = []
+    q = np.stack([u, v, 0 * u + seed * 3.7], -1); d = dent * (.35 if WEB() else 1) * (vnoise(q, 1.5, seed, 2) * 1.2 + .25 * vnoise(q, 5, seed + 3)) * k; f = np.stack([u, -th / 2 - d, v], -1); b = .006; ring = []
     # front with rolled edge, then the sides back to the body
-    X = f; o = P.surf(X, np.stack([u + seed * 1.3, v], -1), sharp=0); me = o.data
+    X = f; o = P.surf(X, np.stack([u + seed * 1.31, v + seed * 2.17], -1), sharp=0); me = o.data
     idx = lambda i, j: i * (nu + 1) + j; loop = [idx(0, j) for j in range(nu + 1)] + [idx(i, nu) for i in range(1, nv + 1)] + [idx(nv, j) for j in range(nu - 1, -1, -1)] + [idx(i, 0) for i in range(nv - 1, 0, -1)]; L = f.reshape(-1, 3)[loop]; c = np.sign(L) * [1, 0, 1]; r1 = L + np.stack([np.where(np.abs(np.abs(L[:, 0]) - w / 2) < 1e-6, np.sign(L[:, 0]) * b, 0), 0 * L[:, 0] + b, np.where(np.abs(np.abs(L[:, 2]) - h / 2) < 1e-6, np.sign(L[:, 2]) * b, 0)], 1); r2 = r1.copy(); r2[:, 1] = th / 2
     per = np.linspace(0, 2 * (w + h), len(L) + 1); sk = P.surf(np.array([L, r1, r2]), np.stack(np.meshgrid(per, [0, .01, .03]), -1), True, sharp=0); o = P.join([o, sk]); P.clean(o, 1e-5)
     if sum(p.normal.y * p.area for p in o.data.polygons) > 0: o.data.flip_normals()
@@ -54,9 +54,9 @@ def sheet(w, h, th, seed, dent=.010, cuts=14):
 
 def horn(root, h, lean, z0, e, seed=0):
     """Corner of the altar drawn up into a horn, one with the body. Built for the (+x, +y) corner whose outer faces stand at x = y = e."""
-    k, m = n_(26, 10), n_(9, 4); X = []
+    k, m = n_(26, 8), n_(9, 3); X = []
     for t in np.linspace(0, 1, k):
-        w = root * (.13 + .87 * (1 - t) ** 1.25 * (1 - .12 * math.sin(pi * t))) + root * .45 * math.exp(-t / .045); out = e + lean * t ** 2.2; s = np.linspace(-1, 1, m * 2, endpoint=False); q = np.array([(u, -1) for u in s] + [(1, u) for u in s] + [(-u, 1) for u in s] + [(-1, -u) for u in s]); n = np.linalg.norm(q, axis=1)[:, None]; rn = .16 + .45 * t; q = q * (1 - rn) + q / n * rn; X.append(np.column_stack([out - w / 2 + q[:, 0] * w / 2, out - w / 2 + q[:, 1] * w / 2, np.full(len(q), z0 + h * t)]))
+        w = root * (.25 + .75 * (1 - t) ** 1.15 * (1 - .12 * math.sin(pi * t))) + root * .16 * math.exp(-t / .035); out = e + lean * t ** 2.2; s = np.linspace(-1, 1, m * 2, endpoint=False); q = np.array([(u, -1) for u in s] + [(1, u) for u in s] + [(-u, 1) for u in s] + [(-1, -u) for u in s]); n = np.linalg.norm(q, axis=1)[:, None]; rn = .16 + .55 * t; q = q * (1 - rn) + q / n * rn; X.append(np.column_stack([out - w / 2 + q[:, 0] * w / 2, out - w / 2 + q[:, 1] * w / 2, np.full(len(q), z0 + h * t)]))
     X = np.array(X); tip = X[-1].mean(0); X = np.concatenate([X, [tip + (X[-1] - tip) * f + [0, 0, d * root] for f, d in ((.8, .03), (.45, .055), (.1, .062))]]); o = P.surf(X, np.stack(np.meshgrid(np.linspace(0, root * 4, X.shape[1] + 1), np.linspace(0, h, len(X))), -1), True, cap=(False, True), sharp=60); return P.wobble(o, root * .012, 2.2 / root * .4, seed)
 
 
@@ -69,7 +69,7 @@ def charred():
     g = M.G("charred"); p = g.pos(); A = g.node("Attribute", (), None, attribute_name="burn", attribute_type="GEOMETRY"); R, Gl, B = [M.S(g, x) for x in g.node("SeparateColor", [M.S(g, A.outputs["Color"])], None).outputs]; uv = g.uv(); a, l, _ = g.sep(uv)
     fib = g.noise(g.xyz(a * 26., l * 1.6), 1., 4., .62); ring = g.noise(g.xyz(a * 7., l * .7), 1., 3.); wood = g.mix(g.mix((.32, .17, .075), (.20, .085, .035), ring), (.46, .28, .14), g.step(fib, .5, .75) * .6)
     bk = g.noise(g.xyz(a * 9., l * 2.6), 1., 6., .7, 1.2); bark = g.mix((.050, .032, .022), (.17, .115, .075), g.step(bk, .4, .7)); col = g.mix(wood, bark, g.step(B, .45, .55))
-    warp = g.v("ADD", g.xyz(a * 1.25, l), g.v("SCALE", g.noise(p, 7., 3., out=1), scale=.05)); cr = g.node("TexVoronoi", {"Vector": warp, "Scale": 9.}, "Distance", feature="DISTANCE_TO_EDGE", distance="CHEBYCHEV") if False else g.node("TexVoronoi", {"Vector": warp, "Scale": 9.}, "Distance", feature="DISTANCE_TO_EDGE")
+    warp = g.v("ADD", g.xyz(a * 1.25, l), g.v("SCALE", g.noise(p, 7., 3., out=1), scale=.05)); cr = g.node("TexVoronoi", {"Vector": warp, "Scale": 9.}, "Distance", feature="DISTANCE_TO_EDGE")
     ch = g.step(R + (g.noise(p, 6., 5., .7) - .5) * .7, .42, .62); crack = g.step(cr, .10, .0) * ch; scorch = g.step(R + (g.noise(p, 4., 4.) - .5) * .5, .12, .5); col = g.mix(col, (.035, .018, .009), scorch * .9); col = g.mix(col, g.mix((.010, .0095, .009), (.030, .029, .028), g.noise(p, 40., 3.)), ch)
     glow = g.m("MULTIPLY", g.step(Gl + (g.noise(p, 5., 5., .68) - .5) * 1.1, .42, .95), g.m("ADD", crack * .8, g.step(g.noise(p, 13., 5., .7), .42, .7) * .75, clamp=True)); up = g.sep(g.node("NewGeometry", (), "Normal"))[2]
     ash = g.m("MULTIPLY", g.step(g.noise(p, 9., 6., .72) + up * .12 + Gl * .12, .56, .72), ch); ash = g.m("MULTIPLY", ash, 1 - glow * .8); col = g.mix(col, (.44, .42, .40), ash * .85)
@@ -100,7 +100,7 @@ def tongues(n, R, h0, seed, z=0.):
     return P.join(out, "tongues")
 
 def ash_bed(W, z, hgt, seed, D=None):
-    n = n_(90, 20); u, v = np.meshgrid(np.linspace(-W / 2, W / 2, n), np.linspace(-(D or W) / 2, (D or W) / 2, n)); r = np.hypot(u, v) / (W / 2); q = np.stack([u, v, 0 * u], -1); h = z + hgt * np.clip(1 - r ** 2 * .7, 0, 1) + hgt * .5 * vnoise(q, 1.6 * 2 / W ** .5, seed, 4) + hgt * .16 * vnoise(q, 7 / W ** .3, seed + 4, 3); return P.surf(np.stack([u, v, h], -1), np.stack([u, v], -1), sharp=0)
+    n = n_(90, 16); u, v = np.meshgrid(np.linspace(-W / 2, W / 2, n), np.linspace(-(D or W) / 2, (D or W) / 2, n)); r = np.hypot(u, v) / (W / 2); q = np.stack([u, v, 0 * u], -1); h = z + hgt * np.clip(1 - r ** 2 * .7, 0, 1) + hgt * .5 * vnoise(q, 1.6 * 2 / W ** .5, seed, 4) + hgt * .16 * vnoise(q, 7 / W ** .3, seed + 4, 3); return P.surf(np.stack([u, v, h], -1), np.stack([u, v], -1), sharp=0)
 
 FIRE = core.WORK / "fire"
 FIRES = {"tab": dict(size=(5., 5., 6.2), n=(112, 112, 140), R=1.45, blobs=20, blob=.17, life=.34, seed=3), "tmp": dict(size=(13., 13., 14.5), n=(144, 144, 160), R=3.7, blobs=38, blob=.34, life=.52, seed=8)}
@@ -175,15 +175,15 @@ def tab_altar():
         for x in np.arange(-2.8, 2.85, .23 if not WEB() else .46): lr.append((x * c + 2.86 * s_, x * s_ - 2.86 * c, 1.618)); ln.append((0, 0, 1))
     ld.append(rivets(lr, ln, .024, .011, 3)); ledge = P.join(ld, "altar_ledge")
     # network: round bars woven over and under, set in a frame
-    net = []; sp = .185 if not WEB() else .26; xs = np.arange(-2.6 + sp / 2, 2.6, sp); zs = np.arange(.13, 1.47, sp); amp = .017; rb = .0165; D = 2.62
+    net = []; sp = .185 if not WEB() else .30; xs = np.arange(-2.6 + sp / 2, 2.6, sp); zs = np.arange(.13, 1.47, sp); amp = .017; rb = .0165; D = 2.62
     for k in range(4):
         W = []
         for i, x in enumerate(xs): z = np.linspace(.05, 1.49, n_(len(zs) * 5, 3)) if not WEB() else np.concatenate([[.05], zs, [1.49]]); W.append(P.tube(np.column_stack([x + .006 * vnoise(np.column_stack([z, z * 0 + x, z * 0]), 2, k), -D + amp * np.cos((z - zs[0]) / sp * pi + pi * i), z]), rb, 9 if not WEB() else 4, round_ends=False, sharp=0))
         for j, z in enumerate(zs): x = np.linspace(-2.6, 2.6, n_(len(xs) * 5, 4)) if not WEB() else np.concatenate([[-2.6], xs, [2.6]]); W.append(P.tube(np.column_stack([x, -D - amp * np.cos((x - xs[0]) / sp * pi + pi * j), z + .006 * vnoise(np.column_stack([x, x * 0 + z, x * 0]), 2, k + 5)]), rb, 9 if not WEB() else 4, round_ends=False, sharp=0))
         W += [P.box(5.27, .05, .055, .010, 2, 30, (0, -D, z), .004, k) for z in (.045, 1.475)] + [P.box(.06, .055, 1.46, .010, 2, 12, (s * 2.605, -D, .76), .003, k + s) for s in (-1, 1)]; net.append(P.move(P.join(W), rz=k * pi / 2))
     grating = P.join(net, "altar_grating")
-    rg = [P.ring(.17, .045, "y", 48, 16, .15, 7), P.tube([(-.235, 0, 0), (-.20, 0, .055), (-.15, 0, .062), (-.105, 0, 0), (-.15, 0, -.062), (-.20, 0, -.055), (-.235, 0, 0)], .022, 12), P.box(.03, .20, .26, .008, 2, 3, (-.185, 0, 0), .002)] + [P.move(P.lathe(dome(.022, .012), 12), -.171, y, z, ry=pi / 2) for y in (-.065, .065) for z in (-.09, .09)]; rmesh = P.join(rg, "altar_ring")
-    import build_furniture as BF; pole = BF.pole(8.4, .11, (-2.4, 2.4), 1.22, 31)
+    q0 = P.Q; P.Q = max(q0, .5); rg = [P.ring(.17, .045, "y", 48, 16, .15, 7), P.tube([(-.235, 0, 0), (-.20, 0, .055), (-.15, 0, .062), (-.105, 0, 0), (-.15, 0, -.062), (-.20, 0, -.055), (-.235, 0, 0)], .022, 12), P.box(.03, .20, .26, .008, 2, 3, (-.185, 0, 0), .002)] + [P.move(P.lathe(dome(.022, .012), 12), -.171, y, z, ry=pi / 2) for y in (-.065, .065) for z in (-.09, .09)]; rmesh = P.join(rg, "altar_ring")
+    import build_furniture as BF; pole = BF.pole(8.4, .11, (-2.4, 2.4), 1.22, 31); P.Q = q0
     bodies = [body, horns, ledge, grating]
     logs = fire_bed(C, (cx, cy), 2.62, 2.25, 14, 3.4, .13, 41, "tab")
     def soot(p, n, R, G, Bv):  # black above the bed and round the lip, streaks of fat below it
@@ -314,7 +314,7 @@ PIECES = {"altar": tab_altar, "vessels": tab_vessels, "laver": laver, "tmp_altar
 REPLACES = [("tab.altar", p) for p in ("body", "hearth", "horn", "ledge", "grating", "ring", "pole", "wood", "flame")] + [("tab.altarVessels", p) for p in ("pot", "basin", "shovel", "hook", "firePan")] + [("tab.laver", p) for p in ("base", "basin", "water")] + [("tmp.altar", p) for p in ("body", "hearth", "horn", "wood", "flame")] + [("tmp.vessels", p) for p in ("pot", "basin", "shovel")]
 def build(names):
     OUT.clear(); q = P.Q
-    for n in names: P.Q = q if q > .7 else {"altar": .25, "tmp_altar": .16}.get(n, .28); PIECES[n]()
+    for n in names: P.Q = q if q > .7 else {"altar": .25, "tmp_altar": .14}.get(n, .28); PIECES[n]()
     P.Q = q; return list(OUT)
 uniq = lambda objs: {o.data.name: o for o in objs if o.type == "MESH"}.values()
 
@@ -337,7 +337,7 @@ def make():
         if web: P.web_glb(core.ROOT.parent / "public/assets/bronzework.glb", objs)
         else:
             for o in list(bpy.context.scene.collection.objects): bpy.context.scene.collection.objects.unlink(o)
-            core.save_asset("bronzework", objs, REPLACES, "Extra parts beyond the model: embers, and ash and coals in the vessels. The flames are Volume objects that read studio/work/fire/*.vdb."); print("bronzework", len(objs), "objects", sum(P.tris(o) for o in uniq(objs)), "unique triangles")
+            core.save_asset("bronzework", objs, REPLACES, "The fire on the great altar is deliberately smaller than the marker logs: a pile about 9.5 by 9 cubits in the middle of the hearth. Extra parts beyond the model: embers, and ash and coals in the vessels. The flames are Volume objects that read studio/work/fire/*.vdb."); print("bronzework", len(objs), "objects", sum(P.tris(o) for o in uniq(objs)), "unique triangles")
 
 
 if __name__ == "__main__":

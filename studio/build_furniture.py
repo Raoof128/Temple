@@ -89,29 +89,21 @@ def ark():
     rp = [(x * (L / 2 + .11), y * .6, .24, 0 if x > 0 else pi, 1) for x in (-1, 1) for y in (-1, 1)]
     eye = [P.ring(.11, .028, "y", 56, 16, .2, 4), P.tube([(-.155, 0, 0), (-.125, 0, .032), (-.085, 0, .034), (-.06, 0, .0), (-.085, 0, -.034), (-.125, 0, -.032), (-.155, 0, 0)], .0135, 10), P.box(.02, .13, .17, .006, 2, 0, (-.112, 0, 0))] + [P.move(P.lathe([(0, .012), (.008, .010), (.013, .004), (.014, 0)], 12), -.104, y, z, ry=pi / 2) for y in (-.045, .045) for z in (-.062, .062)]
     add("ring", "goldRelief", P.join(eye, "ark_ring"), rp)
-    add("pole", "gold", pole(10.198, .075, (-.6, .6), 1.33, 5), [(x * (L / 2 + .11), 0, .24 - .007, 0, 1) for x in (-1, 1)])
+    add("pole", "gold", pole(9.6, .075, (-.6, .6), 1.33, 5), [(x * (L / 2 + .11), 0, .24 - .007, 0, 1) for x in (-1, 1)])
     e = .012; prof = [(-.75, 0), (-e, 0), (0, e * .7), (0, HB * .30), (-.010, HB * .34), (-.010, HB * .44), (0, HB * .48), (0, HB - e), (-e * .3, HB - e * .3), (-e, HB), (-.05, HB), (-.056, HB - .007), (-.064, HB - .007), (-.070, HB), (-.75, HB)]
     lid = P.mould(L, W, prof, 26, 0, 9); P.wobble(lid, .0022, 1.1, 8, keep=lambda v: (np.abs(np.abs(v[:, 0]) - L / 2) > .02) * (np.abs(np.abs(v[:, 1]) - W / 2) > .02) * 1. * (v[:, 2] > .1)); add("mercySeat", "gold", P.move(lid, z=H))
 
 
 # -------------------------------------------------------------------------------------------------------- table
 def loaf(seed):
-    """Flat loaf about two handbreadths deep: slapped out by hand, puffed, browned where it touched the oven wall."""
-    seg, rings = n_(72, 26), n_(26, 9); a = np.arange(seg) * 2 * pi / seg; X, bake = [], []; R = .372; H = .093; rnd = np.random.default_rng(seed); lob = [(k, rnd.uniform(0, 6.28), rnd.uniform(.4, 1) * .035 / k ** .5) for k in (2, 3, 5)]
-    out = 1 + sum(m * np.cos(k * a + ph) for k, ph, m in lob); top = np.linspace(0, 1, rings); low = np.linspace(1, 0, n_(9, 5))[1:]
-    for side, ts in ((1, top), (-1, low)):
-        for t in ts:
-            edge = np.sqrt(np.clip(1 - t ** 3.2, 0, 1)); r = R * out * (t + (0.03 * (t > .97)))
-            z = (H * (.40 + .60 * edge * (1 - .16 * np.exp(-(t / .45) ** 2))) if side > 0 else H * (.40 - .40 * min(1, (1 - t) * 6) ** .5)) * np.ones(seg); p = np.stack([r * np.cos(a), r * np.sin(a), z], 1)
-            q = np.column_stack([p[:, :2], np.full(seg, seed * 3.1 + (side < 0) * 9)]); b1, b2 = vnoise(q, 5., seed, 2), vnoise(q, 13., seed + 5, 2); p[:, 2] += (b1 * .010 + b2 * .005) * (1 if side > 0 else .25) * smoothstep(1 - t, 0, .15)
-            dim = np.zeros(seg)
-            if side > 0:
-                for i in range(9): u = rnd_d[seed % 7][i]; dim += np.exp(-((p[:, 0] - u[0]) ** 2 + (p[:, 1] - u[1]) ** 2) / .0011)
-                p[:, 2] -= dim * .013
-            X.append(p); br = .42 + .30 * b1 + .30 * b2 + .28 * smoothstep(t, .55, .95) - .34 * dim if side > 0 else np.full(seg, .30) + .4 * b2; fl = .35 + .5 * b1 + .25 * (dim > .3) if side > 0 else np.full(seg, .55); bake.append(np.stack([br, fl, 0 * br], 1))
-    X, bake = np.array(X), np.array(bake); L = np.arange(len(X)) * .03; o = P.surf(X, np.stack(np.meshgrid(np.arange(seg + 1) * 2 * pi * R / seg, L), -1), True, name=f"loaf{seed}", sharp=0, attrs=None)
-    v = P.verts(o); flat, fb = X.reshape(-1, 3), bake.reshape(-1, 3); near = np.array([np.argmin(((flat - q) ** 2).sum(1)) for q in v]); P.put_attr(o, "bake", fb[near]); lo = v[:, 2].min(); v[:, 2] -= lo; P.set_verts(o, v); return o
-rnd_d = [np.random.default_rng(100 + k).normal(0, .13, (9, 2)) for k in range(7)]
+    """Flat loaf: slapped out by hand, puffed, thick rounded rim, browned where it touched the oven wall. UVs are planar."""
+    seg = n_(84, 30); R, H = .372, .091; a = np.arange(seg) * 2 * pi / seg; rnd = np.random.default_rng(seed); out = 1 + sum(rnd.uniform(.4, 1) * .030 / k ** .5 * np.cos(k * a + rnd.uniform(0, 6.28)) for k in (2, 3, 5, 7))
+    q = np.linspace(0, pi / 2, n_(9, 4)); m = np.linspace(-pi / 2, 0, n_(8, 4))[1:-1]; flat = np.linspace(0, .90, n_(22, 7)); prof = [(t, .80 + .14 * np.exp(-((t - .72) / .2) ** 2)) for t in flat] + [(.90 + .10 * np.sin(k), .42 + .50 * np.cos(k)) for k in q[1:]] + [(.90 + .10 * np.cos(k), .42 + .42 * np.sin(k)) for k in m[::-1]] + [(t, .0) for t in np.linspace(.90, 0, n_(8, 3))]
+    prof = np.array(prof); top = len(flat) + len(q) - 1; r = prof[:, :1] * R * out; X = np.stack([r * np.cos(a), r * np.sin(a), np.repeat(prof[:, 1:] * H, seg, 1)], -1); up = np.arange(len(prof))[:, None] < top; f = X.reshape(-1, 3); q2 = np.column_stack([f[:, :2], np.full(len(f), seed * 3.1)]); b1, b2 = [vnoise(q2, k, seed + n, 2).reshape(r.shape) for n, k in enumerate((5., 14.))]
+    dim = sum(np.exp(-((X[..., 0] - u[0]) ** 2 + (X[..., 1] - u[1]) ** 2) / .0009) for u in rnd.uniform(-.24, .24, (11, 2))); t = prof[:, :1]; X[..., 2] += up * ((b1 * .011 + b2 * .006) * smoothstep(1 - t, 0, .2) - np.minimum(dim, 1) * .014)
+    br = np.where(up, .36 + .30 * b1 + .26 * b2 + .24 * smoothstep(t, .6, .97) - .30 * np.minimum(dim, 1), .34 + .4 * b2); fl = np.where(up, .30 + .5 * b1 + .25 * (dim > .3), .55)
+    g = lambda v: np.concatenate([v, v[:, :1]], 1); uv = np.stack([g(X[..., 0]) + seed * .37, g(X[..., 1]) + seed * .61], -1); uv += (np.maximum(0, .92 - prof[:, 1:] / 1.) * (t > .9) * .09)[..., None] * np.stack([np.cos(g(a[None])), np.sin(g(a[None]))], -1)
+    o = P.surf(X, uv, True, name=f"loaf{seed}", sharp=0, attrs=None); v = P.verts(o); F = X.reshape(-1, 3); C = np.stack([br, fl, 0 * br], -1).reshape(-1, 3); P.put_attr(o, "bake", C[np.array([np.argmin(((F - k) ** 2).sum(1)) for k in v])]); v[:, 2] -= v[:, 2].min(); return P.set_verts(o, v)
 
 
 def tears(n, R, h, seed):
@@ -245,7 +237,7 @@ def incense_altar():
     # horns: the corner of the altar drawn up, square at the root, outer faces nearly flush
     k = n_(20, 9); t_ = np.linspace(0, 1, k); X = []; m = n_(8, 4)
     for t in t_:
-        w = .030 + .195 * (1 - t) ** 1.35 + .10 * np.exp(-t / .05); lean = .016 * t ** 2; e = .47 + 0 * t + lean; c0 = e - w; s = np.linspace(-1, 1, m * 2, endpoint=False); sq = [(u, -1) for u in s] + [(1, u) for u in s] + [(-u, 1) for u in s] + [(-1, -u) for u in s]; rn = .22 + .35 * t
+        w = .062 + .150 * (1 - t) ** 1.15 + .035 * np.exp(-t / .04); lean = .020 * t ** 2; e = .47 + 0 * t + lean; c0 = e - w; s = np.linspace(-1, 1, m * 2, endpoint=False); sq = [(u, -1) for u in s] + [(1, u) for u in s] + [(-u, 1) for u in s] + [(-1, -u) for u in s]; rn = .20 + .55 * t
         q = np.array(sq); n = np.linalg.norm(q, axis=1)[:, None]; q = q * (1 - rn) + q / n * rn; X.append(np.column_stack([c0 + w / 2 + q[:, 0] * w / 2, c0 + w / 2 + q[:, 1] * w / 2, np.full(len(q), H - .012 + .268 * (t if t < 1 else 1.))]))
     X = np.array(X); tip = X[-1].mean(0); X = np.concatenate([X, [tip + (X[-1] - tip) * f + [0, 0, d] for f, d in ((.72, .004), (.3, .006))]]); per = np.linspace(0, .9, X.shape[1] + 1); horn = P.surf(X, np.stack(np.meshgrid(per, np.linspace(0, .3, len(X))), -1), True, cap=(False, True), sharp=50, name="horn"); P.wobble(horn, .002, 5, 3)
     add("horn", "goldRelief", horn, [(0, 0, 0, a * pi / 2, 1) for a in range(4)])
@@ -284,7 +276,7 @@ def make(asset):
         if web: P.web_glb(core.ROOT.parent / "public/assets" / f"{asset}.glb", objs)
         else:
             for o in list(bpy.context.scene.collection.objects): bpy.context.scene.collection.objects.unlink(o)
-            core.save_asset(asset, objs, rep, "Extra parts beyond the model: oil, wick, frankincense, ash, incenseGrains. Oil lamp flames are life size (about 5 cm), smaller than the model's markers."); print(asset, len(objs), "objects", sum(P.tris(o) for o in {o.data.name: o for o in objs}.values()), "unique triangles")
+            core.save_asset(asset, objs, rep, "Ark poles are 9.6 long (the text gives no length) so that they stay inside a room 10 deep. The Ark panels are taller than the marker panels and the flagons have handles, both deliberate. Extra parts beyond the model: oil, wick, frankincense, ash, incenseGrains. Oil lamp flames are life size (about 5 cm), smaller than the model's markers."); print(asset, len(objs), "objects", sum(P.tris(o) for o in {o.data.name: o for o in objs}.values()), "unique triangles")
 
 
 # ------------------------------------------------------------------------------------------------------- shots

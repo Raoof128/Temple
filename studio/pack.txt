@@ -10,3 +10,6 @@ sky/*.hdr
 sky/*.json
 sinai_seen.npz
 sinai_relief.npz
+fire/*.vdb
+textures/lib/*
+textures/figure_ephod/*
