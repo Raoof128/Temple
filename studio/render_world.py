@@ -8,7 +8,7 @@ import bpy, core
 
 ap = argparse.ArgumentParser(); ap.add_argument("structure"); ap.add_argument("what")
 ap.add_argument("--w", type=int, default=6144); ap.add_argument("--h", type=int); ap.add_argument("--spp", type=int, default=64); ap.add_argument("--noise", type=float, default=0.02)
-ap.add_argument("--time", default="day"); ap.add_argument("--out", default=str(core.WORK / "pano")); ap.add_argument("--removed", type=int); ap.add_argument("--no-assets", action="store_true"); ap.add_argument("--exposure", type=float, default=0)
+ap.add_argument("--time", default="day"); ap.add_argument("--out", default=str(core.WORK / "pano")); ap.add_argument("--removed", type=int); ap.add_argument("--no-guiding", action="store_true"); ap.add_argument("--no-assets", action="store_true"); ap.add_argument("--exposure", type=float, default=0)
 a = ap.parse_args(); out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 S = json.loads((core.ROOT / "stations.json").read_text())[a.structure]; prefix = "tab." if a.structure == "tabernacle" else "tmp."
 optional = lambda n: importlib.import_module(n) if (core.ROOT / f"{n}.py").exists() else None
@@ -36,7 +36,7 @@ def assemble(removed):
 
 def shoot(sky, name, place, w, h, exposure=0):
     v = bpy.context.scene.view_settings; v.exposure = (sky.exposure_for(place) if sky else 0) + exposure
-    core.render(out / f"{name}.png", w, h, a.spp, a.noise)
+    core.render(out / f"{name}.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding)
 
 
 if a.what.startswith("still:"):

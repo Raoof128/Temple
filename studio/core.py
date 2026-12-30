@@ -116,12 +116,12 @@ def cpu_lock(why=""):
         yield
 
 
-def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG"):
+def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG", guiding=False):
     s = bpy.context.scene; c = s.cycles
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = noise; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces = 10; c.diffuse_bounces = 5; c.glossy_bounces = 6; c.sample_clamp_indirect = 8; c.caustics_reflective = False; c.caustics_refractive = False
-    c.use_light_tree = True; s.render.use_persistent_data = True
+    c.use_light_tree = True; c.use_guiding = guiding; s.render.use_persistent_data = True
     s.render.image_settings.file_format = fmt; s.render.filepath = str(path)
     with cpu_lock(str(path)):
         t = time.time(); bpy.ops.render.render(write_still=True); print(f"[render] {path} {time.time() - t:.0f}s")
