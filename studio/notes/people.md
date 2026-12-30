@@ -4,8 +4,8 @@
 
 **No person is finished.** There is no `ppl_<id>.blend` in `work/assets` and no `ppl_<id>.glb` in `public/assets`, because no figure has
 been through a path-traced render yet. What exists is the whole pipeline as code, all nine people described in it, and previews from
-a small rasteriser of our own (`notes/people_preview.jpg`: top row the mirror woman dressed, then eight faces in three expressions, one
-beard test, four stance checks). Those previews have no skin scattering, no real hair shading and no eye colour. They are not renders.
+a small rasteriser of our own (`notes/people_preview.jpg`: eight faces in three expressions, one
+beard test). Those previews have no skin scattering, no real hair shading and no eye colour. They are not renders.
 
 ## Per person
 
@@ -33,7 +33,7 @@ beard test, four stance checks). Those previews have no skin scattering, no real
     python build_people.py <id> sim tunic       forget the stored tunic and drape it again
 
 `fetch_people.py` was checked by unpacking the archives already here and comparing them with the folders in use; the download step itself was
-not repeated. The scans `caban`, `rough_linen`, `hessian_380`, `woven_linen`, `wool_boucle` and `Leather029` must be in `work/textures`.
+not repeated. The scans `caban`, `rough_linen`, `hessian_380`, `wool_boucle` and `Leather029` must be in `work/textures`.
 Do not copy `work/people/cache` to another computer: it holds a compiled library for one processor. It is made again by itself.
 
 **Never run so far:** the stages `shot`, `save` and `web`; the build of skin, eye, hair, cloth and metal materials; belts, sashes, sandals, stitches,
@@ -63,6 +63,9 @@ pattern in the code, draped by the solver. The Human Base Meshes bundle is not u
 
 ## Known faults
 
+- The fine linen of Ithamar, Solomon, the lamp keeper and the trumpeter was written for the scan `woven_linen`. That scan has no entry in CREDITS.json, so its source is
+  not established and the code now uses `rough_linen` instead. A finer weave with a known CC0 source would suit them better.
+- The stand-in garment of the `stance` check is too close-fitting on the chest. Use those pictures for hands and balance only and do not publish them.
 - Huram's bald crown still shows painted stubble from the skin photograph. `head_maps` has a `scalp` setting to look at first.
 - A few stray hairs hang free below the nape and behind the jaw, where the head mesh ends.
 - The mirror woman's scarf slides back in the laugh; the grey hair at her brow has to cover the gap. The sleeve pokes through the scarf in two small places in the

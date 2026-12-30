@@ -312,7 +312,7 @@ def blur(a, s):
     return gaussian_filter(a, (s, s, 0) if a.ndim == 3 else s, mode="nearest")
 
 
-def uvw(u, w, side=1): return np.stack([(np.asarray(u) - BOX[0]) / (BOX[2] - BOX[0]) * MW, (MID + side * np.asarray(w) - BOX[1]) / (BOX[3] - BOX[1]) * MH], 1)  # texel x, y (row 0 at small v)
+def uvw(u, w, side=1): return np.stack([(np.asarray(u) - BOX[0]) / (BOX[2] - BOX[0]) * MW, (MID + side * np.asarray(w) - BOX[1]) / (BOX[3] - BOX[1]) * MH], -1)  # texel x, y (row 0 at small v)
 
 
 def uv_raster(attr, faces, ft, box=BOX, w=MW, h=MH):
@@ -459,19 +459,19 @@ typedef struct{F h;I m,n,cap;I*head,*next,*id;}Hash;
 static void hnew(Hash*H,F h,I m,I cap){H->h=h;H->m=m;H->cap=cap;H->n=0;H->head=malloc(4*(size_t)m);memset(H->head,255,4*(size_t)m);H->next=malloc(4*(size_t)cap);H->id=malloc(4*(size_t)cap);}
 static void hadd(Hash*H,I x,I y,I z,I i){if(H->n==H->cap){H->cap*=2;H->next=realloc(H->next,4*(size_t)H->cap);H->id=realloc(H->id,4*(size_t)H->cap);}unsigned c=hs(x,y,z,H->m);H->id[H->n]=i;H->next[H->n]=H->head[c];H->head[c]=H->n++;}
 static void hfree(Hash*H){free(H->head);free(H->next);free(H->id);}
-int drape(I n,F*x,F*v,const F*w,I nc,const I*e,const F*rest,const F*comp,I nct,const I*ct,I ncv,const F*ca,const F*cb,const F*cna,const F*cnb,const F*gap,const F*band,F mu,I steps,I every,I ev2,F dt,F damp,F grav,F sthick,const F*uv,const F*pa,const F*pb,F depth,F smu){
+int drape(I n,F*x,F*v,const F*w,I nc,const I*e,const F*rest,const F*comp,I nct,const I*ct,I ncv,const F*ca,const F*cb,const F*cna,const F*cnb,const F*gap,const F*band,F mu,I steps,I every,I ev2,F dt,F damp,F grav,F sthick,F lay,const F*uv,const F*pa,const F*pb,F depth,F smu,const I*tf,const I*vf){
  F*p=malloc(12*(size_t)n);I*hit=malloc(4*(size_t)n);F*bw=malloc(12*(size_t)n);I np=0,cap=n*6;I*pr=malloc(8*(size_t)cap);F id=1/(dt*dt),kd=expf(-damp*dt);
  F*cm=malloc(12*(size_t)ncv);for(I i=0;i<3*ncv;i++)cm[i]=.5f*(ca[i]+cb[i]);
  Hash T;F av=0;for(I i=0;i<nct;i++){const F*a=cm+3*ct[3*i],*b=cm+3*ct[3*i+1];F d[3]={a[0]-b[0],a[1]-b[1],a[2]-b[2]};av+=sqrtf(D(d,d));}av/=nct;hnew(&T,fmaxf(av*1.3f,depth*.7f),nct*2+7,nct*14);
  for(I i=0;i<nct;i++){I lo[3],hi[3];for(I k=0;k<3;k++){F l=1e9,h=-1e9;for(I j=0;j<3;j++){F q=cm[3*ct[3*i+j]+k];l=fminf(l,q);h=fmaxf(h,q);}lo[k]=floorf((l-depth)/T.h);hi[k]=floorf((h+depth)/T.h);}for(I a=lo[0];a<=hi[0];a++)for(I b=lo[1];b<=hi[1];b++)for(I c=lo[2];c<=hi[2];c++)hadd(&T,a,b,c,i);}
  for(I s=0;s<steps;s++){F t=(s+1.f)/steps;
-  if(s%every==0){for(I i=0;i<n;i++){hit[i]=-1;if(w[i]<=0)continue;F*P=x+3*i,best=depth*depth;for(I h=T.head[hs(floorf(P[0]/T.h),floorf(P[1]/T.h),floorf(P[2]/T.h),T.m)];h>=0;h=T.next[h]){const I*q=ct+3*T.id[h];const F*a=cm+3*q[0],*b=cm+3*q[1],*c=cm+3*q[2];F ww[3];closest(P,a,b,c,ww);F d=0;for(I k=0;k<3;k++){F r=P[k]-ww[0]*a[k]-ww[1]*b[k]-ww[2]*c[k];d+=r*r;}if(d<best){best=d;hit[i]=T.id[h];memcpy(bw+3*i,ww,12);}}}}
-  if(s%ev2==0){if(sthick>0){np=0;Hash Q;F h=sthick*1.5f;hnew(&Q,h,n*2+7,n);for(I i=0;i<n;i++)hadd(&Q,floorf(x[3*i]/h),floorf(x[3*i+1]/h),floorf(x[3*i+2]/h),i);
-    for(I i=0;i<n;i++){I a=floorf(x[3*i]/h),b=floorf(x[3*i+1]/h),c=floorf(x[3*i+2]/h);for(I o=0;o<27;o++){I A=a+o%3-1,B=b+o/3%3-1,C=c+o/9-1;for(I k=Q.head[hs(A,B,C,Q.m)];k>=0;k=Q.next[k]){I j=Q.id[k];if(j<=i)continue;if((I)floorf(x[3*j]/h)!=A||(I)floorf(x[3*j+1]/h)!=B||(I)floorf(x[3*j+2]/h)!=C)continue;F d[3]={x[3*i]-x[3*j],x[3*i+1]-x[3*j+1],x[3*i+2]-x[3*j+2]};if(D(d,d)>h*h)continue;
+  if(s%every==0){for(I i=0;i<n;i++){hit[i]=-1;if(w[i]<=0)continue;F*P=x+3*i,best=depth*depth;for(I h=T.head[hs(floorf(P[0]/T.h),floorf(P[1]/T.h),floorf(P[2]/T.h),T.m)];h>=0;h=T.next[h]){if(tf[T.id[h]]&vf[i])continue;const I*q=ct+3*T.id[h];const F*a=cm+3*q[0],*b=cm+3*q[1],*c=cm+3*q[2];F ww[3];closest(P,a,b,c,ww);F d=0;for(I k=0;k<3;k++){F r=P[k]-ww[0]*a[k]-ww[1]*b[k]-ww[2]*c[k];d+=r*r;}if(d<best){best=d;hit[i]=T.id[h];memcpy(bw+3*i,ww,12);}}}}
+  if(s%ev2==0){if(sthick>0){np=0;Hash Q;F h=fmaxf(sthick*1.5f,lay*1.25f);hnew(&Q,h,n*2+7,n);for(I i=0;i<n;i++)hadd(&Q,floorf(x[3*i]/h),floorf(x[3*i+1]/h),floorf(x[3*i+2]/h),i);
+    for(I i=0;i<n;i++){I a=floorf(x[3*i]/h),b=floorf(x[3*i+1]/h),c=floorf(x[3*i+2]/h);for(I o=0;o<27;o++){I A=a+o%3-1,B=b+o/3%3-1,C=c+o/9-1;for(I k=Q.head[hs(A,B,C,Q.m)];k>=0;k=Q.next[k]){I j=Q.id[k];if(j<=i)continue;if((I)floorf(x[3*j]/h)!=A||(I)floorf(x[3*j+1]/h)!=B||(I)floorf(x[3*j+2]/h)!=C)continue;F d[3]={x[3*i]-x[3*j],x[3*i+1]-x[3*j+1],x[3*i+2]-x[3*j+2]};if(D(d,d)>h*h)continue;F du=uv[3*i+2]-uv[3*j+2];if(du*du<400&&D(d,d)>sthick*sthick*2.3f)continue;
       F u[3]={uv[3*i]-uv[3*j],uv[3*i+1]-uv[3*j+1],uv[3*i+2]-uv[3*j+2]};if(D(u,u)<sthick*sthick*2.2f)continue;if(np==cap){cap*=2;pr=realloc(pr,8*(size_t)cap);}pr[2*np]=i;pr[2*np+1]=j;np++;}}}hfree(&Q);}}
   for(I i=0;i<n;i++){F*V=v+3*i,*X=x+3*i;memcpy(p+3*i,X,12);if(w[i]>0){V[2]-=grav*dt;for(I k=0;k<3;k++){V[k]*=kd;X[k]+=V[k]*dt;}}else for(I k=0;k<3;k++)X[k]=pa[3*i+k]+(pb[3*i+k]-pa[3*i+k])*t;}
   for(I c=0;c<nc;c++){I i=e[2*c],j=e[2*c+1];F ws=w[i]+w[j];if(ws<=0)continue;F*a=x+3*i,*b=x+3*j,d[3]={a[0]-b[0],a[1]-b[1],a[2]-b[2]};F l=sqrtf(D(d,d))+1e-9f,C=l-rest[c],k=comp[c];if(k<0){if(C<0)continue;k=-k;}F q=-C/(ws+k*id)/l;for(I m=0;m<3;m++){a[m]+=w[i]*q*d[m];b[m]-=w[j]*q*d[m];}}
-  for(I c=0;c<np;c++){I i=pr[2*c],j=pr[2*c+1];F*a=x+3*i,*b=x+3*j,d[3]={a[0]-b[0],a[1]-b[1],a[2]-b[2]};F l=D(d,d);if(l>=sthick*sthick||w[i]+w[j]<=0)continue;l=sqrtf(l)+1e-9f;F ws=w[i]+w[j],q=(sthick-l)/l/ws*.8f;for(I m=0;m<3;m++){a[m]+=w[i]*q*d[m];b[m]-=w[j]*q*d[m];}
+  for(I c=0;c<np;c++){I i=pr[2*c],j=pr[2*c+1];F*a=x+3*i,*b=x+3*j,d[3]={a[0]-b[0],a[1]-b[1],a[2]-b[2]};F l=D(d,d),du=uv[3*i+2]-uv[3*j+2],T_=du*du>400?lay:sthick;if(l>=T_*T_||w[i]+w[j]<=0)continue;l=sqrtf(l)+1e-9f;F ws=w[i]+w[j],q=(T_-l)/l/ws*.8f;for(I m=0;m<3;m++){a[m]+=w[i]*q*d[m];b[m]-=w[j]*q*d[m];}
    F r[3];for(I m=0;m<3;m++)r[m]=(a[m]-p[3*i+m])-(b[m]-p[3*j+m]);F dn=D(r,d)/D(d,d);for(I m=0;m<3;m++){F u=(r[m]-dn*d[m])*smu/ws;a[m]-=w[i]*u;b[m]+=w[j]*u;}}
   for(I i=0;i<n;i++){if(w[i]<=0)continue;F*X=x+3*i,*P=p+3*i;if(hit[i]>=0){const I*q=ct+3*hit[i];const F*b=bw+3*i;F o[3],N[3],m[3];for(I k=0;k<3;k++){F A=0,B=0,NA=0;for(I j=0;j<3;j++){A+=b[j]*ca[3*q[j]+k];B+=b[j]*cb[3*q[j]+k];NA+=b[j]*(cna[3*q[j]+k]*(1-t)+cnb[3*q[j]+k]*t);}o[k]=A+(B-A)*t;m[k]=(B-A)/steps;N[k]=NA;}F l=1/(sqrtf(D(N,N))+1e-9f);for(I k=0;k<3;k++)N[k]*=l;
      F r[3]={X[0]-o[0],X[1]-o[1],X[2]-o[2]};F d=D(r,N)-gap[i];F push=0;if(d<0&&d>-depth){push=fminf(-d,.004f);for(I k=0;k<3;k++)X[k]+=push*N[k];}else if(band[i]>=0&&d>band[i]){F g=fminf((d-band[i])*.25f,.002f);for(I k=0;k<3;k++)X[k]-=g*N[k];push=g;}
@@ -507,19 +507,21 @@ def links(f, flat, stretch=1e-8, shear=2e-6, bend=6e-5):
 
 class Drape:
     """Several cloths at once, worn by a person who moves. Add cloths, then run through body states and take copies on the way."""
+    tight = None
     def __init__(self, person, gap=.0035, mu=.5, hair=None, skip=None):
         self.p = person; b = base(); q = b["vt"][b["ft"]]; hand = (q[:, :, 1] < .2).all(1) & (q[:, :, 0] > .355).all(1) & (q[:, :, 0] < .765).all(1); inner = ((q[:, :, 0] > .755) & (q[:, :, 1] < .137)).all(1) | ((q[:, :, 0] < .152) & (q[:, :, 1] > .54) & (q[:, :, 1] < .64)).all(1)
-        self.cf = tris(b["f"][~inner]).astype(np.int32); self.X, self.P, self.U, self.I, self.R, self.C, self.W, self.G, self.B, self.F = [], [], [], [], [], [], [], [], [], []; self.n = 0; self.gap, self.mu, self.hair = gap, mu, hair; self.span = {}
+        self.cf = tris(b["f"][~inner]).astype(np.int32); self.X, self.P, self.U, self.I, self.R, self.C, self.W, self.G, self.B, self.F = [], [], [], [], [], [], [], [], [], []; self.n = 0; self.gap, self.mu, self.hair = gap, mu, hair; self.span = {}; self.V_ = []
+        ix = [person.ix[f"{n}.{s}"] for n in ("lowerarm01", "lowerarm02", "wrist") for s in "LR"] + [i for n, i in person.ix.items() if n.startswith(("finger", "metacarpal"))]; self.tf = np.ascontiguousarray((person.W[:NBODY][:, ix].sum(1) > .5)[self.cf].any(1), np.int32)
 
-    def add(self, name, start, flat, f, mass=1.0, gap=None, band=None, extra=None, **kw):
+    def add(self, name, start, flat, f, mass=1.0, gap=None, band=None, extra=None, noarms=False, **kw):
         """extra: (pairs, rest, compliance) of further ties inside this cloth."""
         i, r, c = links(f, flat, **kw)
         if extra is not None: i = np.concatenate([i, extra[0]]); r = np.r_[r, extra[1]]; c = np.r_[c, extra[2]]
         n = len(start); self.X.append(start); self.U.append(flat + [0, 0, 50.0 * len(self.X)]); self.I.append(i + self.n); self.R.append(r); self.C.append(c / 1.0); self.W.append(np.full(n, 1 / mass)); self.G.append(np.full(n, self.gap if gap is None else gap)); self.B.append(np.full(n, -1.0) if band is None else band)
-        self.F.append(f + self.n); self.span[name] = (self.n, self.n + n); self.n += n
+        self.F.append(f + self.n); self.span[name] = (self.n, self.n + n); self.n += n; self.V_.append(np.full(n, int(noarms)))
 
     def ready(self, seed=0):
-        c = lambda a, t: np.ascontiguousarray(np.concatenate(a), t); self.x, self.u, self.i, self.r, self.c, self.w, self.g, self.b = c(self.X, np.float32), c(self.U, np.float32), c(self.I, np.int32), c(self.R, np.float32), c(self.C, np.float32), c(self.W, np.float32), c(self.G, np.float32), c(self.B, np.float32)
+        c = lambda a, t: np.ascontiguousarray(np.concatenate(a), t); self.x, self.u, self.i, self.r, self.c, self.w, self.g, self.b, self.vf = c(self.X, np.float32), c(self.U, np.float32), c(self.I, np.int32), c(self.R, np.float32), c(self.C, np.float32), c(self.W, np.float32), c(self.G, np.float32), c(self.B, np.float32), c(self.V_, np.int32)
         o = np.random.default_rng(seed).permutation(len(self.i)); self.i, self.r, self.c = np.ascontiguousarray(self.i[o]), np.ascontiguousarray(self.r[o]), np.ascontiguousarray(self.c[o]); self.v = np.zeros_like(self.x); self.k = _cc(); self.t = 0.0; self.pin = {}; return self
 
     def body(self):
@@ -527,18 +529,26 @@ class Drape:
         if self.hair is not None: v = v + F.vnormals(v, self.p.f) * self.hair[:, None]
         return v.astype(np.float32)
 
-    def step(self, a, b, frames=1, sub=11, damp=1.2, sthick=.0062, grav=9.81, smu=.12, depth=.03):
+    def step(self, a, b, frames=1, sub=11, damp=1.2, sthick=.0062, lay=.0098, grav=9.81, smu=.12, depth=.03):
         import ctypes; P_ = lambda q: q.ctypes.data_as(ctypes.c_void_p); fl = ctypes.c_float; na, nb = (np.ascontiguousarray(F.vnormals(q, self.p.f), np.float32) for q in (a, b)); dt = 1 / 60 / sub
         self.belt(b); pa = self.x.copy(); pb = pa.copy()
         for i, fn in self.pin.items(): pb[i] = fn()
-        self.k.drape(self.n, P_(self.x), P_(self.v), P_(self.w), len(self.i), P_(self.i), P_(self.r), P_(self.c), len(self.cf), P_(self.cf), len(a), P_(a), P_(b), P_(na), P_(nb), P_(self.g), P_(self.b), fl(self.mu), sub, 6, 5, fl(dt), fl(damp), fl(grav), fl(sthick), P_(self.u), P_(pa), P_(pb), fl(depth), fl(smu)); self.t += 1 / 60
+        self.k.drape(self.n, P_(self.x), P_(self.v), P_(self.w), len(self.i), P_(self.i), P_(self.r), P_(self.c), len(self.cf), P_(self.cf), len(a), P_(a), P_(b), P_(na), P_(nb), P_(self.g), P_(self.b), fl(self.mu), sub, 6, 5, fl(dt), fl(damp), fl(grav), fl(sthick), fl(lay), P_(self.u), P_(pa), P_(pb), fl(depth), fl(smu), P_(self.tf), P_(self.vf)); self.t += 1 / 60
 
     def belt(self, body):
         """Cloth under a tied belt is drawn in from wherever it hangs; the solver holds it once it is near the skin."""
         i = np.nonzero(self.b >= 0)[0]
         if len(i):
             t = self.p.W[:NBODY, [self.p.ix[n] for n in ("spine01", "spine02", "spine03", "spine04", "spine05", "root")]].sum(1) > .7; q = body[t]; z = self.x[i, 2]; lo = np.linspace(z.min() - .02, z.max() + .02, 9); c = np.array([(q[np.abs(q[:, 2] - h) < .03][:, :2].max(0) + q[np.abs(q[:, 2] - h) < .03][:, :2].min(0)) / 2 if (np.abs(q[:, 2] - h) < .03).any() else (0, 0) for h in lo])
-            d = np.stack([np.interp(z, lo, c[:, k]) for k in (0, 1)], 1) - self.x[i, :2]; self.v[i, :2] += unit(d) * .10
+            d = np.stack([np.interp(z, lo, c[:, k]) for k in (0, 1)], 1) - self.x[i, :2]; near = np.linalg.norm(d, axis=1) - np.interp(z, lo, [np.linalg.norm(np.ptp(q[np.abs(q[:, 2] - h) < .03][:, :2], axis=0)) / 2.6 if (np.abs(q[:, 2] - h) < .03).any() else .1 for h in lo]); self.v[i, :2] += unit(d) * np.clip(near * 6, .16, .5)[:, None]
+
+    def tie(self, name, mask, state, girth, lift=.03, seconds=.7, width=.008):
+        """Tie a belt: the masked rows are gathered to `girth` metres, drawn against the body and pulled up a little so the cloth blouses over it."""
+        a, b = self.span[name]; m = np.zeros(self.n, bool); m[a:b] = mask; e = m[self.i[:, 0]] & m[self.i[:, 1]] & (np.abs(self.u[self.i[:, 0], 2] - self.u[self.i[:, 1], 2]) < .004); r0 = self.r[e].copy(); full = 2 * np.ptp(self.u[a:b][mask][:, 0]); k = min(1, girth / full); self.b[m] = width; n = max(1, int(seconds * 60))
+        for j in range(n):
+            t = min(1, 1.4 * (j + 1) / n) if seconds > .02 else 1; self.r[e] = r0 * (1 + (k - 1) * t)
+            if lift: self.v[m, 2] += (lift / seconds - self.v[m, 2]) * .5
+            self.go(state, state, 1 / 60, damp=2.0)
 
     def go(self, s0, s1, seconds, **kw):
         """Move the body from one state to another while the cloth follows."""
@@ -579,3 +589,263 @@ def arms_out(p, drop=6):
         h = p.joint(f"upperarm01.{s}"); d = np.array([x, .06, -math.tan(math.radians(drop))]); p.aim(f"upperarm01.{s}", f"lowerarm01.{s}", h + d); h = p.joint(f"lowerarm01.{s}"); p.aim(f"lowerarm01.{s}", f"wrist.{s}", h + d)
         p.orient(f"wrist.{s}", d, (0, 0, -1))
     return p.state()
+
+
+# ---------------------------------------------------------------- eyes, teeth, lids
+U = 1 / core.CUBIT  # metres to scene units
+
+
+def eye_mesh(c, k, R, rng, iris=(.10, .045, .018), age=.5, red=.3):
+    """One eyeball (inner, opaque, coloured per vertex) and its wet outer shell with the cornea's bulge. c centre, k gaze, R radius of the socket ball."""
+    k = unit(np.asarray(k, float)); x = unit(np.cross(k, (0, 0, 1))); y = np.cross(x, k); ri = .405; nb = 220
+    a = np.r_[np.linspace(0, ri * 1.12, 40), np.linspace(ri * 1.15, 1.5, 44), np.linspace(1.6, np.pi, 8)]; b = np.linspace(0, 2 * np.pi, nb, endpoint=False); A, B = np.meshgrid(a, b, indexing="ij"); u = A / ri
+    r = np.where(A < ri, R * .985 * np.cos(ri) / np.maximum(np.cos(A), .5) - R * .035 * smoothstep(1.0, .9, u), R * .985)  # flat iris, set back behind the limbus
+    dirs = np.cos(A)[..., None] * k + np.sin(A)[..., None] * (np.cos(B)[..., None] * x + np.sin(B)[..., None] * y); V1 = c + dirs * r[..., None]
+    fib = np.interp(B.ravel(), np.linspace(0, 2 * np.pi, 360), (lambda q: (q - q.min()) / np.ptp(q))(np.convolve(np.tile(rng.random(360), 3), [.25, .5, .25], "same")[360:720])).reshape(B.shape); f2 = np.interp(((B + .1 * np.sin(u * 9)) % (2 * np.pi)).ravel(), np.linspace(0, 2 * np.pi, 150), rng.random(150)).reshape(B.shape)
+    ir = np.asarray(iris) * (.55 + .8 * fib * smoothstep(.25, .8, u) + .45 * f2)[..., None] * (1 + 1.1 * np.exp(-((u - .52 - .06 * f2) / .10) ** 2))[..., None]; ir *= (1 - .78 * smoothstep(.80, 1.0, u))[..., None]
+    ir[...] *= smoothstep(.33, .37, u + .012 * f2)[..., None]
+    side = np.abs(dirs @ x); n = np.zeros(A.shape)
+    for q in range(26):  # small veins run in from the corners
+        b0 = rng.choice([0, np.pi]) + rng.normal(0, .5); w = b0 + np.cumsum(rng.normal(0, .045, len(a)))[:, None]; dd = np.abs((B - w + np.pi) % (2 * np.pi) - np.pi) * np.sin(A) * R; n += np.exp(-(dd / rng.uniform(.00006, .00014)) ** 2) * smoothstep(rng.uniform(.55, .95), 1.4, A) * rng.uniform(.3, 1)
+    sc = np.array([.66, .60, .53]) * (1 - np.array([.04, .10, .22]) * age); sc = sc * np.exp(-(red * (.9 * n.clip(0, 1.4) + .5 * smoothstep(.75, 1.4, A) * (.5 + side)))[..., None] * np.array([.12, .95, .85])); t = smoothstep(.93, 1.10, u + .02 * f2)[..., None]
+    arc = (np.exp(-((u - 1.0) / .07) ** 2) * age * .5)[..., None]; col = ir * (1 - t) + sc * t; col = col * (1 - arc) + np.array([.42, .42, .42]) * arc * .9 + col * arc * .1
+    m = len(a); q = F.grid_faces(m, nb) if hasattr(F, "grid_faces") else None; f = (np.arange((m - 1) * nb).reshape(m - 1, nb)); f = np.stack([f, f + nb, np.roll(f, -1, 1) + nb, np.roll(f, -1, 1)], -1).reshape(-1, 4)
+    r2 = R * (1.0 + .052 * smoothstep(1.18, .0, u) ** .9); V2 = c + dirs * r2[..., None]
+    return V1.reshape(-1, 3), f, col.reshape(-1, 3), V2.reshape(-1, 3), f
+
+
+LID_UP = [14766, 14773, 14774, 14775, 14794, 14795, 14791, 14790, 14789, 14788, 14787]; LID_LO = [14765, 14776, 14777, 14778, 14779, 14780, 14781, 14782, 14783, 14768, 14784]
+LIP_UP = [14808, 14807, 14806, 14809, 14816, 14817, 14815, 14814, 14813, 14812, 14810]; LIP_LO = [14833, 14830, 14834, 14835, 14836, 14837, 14838, 14839, 14840, 14841, 14841]
+WET = [14759, 14758, 14757, 14756, 14755, 14754, 14753, 14752, 14792, 14751]
+
+
+# ---------------------------------------------------------------- hair
+def strands(root, d0, length, n=9, grav=.0, comb=None, curl=(0, 0), clump=0, seed=0, normal=None, lift=.0004, frizz=.0, shell=None):
+    """Grow hairs: roots, start directions, lengths. comb: direction (or one per root) hairs lean into; curl (radius, turns per metre); clump: hairs per lock."""
+    r = np.random.default_rng(seed); m = len(root); d0 = unit(d0); P = np.empty((m, n, 3)); P[:, 0] = root; d = d0.copy(); h = (length / (n - 1))[:, None]; comb = d0 if comb is None else np.broadcast_to(comb, d0.shape)
+    for i in range(1, n):
+        t = i / (n - 1); d = unit(d * (1 - .30) + comb * .30 + np.array([0, 0, -grav]) * (length / .05).clip(.2, 2)[:, None] * .3 + r.normal(0, frizz, d.shape)); P[:, i] = P[:, i - 1] + d * h
+        if shell is not None: P[:, i] = shell(P[:, i], normal, t)
+    if clump:
+        k = max(1, m // clump); g = r.choice(m, k, replace=False); _, j = cKDTree(root[g]).query(root); g = g[j]; t = np.linspace(0, 1, n)[None, :, None]; off = P - P[g]; w = np.minimum(1, (np.linalg.norm(root - root[g], axis=1) / .004))[:, None, None]
+        P = P - off * smoothstep(.1, 1, t) * r.uniform(.45, .8, (m, 1, 1)) * np.clip(length / length[g], .5, 1)[:, None, None]
+        ph = r.uniform(0, 6.28, m)[g][:, None]; rad = curl[0] * r.uniform(.6, 1.3, m)[g][:, None]; tu = curl[1] * r.uniform(.8, 1.25, m)[g][:, None]
+    else: ph = r.uniform(0, 6.28, m)[:, None]; rad = curl[0] * r.uniform(.4, 1.4, m)[:, None]; tu = curl[1] * r.uniform(.8, 1.2, m)[:, None]
+    if curl[0]:
+        s = np.linspace(0, 1, n)[None] * length[:, None]; a = ph + s * tu * 2 * np.pi; T = unit(P[:, -1] - P[:, 0]); X = unit(np.cross(T, (0.3, .2, 1.0))); Y = np.cross(T, X); e = smoothstep(0, .35, np.linspace(0, 1, n))[None] * rad; P = P + (np.cos(a) - np.cos(ph))[..., None] * e[..., None] * X[:, None] + (np.sin(a) - np.sin(ph))[..., None] * e[..., None] * Y[:, None]
+    if normal is not None:
+        k = ((P - root[:, None]) * normal[:, None]).sum(-1); need = lift * np.minimum(1, np.arange(n) / 2.0)[None]; P = P + np.maximum(0, need - k)[..., None] * normal[:, None]
+    return P
+
+
+def hair_object(name, sets, mat):
+    """sets: list of (points (m, n, 3) in metres, root radius, tip radius, grey 0..1 per strand)."""
+    cu = bpy.data.hair_curves.new(name); sizes = np.concatenate([np.full(len(p), p.shape[1]) for p, *_ in sets]).astype(np.int32); cu.add_curves(sizes.tolist()); X = np.concatenate([p.reshape(-1, 3) for p, *_ in sets]) * U
+    cu.attributes["position"].data.foreach_set("vector", X.astype(np.float32).ravel()); R = []
+    for p, a, b, *_ in sets: t = np.linspace(0, 1, p.shape[1]); R.append(np.tile(a + (b - a) * t ** 1.6, len(p)))
+    ra = cu.attributes.get("radius") or cu.attributes.new("radius", "FLOAT", "POINT"); ra.data.foreach_set("value", (np.concatenate(R) * U).astype(np.float32))
+    g = cu.attributes.new("grey", "FLOAT", "CURVE"); g.data.foreach_set("value", np.concatenate([np.broadcast_to(np.asarray(s[3] if len(s) > 3 else 0., np.float32), len(s[0])) for s in sets]).astype(np.float32)); s = cu.attributes.new("rnd", "FLOAT", "CURVE"); s.data.foreach_set("value", np.random.default_rng(1).random(len(sizes)).astype(np.float32))
+    o = bpy.data.objects.new(name, cu); bpy.context.scene.collection.objects.link(o); cu.materials.append(mat); return o
+
+
+def scatter(uvmask, v, f, uv, n, seed=0):
+    """Random points on a mesh, kept with probability uvmask(centre uv, position). Returns faces' barycentric samples."""
+    r = np.random.default_rng(seed); t = tris(f); uvt = np.concatenate([uv.reshape(len(f), 4, 2)[:, [0, 1, 2]], uv.reshape(len(f), 4, 2)[:, [0, 2, 3]]]); a = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1); m = uvmask(uvt.mean(1)); a = a * m
+    i = r.choice(len(t), n, p=a / a.sum()); b = r.dirichlet((1, 1, 1), n); return t[i], b, np.einsum("ij,ijk->ik", b, uvt[i])
+
+
+def at(v, T, B): return np.einsum("ij,ijk->ik", B, v[T])
+
+
+# ---------------------------------------------------------------- images and materials
+def save_img(path, a, bits=8):
+    """a: (h, w, 3) linear colour for 8 bits, (h, w) 0..1 data for 16; row 0 at small v."""
+    path = str(path); a = np.asarray(a)[::-1]
+    if bits == 16:
+        import struct, zlib
+        q = (np.clip(a, 0, 1) * 65535 + .5).astype(">u2"); h, w = q.shape; raw = np.concatenate([np.zeros((h, 1), np.uint8), q.view(np.uint8).reshape(h, -1)], 1).tobytes(); ck = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+        open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ck(b"IHDR", struct.pack(">IIBBBBB", w, h, 16, 0, 0, 0, 0)) + ck(b"IDAT", zlib.compress(raw, 3)) + ck(b"IEND", b""))
+    else:
+        from PIL import Image
+        s = np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, 1) ** (1 / 2.4) - .055); s = s + np.random.default_rng(0).uniform(-.5, .5, s.shape) / 255; Image.fromarray((np.clip(s, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=93)
+    return path
+
+
+HMM = 3.0  # height maps span +-3 mm
+
+
+def skin_mat(name, col, height, dyn=None, rough=.46, sss=.42, sweat=0.0, dust=0.0):
+    """Skin: random-walk scattering, two gloss lobes, pores and folds as height."""
+    import materials as M
+    g = M.G(name); uv = g.node("UVMap"); c = g.img(col, uv, data=False); h = g.img(height, uv, interp="Cubic")
+    if dyn: h = h + g.img(dyn, uv, interp="Cubic") - .5
+    n = g.bump(h * (2 * HMM * 1e-3 * U), strength=1.0); p = g.pos(); b = g.noise(p, 18., 4.); fine = g.noise(p, 220., 2.); cav = g.step(h, .485, .505)
+    r = rough + (b - .5) * .16 + (fine - .5) * .10 + (1 - cav) * .10
+    if dust: d = g.step(g.noise(p, 9., 5., .65), .42, .75) * dust; c = g.mix(c, (.42, .30, .19), d); r = g.mixf(r, .85, d)
+    sw = 0.
+    if sweat: sw = g.step(g.noise(p, 26., 3.), .46, .62) * sweat; r = r - sw * .16
+    s = g.bsdf(Base_Color=c, Roughness=r, Subsurface_Weight=sss, Subsurface_Radius=(1., .34, .16), Subsurface_Scale=.0050 * U, Subsurface_Anisotropy=.7, IOR=1.4, Specular_IOR_Level=.48, Normal=n, Coat_Weight=.06 + (sw * .5 if sweat else 0.), Coat_Roughness=.22, Coat_IOR=1.33, Coat_Normal=n); return g.done(s)
+
+
+def eye_mats():
+    import materials as M
+    g = M.G("ppl_eye"); a = g.attr("Col"); m1 = g.done(g.bsdf(Base_Color=a, Roughness=.45, Subsurface_Weight=.15, Subsurface_Radius=(1., .6, .5), Subsurface_Scale=.0015 * U, Specular_IOR_Level=.1))
+    g = M.G("ppl_cornea"); f = g.node("Fresnel", {"IOR": 1.376}); lp = g.node("LightPath", (), "Is Camera Ray"); gl = g.node("BsdfGlossy", {"Roughness": .035, "Color": (1, 1, 1)}); tr = g.node("BsdfTransparent"); sh = g.node("LightPath", (), "Is Shadow Ray"); m2 = g.done(g.node("MixShader", [f * (1 - sh), tr, gl]))
+    g = M.G("ppl_tear"); m3 = g.done(g.node("MixShader", [g.node("Fresnel", {"IOR": 1.34}) * (1 - g.node("LightPath", (), "Is Shadow Ray")), g.node("BsdfTransparent"), g.node("BsdfGlossy", {"Roughness": .02})])); return m1, m2, m3
+
+
+def mouth_mats():
+    import materials as M
+    g = M.G("ppl_teeth"); c = g.img(SYS / "teeth/teeth_base/teeth.png", g.node("UVMap"), data=False); n = g.noise(g.pos(), 60., 3.); c = g.v("MULTIPLY", g.v("MULTIPLY", c, (.74, .60, .42)), g.xyz(1, 1 - n * .12, 1 - n * .3)); m1 = g.done(g.bsdf(Base_Color=c, Roughness=.22, Subsurface_Weight=.3, Subsurface_Radius=(1., .8, .5), Subsurface_Scale=.002 * U, Coat_Weight=.5, Coat_Roughness=.08))
+    g = M.G("ppl_tongue"); c = g.v("MULTIPLY", g.img(SYS / "tongue/tongue01/tongue01_diffuse.png", g.node("UVMap"), data=False), (.8, .7, .7)); b = g.noise(g.pos(), 400., 2.); m2 = g.done(g.bsdf(Base_Color=c, Roughness=.3, Subsurface_Weight=.4, Subsurface_Radius=(1., .4, .3), Subsurface_Scale=.004 * U, Normal=g.bump(b * .0004), Coat_Weight=.4, Coat_Roughness=.1)); return m1, m2
+
+
+def hair_mat(name, melanin=.85, redness=.35, grey=0.0, rough=.32):
+    """Hair by melanin; `grey` turns that share of the strands white. The strand attribute `grey` adds more where a beard or temple has turned."""
+    import materials as M
+    g = M.G(name); r = g.attr("rnd", "Fac"); k = g.attr("grey", "Fac"); w = g.m("LESS_THAN", r, k + grey); r2 = g.m("FRACT", r * 37.3); mel = g.mixf(melanin * (.8 + .35 * r2), .055 + r2 * .10, w)
+    n = g.t.nodes.new("ShaderNodeBsdfHairPrincipled"); n.model = "CHIANG"; n.parametrization = "MELANIN"
+    for a, b in {"Melanin": mel, "Melanin Redness": redness, "Roughness": rough, "Radial Roughness": .45, "Random Roughness": .2, "IOR": 1.55, "Coat": .0}.items():
+        if a in n.inputs: g.put(n.inputs[a], b)
+    return g.done(M.S(g, n.outputs[0]))
+
+
+# ---------------------------------------------------------------- limbs, cloth finish, assembly
+HANDS = (.355, .005, .770, .205); FEET = (.018, .005, .371, .174)
+
+
+def island_maps(box, w, h, paint, tone, seed=0, contrast=.9, nails=(.62, .42, .33), dye=None, grime=0.0):
+    """Colour and height for hands or feet from the painted skin. `dye(uv grid, noise)` may stain the colour."""
+    from PIL import Image
+    im = Image.open(paint).convert("RGB"); W, H = im.size; c = (np.asarray(im.resize((w, h), Image.LANCZOS, box=(box[0] * W, (1 - box[3]) * H, box[2] * W, (1 - box[1]) * H)), np.float32)[::-1] / 255) ** 2.2
+    k = np.clip(c / np.median(c.reshape(-1, 3), 0), .1, 2.5); L = lum(k); s = w / 2048; hp = blur(L, 1.2 * s) - blur(L, 9 * s); S = (h, w); n1, n2 = field(S, 12, 160, seed), field(S, 3, 24, seed + 1); col = np.asarray(tone, np.float32) * k ** contrast * np.exp((n1 * .06 + n2 * .04)[..., None] * np.array([.7, 1, 1.2]))
+    a, i = cells(S, 5.2 * s, seed + 2); mesh = np.exp(-(a / .34) ** 2); height = np.clip(hp, -.3, .3) * 1.5 + mesh * .05 + field(S, 2, 12, seed + 3) * .03; cav = np.clip(-(height - blur(height, 8 * s)), 0, 1); col = col * np.exp(-(cav * (.7 + 1.6 * grime))[..., None] * np.array([.8, 1, 1.05]))
+    if dye is not None: V_, U_ = np.mgrid[0:h, 0:w]; col = dye(col, (U_ + .5) / w * (box[2] - box[0]) + box[0], (V_ + .5) / h * (box[3] - box[1]) + box[1], n1, n2)
+    return np.clip(col, .004, .95), height
+
+
+def limb_mat(name, tone, dust=0.0, sweat=0.0, freckle=.3):
+    """Neck, forearms and shins: tone matched to the maps, broken by blood, sun and fine skin relief."""
+    import materials as M
+    g = M.G(name); p = g.pos(); a = g.noise(p, 9., 4.); b = g.noise(p, 45., 3.); v = g.node("TexVoronoi", {"Vector": p, "Scale": 380.}, "Distance"); w = g.node("TexVoronoi", {"Vector": p, "Scale": 900.}, "Distance")
+    c = g.v("SCALE", g.xyz(*tone), scale=.86 + a * .28); c = g.mix(c, g.v("MULTIPLY", c, (.95, .72, .68)), g.step(b, .45, .7) * .5); c = g.mix(c, g.v("MULTIPLY", c, (.62, .5, .42)), g.step(g.noise(p, 70., 2.), .68, .76) * freckle)
+    d = g.attr("low", "Fac") * dust; c = g.mix(c, (.42, .30, .19), g.m("MULTIPLY", d, g.step(g.noise(p, 14., 5., .65), .25, .7), clamp=True)); r = .47 + (b - .5) * .18 - sweat * g.step(a, .45, .6) * .15 + d * .25
+    return g.done(g.bsdf(Base_Color=c, Roughness=r, Subsurface_Weight=.40, Subsurface_Radius=(1., .34, .16), Subsurface_Scale=.005 * U, Subsurface_Anisotropy=.7, IOR=1.4, Normal=g.bump(v * .00030 + w * .00016 + b * .0008), Coat_Weight=.05 + sweat * .3, Coat_Roughness=.25))
+
+
+def cloth_mat(name, scan, tone, size=None, sat=.35, stripes=(), dust=.5, sweat=0.0, through=.10, sheen=.12, slub=1.0, normal=1.2, rough=.86, stain=.25, fade=.25):
+    """Woven cloth in metres. stripes: (from, to, colour) by distance from the woven edge; dust gathers low down and in patches; sweat darkens where the vertex attribute says."""
+    import materials as M
+    g = M.G(name); uv = g.node("UVMap"); s = size or M.SCAN.get(scan, .3); v = g.v("SCALE", uv, scale=1 / s); e = g.attr("edge", "Fac"); p = uv
+    k = g.lum(M.tinted(g, scan, (1, 1, 1), v)); hue = M.scan_col(g, scan, (1, 1, 1), v)
+    warp, weft = g.noise(g.v("MULTIPLY", p, (900., 9., 1.)), 1., 2.), g.noise(g.v("MULTIPLY", p, (9., 900., 1.)), 1., 2.); th = (warp + weft) * .5; big = g.noise(p, 5., 4.); mid = g.noise(p, 22., 4., .6)
+    base_ = g.v("SCALE", g.mix(g.xyz(*tone), g.v("MULTIPLY", g.xyz(*tone), hue), sat), scale=k * .75 + .25)
+    for lo, hi, c in stripes:
+        w = g.m("MULTIPLY", g.step(e + (weft - .5) * .0012, lo - .0006, lo + .0006), g.step(e + (warp - .5) * .0012, hi + .0006, hi - .0006)); base_ = g.mix(base_, g.v("SCALE", g.xyz(*c), scale=k * .8 + .15 + mid * .2), w * (.93 - fade * .4 * g.step(mid, .4, .7)))
+    c = g.v("SCALE", base_, scale=1.0 + (th - .5) * .55 * slub + (big - .5) * .30); worn = g.step(e, .012, .0) * .25; c = g.mix(c, g.v("SCALE", c, scale=1.35), worn * mid)
+    c = g.mix(c, g.v("MULTIPLY", c, (.80, .70, .55)), g.step(g.noise(p, 3.1, 5., .7), .5, .75) * stain)
+    d = g.m("MULTIPLY", (g.attr("low", "Fac") * 1.3 + g.step(big, .55, .8) * .12), g.step(mid, .2, .75), clamp=True) * dust; c = g.mix(c, (.46, .335, .215), d); r = rough
+    if sweat: w = g.step(g.attr("sweat", "Fac") + (mid - .5) * .35 + (big - .5) * .2, .42, .58); c = g.mix(c, g.v("SCALE", c, scale=.52), w * sweat); r = rough - w * .16; rim = g.step(g.attr("sweat", "Fac") + (mid - .5) * .35 + (big - .5) * .2, .30, .40) * (1 - w); c = g.mix(c, (.75, .70, .60), rim * .22 * sweat)
+    n = g.nmap(M.scan(scan, "nor"), v, normal); n = g.bump((th - .5) * .0010 + (mid - .5) * .0025, n)
+    n1 = g.node("BsdfPrincipled", (), None)
+    for a, b in {"Base Color": c, "Roughness": r, "Normal": n, "Sheen Weight": sheen, "Sheen Roughness": .5, "Sheen Tint": g.mix(c, (1, 1, 1), .35), "Specular IOR Level": .22}.items(): g.put(n1.inputs[a], b)
+    return g.done(g.node("MixShader", [through, M.S(g, n1.outputs[0]), g.node("BsdfTranslucent", {"Color": c, "Normal": n})]) if through else M.S(g, n1.outputs[0]))
+
+
+def set_attr(me, name, a): x = me.attributes.new(name, "FLOAT", "POINT"); x.data.foreach_set("value", np.asarray(a, np.float32))
+
+
+def clear_of(v, bv, bf, gap):
+    """Push points that sank into a surface back out along its normal."""
+    n = F.vnormals(bv, bf); d, i = cKDTree(bv).query(v, k=4); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1, keepdims=True); o = np.einsum("ij,ijk->ik", w, bv[i]); m = unit(np.einsum("ij,ijk->ik", w, n[i])); h = ((v - o) * m).sum(1); push = np.where((h < gap) & (d[:, 0] < .03), gap - h, 0); return v + m * push[:, None]
+
+
+def finish(name, v, f, uv, mat, thick=.0014, levels=1, hem=.012, body=None, attrs=None, low=None, smooth=2, stitch=None, relief=None):
+    """Simulated sheet to finished cloth: finer, thick, hemmed. uv per corner in metres. Returns object(s), plus points for later layers."""
+    v = F.relax(v, f, smooth, .35); V, Q, uq = F.subdivide(v, f, uv, levels)
+    if body is not None: V = clear_of(V, *body, .0028)
+    b = np.unique(F.boundary(Q)); d = cKDTree(V[b]).query(V)[0]; u = F.corner_to_vert(uq, Q, len(V)); ub = cKDTree(u[b]).query(u)[0]; e = np.maximum(ub, 0); N = F.vnormals(V, Q)
+    rl = np.where(e < hem, .0009, 0) * smoothstep(0, .003, e + .001) if hem else np.zeros(len(V))
+    if relief is not None: rl = rl + relief(u)
+    A, G_, W_ = F.shell(V, Q, uq, thick, rl); A = A.astype(np.float64); me = F.mesh(name, A * U, G_, W_); o = F.obj(name, me, mat)
+    set_attr(me, "edge", np.r_[e, e]); set_attr(me, "low", np.tile(smoothstep(*(low or (.55, .0)), V[:, 2]), 2))
+    for k, a in (attrs or {}).items(): set_attr(me, k, np.tile(a(V, u), 2))
+    out = [o]
+    if stitch is not None:
+        t = stitches(V, Q, u, N, e, hem or .012, thick); 
+        if t: out.append(F.obj(name + "_stitch", F.mesh(name + "_stitch", t[0] * U, t[1]), stitch))
+    return out, (V, Q, u, N, e)
+
+
+def stitches(V, Q, u, N, e, at_, thick, pitch=.0065, length=.0042, r=.00042, seed=0):
+    """Running stitches where the turned hem is sewn down."""
+    r_ = np.random.default_rng(seed); E = np.unique(np.sort(np.concatenate([Q[:, [i, (i + 1) % 4]] for i in range(4)]), 1), axis=0); a, b = E.T; s = (e[a] - at_) * (e[b] - at_) < 0; a, b = a[s], b[s]
+    if len(a) < 5: return None
+    t = ((at_ - e[a]) / (e[b] - e[a]))[:, None]; P = V[a] * (1 - t) + V[b] * t; n = unit(N[a] * (1 - t) + N[b] * t); T = cKDTree(P); keep = np.ones(len(P), bool)
+    for i in range(len(P)):
+        if keep[i]:
+            for j in T.query_ball_point(P[i], pitch): keep[j] = keep[j] and j == i
+    k = np.nonzero(keep)[0]; _, j = T.query(P[k], k=3); d = unit(P[j[:, 1]] - P[k]); d = unit(d - n[k] * (d * n[k]).sum(1)[:, None] + r_.normal(0, .12, d.shape)); c = np.cross(n[k], d); L = length * r_.uniform(.75, 1.2, len(k)) / 2
+    S = [(-1, 0, 0), (-.6, 1, .5), (-.6, -1, .5), (.6, 1, .5), (.6, -1, .5), (1, 0, 0), (0, 0, 1.6)]; VV = np.stack([P[k] + n[k] * (thick / 2 + .0009 * 0 + z * r)[..., None] + d * (x * L)[:, None] + c * (y * r) if False else P[k] + n[k] * (thick / 2 + .0002 + z * r) + d * (x * L)[:, None] + c * (y * r) for x, y, z in S], 1)
+    f = np.array([(0, 2, 6), (0, 6, 1), (2, 4, 6), (1, 6, 3), (4, 5, 6), (3, 6, 5)]); return VV.reshape(-1, 3), (f[None] + np.arange(len(k))[:, None, None] * 7).reshape(-1, 3)
+
+
+def flat_mat(name, col, rough=.6, metal=0.0, bump=.001, vary=.25, scale=60., spec=.4):
+    import materials as M
+    g = M.G(name); p = g.pos(); n = g.noise(p, scale, 4.); m = g.noise(p, scale / 7, 4.); return g.done(g.bsdf(Base_Color=g.v("SCALE", g.xyz(*col), scale=1 + (n - .5) * vary + (m - .5) * vary), Roughness=rough + (n - .5) * .2, Metallic=metal, Specular_IOR_Level=spec, Normal=g.bump(n * bump)))
+
+
+# ---------------------------------------------------------------- feet
+def sandal(p, side, mats, seed=0, sole=.009):
+    """Leather sole cut round the foot, a toe thong and straps over the instep. Works on the posed foot, sole on the ground."""
+    i = p.ix[f"foot.{side}"]; b = base(); m = np.unique(p.f[(p.vt[p.ft][:, :, 1] < .17).all(1) & (p.vt[p.ft][:, :, 0] < .372).all(1)]); v = p.cur[m]; v = v[(v[:, 0] > 0) == (p.v0[m][:, 0] > 0)] if False else v[p.v0[m][:, 0] * (1 if side == "L" else -1) > 0]
+    from scipy.spatial import ConvexHull
+    q = v[v[:, 2] < sole + .016][:, :2]; h = q[ConvexHull(q).vertices]; c = h.mean(0); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[h, h[:1]], axis=0), axis=1))]; s = np.linspace(0, d[-1], 72, endpoint=False); o = np.stack([np.interp(s, d, np.r_[h, h[:1]][:, k]) for k in (0, 1)], 1); o = o + unit(o - c) * .0045
+    for _ in range(3): o = (np.roll(o, 1, 0) + 2 * o + np.roll(o, -1, 0)) / 4
+    r = np.random.default_rng(seed); rings = [(.0005, .985), (.0015, 1.0), (sole - .002, 1.0), (sole - .0004, .99), (sole - .0008, .6), (sole - .0012, .02)]; n = len(o); V = np.concatenate([np.c_[c + (o - c) * k, np.full(n, z) + r.normal(0, .0002, n)] for z, k in rings]); f = np.concatenate([np.stack([a * n + np.arange(n), a * n + (np.arange(n) + 1) % n, (a + 1) * n + (np.arange(n) + 1) % n, (a + 1) * n + np.arange(n)], 1) for a in range(len(rings) - 1)])
+    if (np.roll(o, -1, 0) - o)[0] @ np.array([-(o - c)[0][1], (o - c)[0][0]]) < 0: f = f[:, ::-1]
+    out = [F.obj("sole", F.mesh("sole", V * U, f), mats[0])]; ax = unit((p.joint(f"foot.{side}", True) - p.joint(f"foot.{side}")) * [1, 1, 0]); si = np.array([-ax[1], ax[0], 0]); a0 = p.joint(f"foot.{side}"); t = (v - a0) @ ax; toe = t.max()
+    def strap(t0, w, tilt=0.0, zlim=None):
+        rows = []
+        for k in np.linspace(-.5, .5, 5):
+            e = t - (t0 + k * w) - tilt * v[:, 2]; g = np.abs(e) < .009; q = np.stack([(v[g] - a0) @ si, v[g][:, 2]], 1); hv = q[ConvexHull(q).vertices]; hv = hv[np.argsort(np.arctan2(hv[:, 1] - .02, hv[:, 0] - q[:, 0].mean()))]; hv = hv[hv[:, 1] > .004]; ang = np.arctan2(hv[:, 1] - .004, hv[:, 0] - q[:, 0].mean()); hv = hv[np.argsort(ang)]
+            hv = np.r_[[[hv[0, 0] + .002, .002]], hv, [[hv[-1, 0] - .002, .002]]]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(hv, axis=0), axis=1))]; ss = np.linspace(0, L[-1], 44); z = np.stack([np.interp(ss, L, hv[:, j]) for j in (0, 1)], 1); z[1:-1] = (z[:-2] + 2 * z[1:-1] + z[2:]) / 4; cc = z.mean(0) * [1, .3]; z = z + unit(z - cc) * .0016; rows.append(a0 * [1, 1, 0] + ax * ((t0 + k * w) + tilt * z[:, 1])[:, None] + si * z[:, :1] + np.array([0, 0, 1]) * z[:, 1:])
+        P = np.stack(rows, 1); vv, ff, uu = F.ribbon(P, .0022, uvscale=1.0) if False else ribbon(P, .0022); out.append(F.obj("strap", F.mesh("strap", vv * U, ff, uu), mats[1]))
+    strap(toe * .52, .016, -.10); strap(toe * .30, .016, .15); strap(-.012, .013, .9) if False else None; return out
+
+
+def ribbon(P, thick):
+    """Grid (n along, m across, 3) to a closed band. Returns v, f, uv per corner in metres."""
+    n, m = P.shape[:2]; f = np.arange((n - 1) * m).reshape(n - 1, m)[:, :-1].ravel(); f = np.stack([f, f + 1, f + m + 1, f + m], 1); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, 0], axis=0), axis=1))]; W = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[0], axis=0), axis=1))]; uv = np.stack(np.broadcast_arrays(W[None], L[:, None]), -1).reshape(-1, 2); return F.shell(P.reshape(-1, 3), f, uv[f].reshape(-1, 2), thick)
+
+
+def ring_band(v, axis, z0, z1, w=5, n=200, clear=.0025, tilt=(0, 0), tight=7):
+    """A belt laid round cloth: outermost points per direction, drawn over hollows. Returns grid (n + 1, w, 3)."""
+    from scipy.spatial import ConvexHull
+    out = []; a = np.linspace(0, 2 * np.pi, n, endpoint=False); D = np.stack([np.cos(a), np.sin(a)], 1)
+    for z in np.linspace(z0, z1, w):
+        zz = v[:, 2] - tilt[0] * (v[:, 0] - axis[0]) - tilt[1] * (v[:, 1] - axis[1]); q = v[np.abs(zz - z) < .012][:, :2] - axis[:2]; h = q[ConvexHull(q).vertices]; e = np.roll(h, -1, 0) - h; R = np.empty(n)
+        for i, d in enumerate(D):
+            den = d[0] * e[:, 1] - d[1] * e[:, 0]; den = np.where(np.abs(den) < 1e-12, 1e-12, den); t = (h[:, 0] * e[:, 1] - h[:, 1] * e[:, 0]) / den; s = (h[:, 0] * d[1] - h[:, 1] * d[0]) / den; g = (t > 0) & (s > -1e-6) & (s < 1 + 1e-6); R[i] = t[g].max()
+        R = np.convolve(np.r_[R[-tight:], R, R[:tight]], np.ones(tight) / tight, "same")[tight:-tight] + clear; xy = D * R[:, None] + axis[:2]; out.append(np.c_[xy, z + tilt[0] * (xy[:, 0] - axis[0]) + tilt[1] * (xy[:, 1] - axis[1])])
+    G = np.stack(out, 1); G[:, 1:-1] = (G[:, :-2] + 2 * G[:, 1:-1] + G[:, 2:]) / 4; return np.concatenate([G, G[:1]])
+
+
+def tube(path, r, n=8, squash=1.0, flute=0.0, turns=0.0):
+    """Round cord along a path (m, 3); r scalar or per point. Returns v, f."""
+    P = np.asarray(path, float); r = np.broadcast_to(r, len(P)); P = np.concatenate([P[:1], P, P[-1:] + 1e-6]); P[0] -= 1e-6; r = np.r_[1e-5, r, 1e-5]; T = unit(np.gradient(P, axis=0)); T[0], T[-1] = T[1], T[-2]; N = np.zeros_like(P); x = unit(np.cross(T[0], (0.1, .3, 1))); 
+    for i in range(len(P)): x = unit(x - T[i] * (x @ T[i])); N[i] = x
+    B = np.cross(T, N); a = np.linspace(0, 2 * np.pi, n, endpoint=False); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; R = np.broadcast_to(r, len(P))[:, None] * (1 + flute * np.cos(3 * (a[None] + turns * L[:, None]))); V = P[:, None] + (N[:, None] * np.cos(a)[None, :, None] + B[:, None] * np.sin(a)[None, :, None] * squash) * R[..., None]
+    m = len(P); k = np.arange((m - 1) * n).reshape(m - 1, n); return V.reshape(-1, 3), np.stack([k, np.roll(k, -1, 1), np.roll(k, -1, 1) + n, k + n], -1).reshape(-1, 4)
+
+
+def tunic(trim=0.0, **kw):
+    """The ancient cut from figure_lib, with the hem rounded up at the sides so it hangs level once the arms come down."""
+    P3, P2, f, uv, sets = F.tunic(**kw); hem = kw["hem"]; top = kw["height"] - 2 * kw["cuff"]
+    for a in (P3, P2): k = np.clip((top - a[:, 2]) / (top - kw["bottom"]), 0, 1) * np.clip(np.abs(P2[:, 0]) / hem, 0, 1) ** 2; a[:, 2] += trim * k ** 1.0
+    return P3, P2, f, uv, sets
+
+
+def soften_chest(v):
+    """A plain, evenly rounded trunk under loose cloth; it is never seen, only draped over."""
+    b = base(); f = b["f"]; q = v[:NBODY]; z = (q[:, 2] - q[:, 2].min()) / np.ptp(q[:, 2]); m = smoothstep(.60, .66, z) * smoothstep(.83, .79, z) * smoothstep(.02, -.02, q[:, 1]) * smoothstep(.20, .16, np.abs(q[:, 0])); r = F.relax(q, f, 160, .5); w = v.copy(); w[:NBODY] = q * (1 - m[:, None]) + (r + [0, -.006, 0]) * m[:, None]; return w
