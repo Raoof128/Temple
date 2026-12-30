@@ -127,6 +127,16 @@ def priority(n):
         except OSError: pass  # the thread has ended, or this user may not raise a priority
 
 
+def room(gb, minutes, why=""):
+    """Wait for free memory, because the system kills the largest job when it runs out. Goes ahead after `minutes`, so nothing waits for ever."""
+    f = pathlib.Path("/proc/meminfo")
+    free = lambda: int(f.read_text().split("MemAvailable:")[1].split()[0]) / 1048576 if f.exists() else 1e9
+    t = time.time()
+    while free() < gb and time.time() - t < minutes * 60: time.sleep(5)
+    if time.time() - t > 2: print(f"[memory] waited {time.time() - t:.0f}s for {gb} GB, {free():.1f} GB free {why}", file=sys.stderr)
+
+
+room(4, 10, "to start")
 priority(12)  # simulations and modelling wait politely; cpu_lock lifts this for renders
 
 
@@ -136,7 +146,7 @@ def cpu_lock(why=""):
     with open(WORK / "cpu.lock", "w") as f:
         t = time.time(); fcntl.flock(f, fcntl.LOCK_EX)
         if time.time() - t > 2: print(f"[lock] waited {time.time() - t:.0f}s {why}", file=sys.stderr)
-        priority(0)
+        room(3, 3, why); priority(0)
         try: yield
         finally: priority(12)
 
