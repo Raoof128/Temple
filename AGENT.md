@@ -25,6 +25,7 @@ Units are cubits. Model axes: +X north, +Y up, +Z east. The doors face east. In 
 | Move a viewpoint | `studio/stations.json`, then render it again |
 | Rebuild a sculpted part | `node studio/export_scene.mjs <structure>`, `studio/build_<name>.py`, then `studio/check_assets.py <name>` and `python3 studio/index_assets.py` |
 | Render a viewpoint | `studio/render_world.py`, then `python3 studio/publish_panos.py` |
+| Render on a graphics card | Set `TEMPLE_GPU=METAL` (Mac), `OPTIX` or `CUDA` (NVIDIA). Try `studio/speed_test.py` first |
 | Change the story | `src/game`, then `npm test` |
 
 Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.render` so only one runs at a time. `studio/CONTRACT.md` has the rules for sculpted parts.
@@ -33,3 +34,4 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 
 - Raouf: 2026-12-30. Built the measured model, search, MCP server, explorer, photoreal pipeline and game. Details in `CHANGELOG.md`.
 - Raouf: 2026-12-30. Added `studio/check_assets.py`. Run it after rebuilding any sculpted part.
+- Raouf: 2026-12-30. Renders can use a graphics card through `TEMPLE_GPU`. Metal is untested so far.

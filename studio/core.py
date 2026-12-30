@@ -19,10 +19,23 @@ def V(x, y, z):
     return Vector((x, -z, y))
 
 
+def gpu():
+    """Turn on the graphics card if TEMPLE_GPU names a backend (METAL on a Mac, OPTIX or CUDA on NVIDIA). Returns its name, or None."""
+    kind = os.environ.get("TEMPLE_GPU", "").upper()
+    if not kind: return None
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    try: prefs.compute_device_type = kind
+    except TypeError: print(f"[gpu] this Blender has no {kind} support, using the processor", file=sys.stderr); return None
+    prefs.refresh_devices(); found = [d for d in prefs.devices if d.type == kind]
+    for d in prefs.devices: d.use = d.type == kind
+    if not found: print(f"[gpu] no {kind} device found, using the processor", file=sys.stderr); return None
+    return found[0].name
+
+
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
-    s.render.engine = "CYCLES"; s.cycles.device = "CPU"
+    s.render.engine = "CYCLES"; s.cycles.device = "GPU" if gpu() else "CPU"
     s.unit_settings.scale_length = CUBIT
     s.view_settings.view_transform = "AgX"
     return s
@@ -121,7 +134,8 @@ def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG", guiding=False):
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = noise; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces = 10; c.diffuse_bounces = 5; c.glossy_bounces = 6; c.sample_clamp_indirect = 8; c.caustics_reflective = False; c.caustics_refractive = False
-    c.use_light_tree = True; c.use_guiding = guiding; s.render.use_persistent_data = True
+    c.use_light_tree = True; c.use_guiding = guiding and c.device == "CPU"  # guiding runs on the processor only
+    s.render.use_persistent_data = True
     s.render.image_settings.file_format = fmt; s.render.filepath = str(path)
     with cpu_lock(str(path)):
         t = time.time(); bpy.ops.render.render(write_still=True); print(f"[render] {path} {time.time() - t:.0f}s")
