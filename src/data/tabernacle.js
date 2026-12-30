@@ -303,7 +303,7 @@ export const tabernacle = [
   // ---- Court ------------------------------------------------------------------------------
   {
     id: 'tab.altar', structure: 'tabernacle', name: 'Altar of Burnt Offering', original: 'mizbah ha-olah', group: 'Court',
-    aliases: ['brazen altar', 'brasen altar', 'bronze altar', 'altar of sacrifice', 'great altar', 'horns of the altar', 'grate of network', 'compass of the altar', 'karkov', 'mizbeach', 'burnt offering'],
+    aliases: ['altar', 'brazen altar', 'brasen altar', 'bronze altar', 'altar of sacrifice', 'great altar', 'horns of the altar', 'grate of network', 'compass of the altar', 'karkov', 'mizbeach', 'burnt offering'],
     materials: 'Acacia wood overlaid with bronze; grating, rings and pole covers of bronze', summary: 'The great altar of the court, before the door of the tent. It was hollow, covered in bronze, with a horn at each corner and a bronze grating that reached halfway up.',
     evidence: I, refs: ['EXO 20:24-26', 'EXO 27:1-8', 'EXO 29:12', 'EXO 29:38-39', 'EXO 38:1-7', 'EXO 38:30', 'EXO 40:6', 'EXO 40:29', 'LEV 8:15', 'LEV 9:24', 'LEV 16:18-19', 'NUM 4:13-14'],
     dims: [

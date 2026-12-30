@@ -3,3 +3,4 @@ dist/
 exports/
 *.log
 studio/work
+__pycache__

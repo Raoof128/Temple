@@ -1,7 +1,107 @@
 {
+ "Fabric016": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Fabric016",
+  "licence": "CC0 1.0"
+ },
+ "Fabric032": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Fabric032",
+  "licence": "CC0 1.0"
+ },
+ "Leather008": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Leather008",
+  "licence": "CC0 1.0"
+ },
+ "Leather023": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Leather023",
+  "licence": "CC0 1.0"
+ },
+ "Leather026": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Leather026",
+  "licence": "CC0 1.0"
+ },
+ "Leather029": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Leather029",
+  "licence": "CC0 1.0"
+ },
+ "Metal007": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal007",
+  "licence": "CC0 1.0"
+ },
+ "Metal008": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal008",
+  "licence": "CC0 1.0"
+ },
+ "Metal034": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal034",
+  "licence": "CC0 1.0"
+ },
+ "Metal047B": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal047B",
+  "licence": "CC0 1.0"
+ },
  "Metal048A": {
   "source": "ambientCG",
   "url": "https://ambientcg.com/a/Metal048A",
+  "licence": "CC0 1.0"
+ },
+ "Metal048B": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal048B",
+  "licence": "CC0 1.0"
+ },
+ "Metal049B": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal049B",
+  "licence": "CC0 1.0"
+ },
+ "Metal058C": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Metal058C",
+  "licence": "CC0 1.0"
+ },
+ "Rope001": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Rope001",
+  "licence": "CC0 1.0"
+ },
+ "Rope002": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Rope002",
+  "licence": "CC0 1.0"
+ },
+ "Rope003": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Rope003",
+  "licence": "CC0 1.0"
+ },
+ "Travertine009": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Travertine009",
+  "licence": "CC0 1.0"
+ },
+ "Wood092": {
+  "source": "ambientCG",
+  "url": "https://ambientcg.com/a/Wood092",
+  "licence": "CC0 1.0"
+ },
+ "bark_brown_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/bark_brown_02",
+  "licence": "CC0 1.0"
+ },
+ "brown_leather": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/brown_leather",
   "licence": "CC0 1.0"
  },
  "bull_head": {
@@ -9,14 +109,54 @@
   "url": "https://polyhaven.com/a/bull_head",
   "licence": "CC0 1.0"
  },
+ "burned_ground_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/burned_ground_01",
+  "licence": "CC0 1.0"
+ },
+ "caban": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/caban",
+  "licence": "CC0 1.0"
+ },
+ "cherry_veneer": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/cherry_veneer",
+  "licence": "CC0 1.0"
+ },
  "coast_sand_01": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/coast_sand_01",
   "licence": "CC0 1.0"
  },
+ "curly_teddy_natural": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/curly_teddy_natural",
+  "licence": "CC0 1.0"
+ },
+ "fabric_leather_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/fabric_leather_01",
+  "licence": "CC0 1.0"
+ },
+ "fabric_leather_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/fabric_leather_02",
+  "licence": "CC0 1.0"
+ },
  "food_pomegranate_01": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/food_pomegranate_01",
+  "licence": "CC0 1.0"
+ },
+ "hessian_230": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/hessian_230",
+  "licence": "CC0 1.0"
+ },
+ "hessian_380": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/hessian_380",
   "licence": "CC0 1.0"
  },
  "horse_head": {
@@ -29,9 +169,94 @@
   "url": "https://polyhaven.com/a/horse_statue_01",
   "licence": "CC0 1.0"
  },
+ "kloofendal_43d_clear_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
+  "licence": "CC0 1.0"
+ },
+ "kloppenheim_02_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/kloppenheim_02_puresky",
+  "licence": "CC0 1.0"
+ },
+ "leather_red_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/leather_red_02",
+  "licence": "CC0 1.0"
+ },
+ "leather_red_03": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/leather_red_03",
+  "licence": "CC0 1.0"
+ },
+ "leather_white": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/leather_white",
+  "licence": "CC0 1.0"
+ },
  "lion_head": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/lion_head",
+  "licence": "CC0 1.0"
+ },
+ "olive_veneer": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/olive_veneer",
+  "licence": "CC0 1.0"
+ },
+ "qwantani_late_afternoon_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+  "licence": "CC0 1.0"
+ },
+ "qwantani_moon_noon_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/qwantani_moon_noon_puresky",
+  "licence": "CC0 1.0"
+ },
+ "qwantani_moonrise_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/qwantani_moonrise_puresky",
+  "licence": "CC0 1.0"
+ },
+ "rock_pitted_mossy": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rock_pitted_mossy",
+  "licence": "CC0 1.0"
+ },
+ "rosewood_veneer_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rosewood_veneer_02",
+  "licence": "CC0 1.0"
+ },
+ "rough_linen": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rough_linen",
+  "licence": "CC0 1.0"
+ },
+ "syferfontein_18d_clear_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/syferfontein_18d_clear_puresky",
+  "licence": "CC0 1.0"
+ },
+ "syferfontein_6d_clear_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/syferfontein_6d_clear_puresky",
+  "licence": "CC0 1.0"
+ },
+ "teak_veneer": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/teak_veneer",
+  "licence": "CC0 1.0"
+ },
+ "wool_boucle": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/wool_boucle",
+  "licence": "CC0 1.0"
+ },
+ "worn_rock_natural_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/worn_rock_natural_01",
   "licence": "CC0 1.0"
  }
 }

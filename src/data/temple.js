@@ -377,7 +377,7 @@ export const temple = [
   // ---- Court --------------------------------------------------------------------------------
   {
     id: 'tmp.altar', structure: 'temple', name: 'Bronze altar', original: 'mizbach ha-nechoshet', group: 'Court',
-    aliases: ['brazen altar', 'altar of burnt offering', 'altar of brass', 'great altar', 'mizbeach', 'horns of the altar'], materials: 'Bronze. The core is not described',
+    aliases: ['altar', 'brazen altar', 'altar of burnt offering', 'altar of brass', 'great altar', 'mizbeach', 'horns of the altar'], materials: 'Bronze. The core is not described',
     summary: 'The great altar before the house, 20 cubits square and 10 high. Only these three numbers are given. The stepped shape and the horns are borrowed from Exodus and from Ezekiel\'s vision.',
     evidence: 'conjecture', refs: ['2CH 4:1', '2CH 7:1', '2CH 7:7', '1KI 8:22', '1KI 8:64', '2KI 16:14-15', 'EXO 27:1-2', 'EZK 43:13-17'],
     dims: [
@@ -460,8 +460,8 @@ export const temple = [
     disputes: [
       { question: 'How do the parts fit together?', chosen: 'A square panelled cart, a round band, a one cubit collar and a basin held by four corner supports.', others: ['The Greek text and Josephus (Ant. 8.3.6) make each stand 5 long, 4 wide and 6 high.', 'Rashi on 1 Kings 7:31 makes the top a hat shaped crown with a round hole that holds the base of the basin.'], why: 'The passage is hard, and the JPS marks several phrases as uncertain. Every number in 1 Kings 7:27-38 that can be built is kept.' },
       { question: 'Does the height of 3 include the wheels?', chosen: 'Yes. The top of the frame is 3 cubits above the ground.', others: ['No. The wheels would then add to the height.'], why: 'The verse gives the height of the whole base, and 7:32 sets the wheels underneath the panels. It does not settle the matter.' },
-      { question: 'Do we know objects like these?', chosen: 'Yes, in form. Smaller bronze wheeled stands are known from Cyprus, and wheels and parts of one were found at Ekron.', others: [], why: 'The Cypriot stands share the square frame, four wheels, animal panels and round ring. They are much smaller (Bloch-Smith n.d.).' },
-      { question: 'How much did a basin hold?', chosen: '40 baths (1 Kings 7:38).', others: [], why: 'The model basin holds about 780 to 1,280 litres, or 19 to 32 litres to a bath, with the short and long cubit. This is our own arithmetic from an assumed curve.' },
+      { question: 'Do we know objects like these?', chosen: 'Yes, in form. Smaller bronze wheeled stands are known from Cyprus, and wheels and parts of one were found at Ekron.', others: ['No close match from Jerusalem itself has been found.'], why: 'The Cypriot stands share the square frame, four wheels, animal panels and round ring. They are much smaller (Bloch-Smith n.d.).' },
+      { question: 'How much did a basin hold?', chosen: '40 baths (1 Kings 7:38).', others: ['A volume worked out from the assumed bowl shape, which comes out lower or higher with the cubit chosen.'], why: 'The model basin holds about 780 to 1,280 litres, or 19 to 32 litres to a bath, with the short and long cubit. This is our own arithmetic from an assumed curve.' },
       { question: 'Where exactly did they stand?', chosen: 'In two rows beside the house, five north and five south.', others: ['Anywhere on those two sides.'], why: '1 Kings 7:39 gives five on the right side of the house and five on the left. The spacing is a guess.' },
     ],
     sources: ['jps-kings', 'lxx-brenton', 'josephus-ant-8', 'rashi-kings', 'cojs-wheel-stands', 'bas-ekron-stand'],

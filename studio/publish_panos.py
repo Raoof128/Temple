@@ -1,0 +1,17 @@
+"""Convert rendered panoramas to WebP for the page and list them in public/photo/index.json."""
+import json, pathlib, re, sys
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
+src = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).parent / "work" / "pano"); out = pathlib.Path(__file__).parent.parent / "public" / "photo"; out.mkdir(parents=True, exist_ok=True)
+index = {}
+for p in sorted(src.glob("*.png")):
+    m = re.fullmatch(r"([ts]-[a-z]+)(?:-(dusk|night))?", p.stem)
+    if not m: continue
+    im = Image.open(p).convert("RGB"); q = 86; f = out / f"{p.stem}.webp"
+    while True:
+        im.save(f, quality=q, method=6)
+        if f.stat().st_size < 3_600_000 or q < 60: break
+        q -= 6
+    im.resize((1536, 768), Image.LANCZOS).save(out / f"{p.stem}-small.webp", quality=74, method=6)
+    index.setdefault(m[1], []).append(m[2] or "day"); print(p.stem, im.size, q, f.stat().st_size // 1000, "kB")
+(out / "index.json").write_text(json.dumps(index) + "\n")

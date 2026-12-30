@@ -1,0 +1,796 @@
+{
+ "tool": "Blender 5.3.1",
+ "cubit": {
+  "tabernacle": "common",
+  "temple": "common"
+ },
+ "sizes": 75,
+ "positions": 8,
+ "failed": 0,
+ "rows": [
+  {
+   "id": "tab.ark",
+   "label": "Length",
+   "ref": "EXO 25:10",
+   "axis": "x",
+   "cubits": 2.5,
+   "metres": 1.1125,
+   "measured": 2.5,
+   "ok": true
+  },
+  {
+   "id": "tab.ark",
+   "label": "Width",
+   "ref": "EXO 25:10",
+   "axis": "z",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tab.ark",
+   "label": "Height",
+   "ref": "EXO 25:10",
+   "axis": "y",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tab.ark",
+   "label": "Mercy seat length",
+   "ref": "EXO 25:17",
+   "axis": "x",
+   "cubits": 2.5,
+   "metres": 1.1125,
+   "measured": 2.5,
+   "ok": true
+  },
+  {
+   "id": "tab.ark",
+   "label": "Mercy seat width",
+   "ref": "EXO 25:17",
+   "axis": "z",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tab.boards",
+   "label": "Height of a board",
+   "ref": "EXO 26:16",
+   "axis": "y",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tab.boards",
+   "label": "Width of a board",
+   "ref": "EXO 26:16",
+   "axis": "z",
+   "cubits": 1.5,
+   "metres": 0.6657,
+   "measured": 1.496,
+   "ok": true
+  },
+  {
+   "id": "tab.linen",
+   "label": "Width of a curtain",
+   "ref": "EXO 26:2",
+   "axis": "z",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tab.table",
+   "label": "Length",
+   "ref": "EXO 25:23",
+   "axis": "x",
+   "cubits": 2,
+   "metres": 0.89,
+   "measured": 2.0,
+   "ok": true
+  },
+  {
+   "id": "tab.table",
+   "label": "Width",
+   "ref": "EXO 25:23",
+   "axis": "z",
+   "cubits": 1,
+   "metres": 0.445,
+   "measured": 1.0,
+   "ok": true
+  },
+  {
+   "id": "tab.table",
+   "label": "Height",
+   "ref": "EXO 25:23",
+   "axis": "y",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tab.incense",
+   "label": "Length",
+   "ref": "EXO 30:2",
+   "axis": "x",
+   "cubits": 1,
+   "metres": 0.445,
+   "measured": 1.0,
+   "ok": true
+  },
+  {
+   "id": "tab.incense",
+   "label": "Width",
+   "ref": "EXO 30:2",
+   "axis": "z",
+   "cubits": 1,
+   "metres": 0.445,
+   "measured": 1.0,
+   "ok": true
+  },
+  {
+   "id": "tab.incense",
+   "label": "Height",
+   "ref": "EXO 30:2",
+   "axis": "y",
+   "cubits": 2,
+   "metres": 0.89,
+   "measured": 2.0,
+   "ok": true
+  },
+  {
+   "id": "tab.altar",
+   "label": "Length",
+   "ref": "EXO 27:1",
+   "axis": "x",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tab.altar",
+   "label": "Width",
+   "ref": "EXO 27:1",
+   "axis": "z",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tab.altar",
+   "label": "Height",
+   "ref": "EXO 27:1",
+   "axis": "y",
+   "cubits": 3,
+   "metres": 1.335,
+   "measured": 3.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "South hangings",
+   "ref": "EXO 27:9",
+   "axis": "z",
+   "cubits": 100,
+   "metres": 44.5,
+   "measured": 100.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "North hangings",
+   "ref": "EXO 27:11",
+   "axis": "z",
+   "cubits": 100,
+   "metres": 44.5,
+   "measured": 100.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "West hangings",
+   "ref": "EXO 27:12",
+   "axis": "x",
+   "cubits": 50,
+   "metres": 22.25,
+   "measured": 50.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "East side, end to end",
+   "ref": "EXO 27:13",
+   "axis": "x",
+   "cubits": 50,
+   "metres": 22.25,
+   "measured": 50.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "East hangings, one side of the gate",
+   "ref": "EXO 27:14",
+   "axis": "x",
+   "cubits": 15,
+   "metres": 6.675,
+   "measured": 15.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "East hangings, other side of the gate",
+   "ref": "EXO 27:15",
+   "axis": "x",
+   "cubits": 15,
+   "metres": 6.675,
+   "measured": 15.0,
+   "ok": true
+  },
+  {
+   "id": "tab.court",
+   "label": "Height",
+   "ref": "EXO 27:18",
+   "axis": "y",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tab.gate",
+   "label": "Width",
+   "ref": "EXO 27:16",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tab.gate",
+   "label": "Height",
+   "ref": "EXO 38:18",
+   "axis": "y",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.walls",
+   "label": "Width inside",
+   "ref": "1KI 6:2",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.walls",
+   "label": "Height inside",
+   "ref": "1KI 6:2",
+   "axis": "y",
+   "cubits": 30,
+   "metres": 13.35,
+   "measured": 30.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.porch",
+   "label": "Length, across the front of the house",
+   "ref": "1KI 6:3",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.porch",
+   "label": "Depth, in front of the house",
+   "ref": "1KI 6:3",
+   "axis": "z",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.jachin",
+   "label": "Shaft height",
+   "ref": "1KI 7:15",
+   "axis": "y",
+   "cubits": 18,
+   "metres": 8.01,
+   "measured": 18.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.jachin",
+   "label": "Shaft girth",
+   "ref": "1KI 7:15",
+   "axis": "girth",
+   "cubits": 12,
+   "metres": 5.3379,
+   "measured": 11.9952,
+   "ok": true
+  },
+  {
+   "id": "tmp.jachin",
+   "label": "Capital height",
+   "ref": "1KI 7:16",
+   "axis": "y",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.jachin",
+   "label": "Lily work",
+   "ref": "1KI 7:19",
+   "axis": "y",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.boaz",
+   "label": "Shaft height",
+   "ref": "1KI 7:15",
+   "axis": "y",
+   "cubits": 18,
+   "metres": 8.01,
+   "measured": 18.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.boaz",
+   "label": "Shaft girth",
+   "ref": "1KI 7:15",
+   "axis": "girth",
+   "cubits": 12,
+   "metres": 5.3379,
+   "measured": 11.9952,
+   "ok": true
+  },
+  {
+   "id": "tmp.boaz",
+   "label": "Capital height",
+   "ref": "1KI 7:16",
+   "axis": "y",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.boaz",
+   "label": "Lily work",
+   "ref": "1KI 7:19",
+   "axis": "y",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Lowest floor, width",
+   "ref": "1KI 6:6",
+   "axis": "x",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Middle floor, width",
+   "ref": "1KI 6:6",
+   "axis": "x",
+   "cubits": 6,
+   "metres": 2.67,
+   "measured": 6.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Third floor, width",
+   "ref": "1KI 6:6",
+   "axis": "x",
+   "cubits": 7,
+   "metres": 3.115,
+   "measured": 7.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Lowest floor on the west side, width",
+   "ref": "1KI 6:6",
+   "axis": "z",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Middle floor on the west side, width",
+   "ref": "1KI 6:6",
+   "axis": "z",
+   "cubits": 6,
+   "metres": 2.67,
+   "measured": 6.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.chambers",
+   "label": "Third floor on the west side, width",
+   "ref": "1KI 6:6",
+   "axis": "z",
+   "cubits": 7,
+   "metres": 3.115,
+   "measured": 7.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.hekhal",
+   "label": "Length",
+   "ref": "1KI 6:17",
+   "axis": "z",
+   "cubits": 40,
+   "metres": 17.8,
+   "measured": 40.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.hekhal",
+   "label": "Width",
+   "ref": "1KI 6:2",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.hekhal",
+   "label": "Height",
+   "ref": "1KI 6:2",
+   "axis": "y",
+   "cubits": 30,
+   "metres": 13.35,
+   "measured": 30.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.debir",
+   "label": "Length",
+   "ref": "1KI 6:20",
+   "axis": "z",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.debir",
+   "label": "Width",
+   "ref": "1KI 6:20",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.debir",
+   "label": "Height",
+   "ref": "1KI 6:20",
+   "axis": "y",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.cherubim",
+   "label": "Height of each",
+   "ref": "1KI 6:26",
+   "axis": "y",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.cherubim",
+   "label": "One cherub, wing tip to wing tip",
+   "ref": "1KI 6:24",
+   "axis": "x",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.cherubim",
+   "label": "All four wings, wall to wall",
+   "ref": "2CH 3:11",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.ark",
+   "label": "Length",
+   "ref": "EXO 25:10",
+   "axis": "x",
+   "cubits": 2.5,
+   "metres": 1.1125,
+   "measured": 2.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.ark",
+   "label": "Width",
+   "ref": "EXO 25:10",
+   "axis": "z",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.ark",
+   "label": "Height",
+   "ref": "EXO 25:10",
+   "axis": "y",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.ark",
+   "label": "Mercy seat, length",
+   "ref": "EXO 25:17",
+   "axis": "x",
+   "cubits": 2.5,
+   "metres": 1.1125,
+   "measured": 2.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.ark",
+   "label": "Mercy seat, width",
+   "ref": "EXO 25:17",
+   "axis": "z",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.altar",
+   "label": "Length",
+   "ref": "2CH 4:1",
+   "axis": "x",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.altar",
+   "label": "Width",
+   "ref": "2CH 4:1",
+   "axis": "z",
+   "cubits": 20,
+   "metres": 8.9,
+   "measured": 20.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.altar",
+   "label": "Height",
+   "ref": "2CH 4:1",
+   "axis": "y",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.sea",
+   "label": "Brim to brim",
+   "ref": "1KI 7:23",
+   "axis": "x",
+   "cubits": 10,
+   "metres": 4.45,
+   "measured": 10.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.sea",
+   "label": "Height of the basin",
+   "ref": "1KI 7:23",
+   "axis": "y",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.sea",
+   "label": "Line around it",
+   "ref": "1KI 7:23",
+   "axis": "girth",
+   "cubits": 30,
+   "metres": 13.3487,
+   "measured": 29.997,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Length",
+   "ref": "1KI 7:27",
+   "axis": "x",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Width",
+   "ref": "1KI 7:27",
+   "axis": "z",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Height, wheels included",
+   "ref": "1KI 7:27",
+   "axis": "y",
+   "cubits": 3,
+   "metres": 1.335,
+   "measured": 3.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Height of a wheel",
+   "ref": "1KI 7:32",
+   "axis": "y",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Round band on top, height",
+   "ref": "1KI 7:35",
+   "axis": "y",
+   "cubits": 0.5,
+   "metres": 0.2225,
+   "measured": 0.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Opening, rise",
+   "ref": "1KI 7:31",
+   "axis": "y",
+   "cubits": 1,
+   "metres": 0.445,
+   "measured": 1.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Opening, width",
+   "ref": "1KI 7:31",
+   "axis": "x",
+   "cubits": 1.5,
+   "metres": 0.6675,
+   "measured": 1.5,
+   "ok": true
+  },
+  {
+   "id": "tmp.stands",
+   "label": "Basin",
+   "ref": "1KI 7:38",
+   "axis": "x",
+   "cubits": 4,
+   "metres": 1.78,
+   "measured": 4.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.platform",
+   "label": "Length",
+   "ref": "2CH 6:13",
+   "axis": "x",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.platform",
+   "label": "Width",
+   "ref": "2CH 6:13",
+   "axis": "z",
+   "cubits": 5,
+   "metres": 2.225,
+   "measured": 5.0,
+   "ok": true
+  },
+  {
+   "id": "tmp.platform",
+   "label": "Height",
+   "ref": "2CH 6:13",
+   "axis": "y",
+   "cubits": 3,
+   "metres": 1.335,
+   "measured": 3.0,
+   "ok": true
+  }
+ ],
+ "sides": [
+  {
+   "check": "table north of the lampstand, EXO 26:35",
+   "ok": true
+  },
+  {
+   "check": "ark west of the veil, EXO 26:33",
+   "ok": true
+  },
+  {
+   "check": "altar east of the laver, EXO 30:18",
+   "ok": true
+  },
+  {
+   "check": "gate east of the altar, EXO 27:13",
+   "ok": true
+  },
+  {
+   "check": "Boaz north of Jachin, 1KI 7:21",
+   "ok": true
+  },
+  {
+   "check": "sea south of the house, 1KI 7:39",
+   "ok": true
+  },
+  {
+   "check": "sea east of the house, 1KI 7:39",
+   "ok": true
+  },
+  {
+   "check": "ark west of the main hall, 1KI 6:19",
+   "ok": true
+  }
+ ]
+}

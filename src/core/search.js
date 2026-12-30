@@ -3,7 +3,7 @@ import { refLabel, resolveRef, BOOKS } from './schema.js';
 
 const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
 const stem = (w) => (w.length > 4 ? w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '') : w);
-const STOP = new Set(['the', 'of', 'a', 'an', 'and', 'in', 'to', 'for', 'is', 'was', 'what', 'where', 'how', 'show', 'me']);
+const STOP = new Set(['the', 'of', 'a', 'an', 'and', 'in', 'to', 'for', 'is', 'was', 'what', 'where', 'how', 'show', 'me', 'size', 'big', 'many', 'who', 'did', 'does', 'were', 'tall', 'long', 'wide']);
 const near = (a, b) => { // edit distance of at most one
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0, j = 0, e = 0;
@@ -21,7 +21,7 @@ export function createSearch(components, scripture) {
   for (const d of docs) for (const r of d.refs) byRef.set(r, [...(byRef.get(r) ?? []), d.c.id]);
 
   const refQuery = (q) => {
-    const m = /^([1-3]?\s?[a-z]+)\.?\s+(\d+)(?::(\d+))?/.exec(norm(q));
+    const m = /^([1-3]?\s?[a-z]+)\.?\s+(\d+)(?::(\d+))?/.exec(norm(q).replace(/^(i{1,3})\s+(?=[a-z])/, (_, r) => `${r.length} `).replace(/\bkgs\b/, 'kings').replace(/\bchr\b/, 'chronicles'));
     if (!m) return null;
     const want = m[1].replace(/\s/g, ''), code = Object.entries(BOOKS).find(([k, n]) => k.toLowerCase() === want || norm(n).replace(/ /g, '').startsWith(want));
     return code ? { prefix: m[3] ? `${code[0]} ${m[2]}:${m[3]}` : `${code[0]} ${m[2]}:`, exact: !!m[3] } : null;
@@ -46,6 +46,7 @@ export function createSearch(components, scripture) {
         if (best) matched++; s += best;
       }
       if (d.name === nq || d.alias.includes(nq)) s += 30;
+      const named = d.name.split(' ').map(stem); s += 3 * words.filter((w) => named.includes(w)).length / named.length; // ties go to the closer name
       return matched === words.length ? s : matched ? s * 0.25 * (matched / words.length) : 0;
     };
     const cs = docs.map((d) => ({ d, s: score(d) })).filter((x) => x.s > 0 && (!structure || x.d.c.structure === structure)).sort((a, b) => b.s - a.s);

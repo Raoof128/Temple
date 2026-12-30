@@ -1,0 +1,35 @@
+{
+ "note": "Standing points for the path-traced panoramas, in model space (x north, y up, z east, cubits). eye = 3.6 above the floor. look = first view. removed = peel layers hidden.",
+ "tabernacle": [
+  {"id": "t-gate", "name": "At the gate", "position": [1.5, 3.6, 60], "look": [0, 3.4, 27], "place": "outside"},
+  {"id": "t-altar", "name": "Before the altar", "position": [-6.5, 3.6, 38.5], "look": [0, 2.6, 24], "place": "outside"},
+  {"id": "t-laver", "name": "By the laver", "position": [-5.5, 3.6, 16.5], "look": [-0.5, 2.6, 8], "place": "outside"},
+  {"id": "t-side", "name": "Beside the tent", "position": [-17, 3.6, 5], "look": [-4, 4.5, -14], "place": "outside"},
+  {"id": "t-door", "name": "Inside the door", "position": [0.4, 3.6, -2.6], "look": [0, 3.2, -20], "place": "inside"},
+  {"id": "t-holy", "name": "In the holy place", "position": [0.3, 3.6, -12.6], "look": [-2.9, 2.2, -14.6], "place": "inside"},
+  {"id": "t-most", "name": "Before the Ark", "position": [-0.3, 3.5, -21.7], "look": [0, 1.7, -25], "place": "inside"},
+  {"id": "t-open", "name": "With the coverings off", "position": [-15, 17, 6], "look": [0, 2, -14], "place": "outside", "removed": 4},
+  {"id": "t-air", "name": "Above the camp", "position": [-47, 30, 78], "look": [0, 3, 2], "place": "outside"}
+ ],
+ "temple": [
+  {"id": "s-gate", "name": "Inside the east gate", "position": [16, 3.6, 95], "look": [0, 13, 10], "place": "outside"},
+  {"id": "s-sea", "name": "By the bronze Sea", "position": [-24, 3.9, 50], "look": [-36, 4.4, 38], "place": "outside"},
+  {"id": "s-steps", "name": "Foot of the steps", "position": [-2, 3.6, 37], "look": [0, 14, 16], "place": "outside"},
+  {"id": "s-stands", "name": "Among the wheeled stands", "position": [-43.5, 3.8, -3], "look": [-36, 3, 1], "place": "outside"},
+  {"id": "s-porch", "name": "In the porch", "position": [0.5, 6.6, 12.5], "look": [0, 7.5, -20], "place": "inside"},
+  {"id": "s-hall", "name": "Entering the great hall", "position": [0.4, 6.6, -3], "look": [0, 9, -40], "place": "inside"},
+  {"id": "s-mid", "name": "Among the lampstands", "position": [1.2, 6.6, -16.5], "look": [-6, 5.4, -20], "place": "inside"},
+  {"id": "s-inner", "name": "Before the inner doors", "position": [2.4, 6.6, -31.5], "look": [0, 7, -40], "place": "inside"},
+  {"id": "s-debir", "name": "In the Holy of Holies", "position": [0.3, 6.6, -43], "look": [0, 8.4, -51], "place": "inside"},
+  {"id": "s-open", "name": "With the roof off", "position": [-32, 58, 14], "look": [0, 6, -26], "place": "outside", "removed": 2},
+  {"id": "s-air", "name": "Above the court", "position": [-84, 50, 122], "look": [0, 10, 6], "place": "outside"}
+ ],
+ "best": {
+  "tab.boards": "t-open", "tab.sockets": "t-open", "tab.bars": "t-open", "tab.linen": "t-door", "tab.goat": "t-side", "tab.ram": "t-side", "tab.tachash": "t-side", "tab.pins": "t-side",
+  "tab.veil": "t-holy", "tab.door": "t-laver", "tab.tablets": "t-most", "tab.ark": "t-most", "tab.table": "t-holy", "tab.lampstand": "t-holy", "tab.incense": "t-holy",
+  "tab.altar": "t-altar", "tab.ramp": "t-altar", "tab.altarVessels": "t-altar", "tab.laver": "t-laver", "tab.priest": "t-laver", "tab.court": "t-air", "tab.gate": "t-gate", "tab.camp": "t-air", "tab.standards": "t-air",
+  "tmp.podium": "s-steps", "tmp.walls": "s-air", "tmp.windows": "s-stands", "tmp.porch": "s-steps", "tmp.jachin": "s-steps", "tmp.boaz": "s-steps", "tmp.chambers": "s-open", "tmp.roof": "s-air", "tmp.upper": "s-open",
+  "tmp.hekhal": "s-hall", "tmp.debir": "s-debir", "tmp.doorsDebir": "s-inner", "tmp.doorsHekhal": "s-porch", "tmp.veil": "s-inner", "tmp.chains": "s-inner", "tmp.cherubim": "s-debir", "tmp.tablets": "s-debir", "tmp.ark": "s-debir",
+  "tmp.lampstands": "s-mid", "tmp.tables": "s-mid", "tmp.incense": "s-inner", "tmp.altar": "s-gate", "tmp.ramp": "s-sea", "tmp.sea": "s-sea", "tmp.stands": "s-stands", "tmp.platform": "s-steps", "tmp.vessels": "s-gate", "tmp.court": "s-air", "tmp.priest": "s-steps"
+ }
+}
