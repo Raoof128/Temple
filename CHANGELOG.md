@@ -14,3 +14,4 @@
 - Raouf: Added first versions of the woven veils, tent coverings, court hangings, camp and Ark cherubim.
 - Raouf: Renders now go first, one at a time, and jobs wait for free memory.
 - Raouf: Added `docs/HANDOVER.md`, `scripts/setup.sh`, `studio/pack.py` and a note for each part in `studio/notes`, so the project can move between computers.
+- Raouf: Added `CLAUDE.md`, so Claude Code knows how to start and carry on after the move to a Mac.
