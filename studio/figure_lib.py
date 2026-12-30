@@ -6,7 +6,7 @@ hand-set changes and never the likeness of either scanned person.
 
 Everything here works in metres with the figure facing -Y and standing on z = 0. Callers scale to cubits at the end.
 """
-import contextlib, glob, json, math, sys, time, zipfile, urllib.request
+import contextlib, glob, json, math, os, sys, time, zipfile, urllib.request
 import bpy, bmesh, numpy as np
 from mathutils import Matrix, Vector, Quaternion
 from scipy.spatial import cKDTree
@@ -322,6 +322,30 @@ def key_pose(rig, frame, P, root=(0, 0, 0)):
     rig.location = root; rig.keyframe_insert("location", frame=frame)
 
 
+def moving_body(mix, posing, last, t0, t1, lift=0., soften=25, thick=0.004, leave=()):
+    """The cloth's collider: the body going from arms held level into the pose given by posing(rig) over frames t0..t1.
+    Bones named in `leave` take no part, such as hands that are to be laid on the finished cloth.
+    The skinned positions go straight into timed shape keys, so what the cloth touches is exactly the body drawn later."""
+    o, rig, J, eyes, W, names = body(mix, 1); v, f = co(o.data), quads(o.data); bpy.data.objects.remove(o); hold = [i for i, n in enumerate(names) if any(a in n for a in ("hand", "index", "middle", "ring", "pinky", "thumb", "head"))]
+    s = relax(v, f, soften, .5, np.where(W[:, hold].sum(1) > .3, 0., 1.)); pose(rig, mirror({"upper.L": [("y", -58)], "fore.L": [("y", -6)]})); a = {b.name: b.matrix_basis.to_quaternion() for b in rig.pose.bones}
+    if leave:
+        out = W[:, [i for i, n in enumerate(names) if any(k in n for k in leave)]].sum(1) > .5; g = f[~out[f].any(1)]; u, j = np.unique(g, return_inverse=True); v, s, W, f = v[u], s[u], W[u], j.reshape(g.shape)
+    posing(rig); b = {x.name: x.matrix_basis.to_quaternion() for x in rig.pose.bones}; c = obj("coll", mesh("coll", s, f)); c.shape_key_add(name="Basis"); K = c.data.shape_keys; frames = list(range(1, last + 1, 2))
+    for fr in frames:
+        t = float(smoothstep(t0, t1, fr))
+        for x in rig.pose.bones: x.matrix_basis = a[x.name].slerp(b[x.name], t).to_matrix().to_4x4()
+        bpy.context.view_layer.update(); M = bone_mats(rig); up = lift - deform(v, W, M)[:, 2].min(); k = c.shape_key_add(name=str(fr)); k.data.foreach_set("co", (deform(s, W, M) + [0, 0, up]).astype(np.float32).ravel()); k.interpolation = "KEY_LINEAR"
+    K.use_relative = False
+    for i, fr in enumerate(frames): K.eval_time = K.key_blocks[i + 1].frame; K.keyframe_insert("eval_time", frame=fr)
+    for q in fcurves(K): 
+        for h in q.keyframe_points: h.interpolation = "LINEAR"
+    bpy.data.objects.remove(rig); return collider(c, thick)
+
+
+def fcurves(idb):
+    act = idb.animation_data.action; return act.fcurves if hasattr(act, "fcurves") else [q for l in act.layers for st in l.strips for bag in st.channelbags for q in bag.fcurves]
+
+
 def skinned(name, v, f, W, names, rig, preserve=True):
     """A mesh that follows the rig during a simulation."""
     o = obj(name, mesh(name, v, f)); 
@@ -379,7 +403,7 @@ def feather(L, W, rng, nt=120, ns=13, barbs=None, tip=0.5, lead=0.42, relief=1.0
     """One feather, root at the origin, length along +x, broad face up (+z), leading edge towards +y. Lengths in the caller's unit.
     Mesh rows run along the barbs, which leave the shaft at a slant, so each barb is a clean chased ridge about four rows wide.
     `tip` 0 is pointed and 1 is square. Returns verts, quads, uv in [0, 1] (along, across)."""
-    t = np.linspace(0, 1, nt); t = t if low else 1 - (1 - t) ** 1.12; s = np.linspace(-1, 1, ns); s = np.sign(s) * np.abs(s) ** 1.15; T, S = np.meshgrid(t, s, indexing="ij"); a = np.where(S > 0, lead, 1 - lead)
+    t = np.linspace(0, 1, nt); t = np.interp(t, [0, .33, .66, .85, 1], [0, .33, .72, .90, .985]) if low else 1 - (1 - t) ** 1.12; s = np.linspace(-1, 1, ns); s = np.sign(s) * np.abs(s) ** 1.15; T, S = np.meshgrid(t, s, indexing="ij"); a = np.where(S > 0, lead, 1 - lead)
     def width(q):
         q = np.clip(q, 0, 1); root = 0.30 + 0.70 * smoothstep(0, 0.32, q); k = 0.60 + 0.20 * tip; p = 2.0 + 1.6 * tip; return W * root * np.clip(1 - np.clip((q - k) / (1 - k), 0, 1) ** p, 0, 1) ** (1 / p) * (1 - 0.10 * np.sin(np.pi * q))
     y = S * a * width(T); sl = slant * (1 - T ** 8) * smoothstep(0, 0.12, T)
@@ -435,7 +459,7 @@ class Wing:
         """`back` slides the root along the feather, `lift` raises it off the wing plane, `roll` tucks its inner vane under the next feather."""
         r = s.rng; p, d, n = s.frame(u); g = 1.0 if not s.low else 0
         yaw += r.normal(0, 1.1); roll += r.normal(0, 1.2); L *= 1 + r.normal(0, 0.022); W *= 1 + r.normal(0, 0.03)
-        if s.low: v, f, uv = feather(L, W, r, nt=6, ns=4, low=True, **kw)
+        if s.low: v, f, uv = feather(L, W, r, nt=5, ns=3, low=True, **kw)
         else: v, f, uv = feather(L, W, r, nt=max(8, int(nt * s.k)), ns=max(7, int(ns * s.k) | 1), **kw)
         lead = np.cross(n, d); a = math.radians(roll); b = math.radians(yaw)
         x = d * math.cos(b) + lead * math.sin(b); y = np.cross(n, x); y, z = y * math.cos(a) + n * math.sin(a), n * math.cos(a) - y * math.sin(a)
@@ -458,7 +482,7 @@ def _wrap(s, u0, u1, count, L, W, phi, rad, along=0.7, phase=0.0, **kw):
     for i in range(count):
         u = u0 + (u1 - u0) * (i + 0.5 + phase) / count; e = 0.01; p, d, n = s.frame(u); t = unit(interp(s.arm, min(u + e, 1))[0] - interp(s.arm, u - e)[0]); lead = unit(np.cross(n, d)); lead = unit(lead - t * (lead @ t)); m = np.cross(t, lead); m *= np.sign(m @ n)
         a = math.radians(phi + r.normal(0, 2)); out = m * math.cos(a) + lead * math.sin(a); k = unit(d - t * (d @ t)) * (1 - along) * 1.2 + t * along; x = unit(k - out * (k @ out)); x = unit(x + r.normal(0, 0.03, 3)); z = unit(out - x * (out @ x)); R = float(np.interp(u, *rad)); l = L * (1 + r.normal(0, 0.06)); c, sn = math.cos(0.12), math.sin(0.12)
-        v, f, uv = feather(l, W * (1 + r.normal(0, 0.05)), r, nt=5, ns=4, low=True, **kw) if s.low else feather(l, W, r, nt=26, ns=9, splits=0, **kw)
+        v, f, uv = feather(l, W * (1 + r.normal(0, 0.05)), r, nt=4, ns=3, low=True, **kw) if s.low else feather(l, W, r, nt=26, ns=9, splits=0, **kw)
         x, z = x * c + z * sn * 0.35, z * c - x * sn * 0.35; y = np.cross(z, x); s.parts.append((p + out * R + v[:, :1] * x + v[:, 1:2] * y + v[:, 2:] * z, f, uv, u))
 Wing.wrap = _wrap
 
@@ -574,22 +598,25 @@ def boundary(f):
     k = f.shape[1]; e = np.concatenate([f[:, [i, (i + 1) % k]] for i in range(k)]); s = np.sort(e, 1); key = s[:, 0].astype(np.int64) * (s.max() + 1) + s[:, 1]; u, i, c = np.unique(key, return_index=True, return_counts=True); return e[i[c == 1]]
 
 
-def shell(v, f, uv, thick, relief=None):
-    """Close a cloth sheet into a solid: outer face raised by `relief` per vertex, inner face set back, open rims stitched."""
+def shell(v, f, uv, thick, relief=None, lining=None):
+    """Close a cloth sheet into a solid: outer face raised by `relief` per vertex, inner face set back, open rims stitched.
+    With `lining`, the inner face is kept only that far from a rim; deeper in, nothing can see it."""
     N = vnormals(v, f); n = len(v); A = v + N * (thick / 2 + (0 if relief is None else relief))[..., None] if np.ndim(relief) else v + N * thick / 2; B = v - N * thick / 2; e = boundary(f); rim = np.stack([e[:, 1], e[:, 0], e[:, 0] + n, e[:, 1] + n], 1)
-    luv = uv.reshape(len(f), f.shape[1], 2); er = corner_to_vert(uv, f, n); return np.concatenate([A, B]), np.concatenate([f, f[:, ::-1] + n, rim]), np.concatenate([luv, luv[:, ::-1], np.stack([er[e[:, 1]], er[e[:, 0]], er[e[:, 0]] + 0.001, er[e[:, 1]] + 0.001], 1)]).reshape(-1, 2)
+    luv = uv.reshape(len(f), f.shape[1], 2); er = corner_to_vert(uv, f, n); near_ = np.ones(len(f), bool) if lining is None else cKDTree(v[np.unique(e)]).query(v[f[:, 0]])[0] < lining
+    return np.concatenate([A, B]), np.concatenate([f, f[near_][:, ::-1] + n, rim]), np.concatenate([luv, luv[near_][:, ::-1], np.stack([er[e[:, 1]], er[e[:, 0]], er[e[:, 0]] + 0.001, er[e[:, 1]] + 0.001], 1)]).reshape(-1, 2)
 
 
-def cast_band(sk, axis, z0, z1, n=160, m=11, r0=0.6, clear=0.003, tight=9, tilt=(0, 0)):
-    """A grid of points wrapped round a figure between two heights: rays run in to the axis, then the band is drawn taut over the hollows."""
+def cast_band(sk, axis, z0, z1, n=160, m=11, r0=0.6, clear=0.003, tight=9, tilt=(0, 0), most=9.0):
+    """A grid of points wrapped round a figure between two heights: rays run in to the axis, then the band is drawn
+    taut over the hollows. Hits further out than `most` belong to a sleeve and are passed over."""
     G = np.zeros((n, m, 3)); axis = np.asarray(axis, float)
     for j in range(m):
         R = np.zeros(n); D = []
         for i in range(n):
             a = 2 * np.pi * i / n; d = np.array([np.sin(a), -np.cos(a), 0]); D.append(d); c = np.array([axis[0], axis[1], 0]) + [0, 0, z0 + (z1 - z0) * j / (m - 1) + tilt[0] * np.sin(a) - tilt[1] * np.cos(a)]; h = sk.cast(c + d * r0, -d); R[i] = np.linalg.norm(h[0][:2] - c[:2]) if h else np.nan; G[i, j] = c
-        ok = np.isfinite(R); R = np.interp(np.arange(n), np.nonzero(ok)[0], R[ok]); X = np.array(D)[:, :2] * R[:, None]
+        ok = np.isfinite(R) & (np.nan_to_num(R, nan=99) < most); R = np.interp(np.arange(n), np.nonzero(ok)[0], R[ok], period=n); X = np.array(D)[:, :2] * R[:, None]
         # convex hull radius: cloth under tension bridges hollows
-        H = np.array([max(((X @ np.array([np.cos(t), np.sin(t)])).max() / max(np.cos(t - np.arctan2(D[i][1], D[i][0])), 0.2)) if False else 0 for t in (0,)) for i in range(n)]) * 0
+        H = np.zeros(n)
         from scipy.spatial import ConvexHull
         hv = X[ConvexHull(X).vertices]; 
         for i in range(n):
@@ -716,7 +743,7 @@ def degenerate_free(f, uv):
 
 def place(P, scale, turn, off, name, mat):
     """Put a figure into the world: scale about its own origin, turn about z in degrees, then move."""
-    v, f, uv = merge_parts(P, scale); a = math.radians(turn); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]); F_, U = degenerate_free(f, uv); return obj(name, mesh(name, (v * scale) @ R.T + np.asarray(off), F_, U), mat)
+    v, f, uv = merge_parts(P, scale); v, f, uv = compact(v, f, uv); a = math.radians(turn); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]); F_, U = degenerate_free(f, uv); return obj(name, mesh(name, (v * scale) @ R.T + np.asarray(off), F_, U), mat)
 
 
 # ---------------------------------------------------------------- painted skin
@@ -730,13 +757,56 @@ LM_FRONT = {  # name: (base mesh px, scan px) read off matched 640 px front view
 LM_SIDE = {"ear_top": ((965, 265), (930, 242)), "ear_low": ((985, 378), (965, 360)), "ear_front": ((990, 330), (970, 300)), "temple": ((1060, 250), (1040, 225))}
 
 
+MHU = "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj"
+MHS = "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip"
+
+
+def record_sources():
+    """Add the figure sources to CREDITS.json. Licences read in the files themselves: the bundle's README text block and the headers of the head mesh."""
+    from fetch import credit
+    credit("human-base-meshes-bundle-v1.4.1", "Blender Studio, Human Base Meshes", URL); credit("makehuman-base-mesh", "MakeHuman community, base.obj (released CC0 in September 2020)", MHU); credit("makehuman-system-assets-skins", "MakeHuman community, system asset pack", MHS)
+
+
+def mh_source(skin=None):
+    """Path of the CC0 head mesh, or of one of its skin photographs; downloaded once."""
+    d = core.WORK / "dl_mh"; get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "asset-fetch/1.0"}), timeout=600).read(); (d / "x/skins").mkdir(parents=True, exist_ok=True)
+    if skin is None:
+        p = d / "x/base.obj"
+        if not p.exists(): p.write_bytes(get(MHU))
+        return p
+    q = d / "x/skins" / skin
+    if not list(q.glob("*.png")):
+        z = d / "sys.zip"
+        if not z.exists(): z.write_bytes(get(MHS))
+        q.mkdir(exist_ok=True)
+        with zipfile.ZipFile(z) as a:
+            for n in a.namelist():
+                if f"/{skin}/" in "/" + n and n.lower().endswith((".png", ".jpg")): (q / os.path.basename(n)).write_bytes(a.read(n))
+    return sorted(q.glob("*.png"))[0]
+
+
+def mh_base():
+    """The head mesh as arrays in metres, feet on the floor, facing -Y."""
+    p = CACHE / "mhbase.npz"
+    if p.exists(): return dict(np.load(p))
+    v, vt, f, ft, g = [], [], [], [], ""
+    for l in open(mh_source()):
+        s = l.split()
+        if not s: continue
+        if s[0] == "v": v.append([float(x) for x in s[1:4]])
+        elif s[0] == "vt": vt.append([float(x) for x in s[1:3]])
+        elif s[0] == "g": g = s[1]
+        elif s[0] == "f" and g == "body": q = [x.split("/") for x in s[1:]]; f.append([int(x[0]) - 1 for x in q]); ft.append([int(x[1]) - 1 for x in q])
+    v = np.array(v); v = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1) * .1; f = np.array(f); v[:, 2] -= v[np.unique(f)][:, 2].min(); out = dict(v=v, vt=np.array(vt), f=f, ft=np.array(ft)); np.savez(p, **out); return out
+
+
 def head_uv(mix=0.06):
     """For each scan point of the head: a place in the base mesh's texture. Cached."""
     p = CACHE / f"head_uv_{mix:.2f}.npz"
     if p.exists(): return np.load(p)["uv"]
     from scipy.interpolate import RBFInterpolator
     from mathutils.bvhtree import BVHTree
-    d = np.load(CACHE / "mhbase.npz"); v, vt, f, ft = d["v"], d["vt"], d["f"], d["ft"]; tv = v[np.unique(f)][:, 2].max(); S = scans(2); s = S["m"] * (1 - mix) + S["fem"] * mix; ts = s[:, 2].max()
+    d = mh_base(); v, vt, f, ft = d["v"], d["vt"], d["f"], d["ft"]; tv = v[np.unique(f)][:, 2].max(); S = scans(2); s = S["m"] * (1 - mix) + S["fem"] * mix; ts = s[:, 2].max()
     hf = f[v[f][:, :, 2].min(1) > tv - .34]; hft = ft[v[f][:, :, 2].min(1) > tv - .34]; sf = S["f"][s[S["f"]][:, :, 2].min(1) > ts - .34]; mk, sk = Skin((v, hf)), Skin((s, sf)); A, B = [], []
     for n, (a, b) in LM_FRONT.items():
         for sx in ((1, -1) if abs(a[0] - 320) > 3 else (1,)):
@@ -782,7 +852,7 @@ TRIBES = ["ראובן", "שמעון", "לוי", "יהודה", "דן", "נפתל�
 def inscription(text, height, gap=.32, word=.55, widths=.82):
     """Strokes of a line of text as segments (n, 2, 2), centred on the origin, first letter at the right."""
     x, S = 0.0, []
-    for c in text:
+    for c in text.translate(str.maketrans("ךםןףץ", "כמנפצ")):   # the old script has no final forms
         if c == " ": x -= word * height; continue
         w = height * (widths if c != "·" else .2); x -= w
         for s in PALAEO[c]: p = np.array(s, float) * [w, height] + [x, 0]; S += [(p[i], p[i + 1]) for i in range(len(p) - 1)]
@@ -795,3 +865,139 @@ def engrave(p, segs, width, depth):
     d = np.full(len(p), 1e9)
     for a, b in segs: e = b - a; t = np.clip(((p - a) @ e) / max(e @ e, 1e-12), 0, 1); d = np.minimum(d, np.linalg.norm(p - a - t[:, None] * e, axis=1))
     return -depth * np.clip(1 - d / width, 0, 1) ** .7
+
+
+# ---------------------------------------------------------------- web copies
+def decimate(v, f, n):
+    """Reduce to about n triangles by edge collapse."""
+    o = obj("dec", mesh("dec", v, f)); me = o.data; me.calc_loop_triangles(); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, n / len(me.loop_triangles)); m.use_collapse_triangulate = True; e = baked(o); r = co(e.data), quads(e.data)
+    for x in (e, o): bpy.data.objects.remove(x)
+    return r
+
+
+def unwrap(v, f, box=(0, 0, 1, 1), angle=66, margin=.003):
+    """Corner uv packed into a box (x0, y0, x1, y1) of the sheet."""
+    o = obj("uv", mesh("uv", v, f)); me = o.data; me.uv_layers.new(name="u"); vl = bpy.context.view_layer
+    for x in bpy.context.selected_objects: x.select_set(False)
+    o.select_set(True); vl.objects.active = o; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin); bpy.ops.object.mode_set(mode="OBJECT")
+    uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); x0, y0, x1, y1 = box; F2 = quads(me); bpy.data.objects.remove(o); assert (F2 == f).all(); lo, hi = uv.min(0), uv.max(0); return (uv - lo) / (hi - lo).max() * [x1 - x0, y1 - y0] * .996 + [x0 + .002 * (x1 - x0), y0 + .002 * (y1 - y0)]
+
+
+def bake(high, low, uv, size=2048, cage=.012, kind="NORMAL", why="bake", mats=None):
+    """Picture (size, size, 3), first row at the top, of the fine surface on the coarse one. high: list of (v, f) or objects carrying their own materials."""
+    s = bpy.context.scene; H = [x if isinstance(x, bpy.types.Object) else obj(f"hi{i}", mesh(f"hi{i}", *x)) for i, x in enumerate(high)]; hide = [o for o in s.objects if o not in H and not o.hide_render]
+    for o in hide: o.hide_render = True
+    l = obj("lo", mesh("lo", *low, uv)); img = bpy.data.images.new("bake", size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = "Non-Color" if kind == "NORMAL" else "sRGB"
+    m = bpy.data.materials.new("bake"); m.use_nodes = True; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t; l.data.materials.append(m); s.render.engine = "CYCLES"; s.cycles.samples = 4
+    for x in bpy.context.selected_objects: x.select_set(False)
+    for o in H: o.select_set(True)
+    l.select_set(True); bpy.context.view_layer.objects.active = l; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = cage; b.max_ray_distance = cage * 2.2; b.margin = 5
+    if kind != "NORMAL": b.use_pass_direct = b.use_pass_indirect = False; b.use_pass_color = True
+    with core.cpu_lock(why): bpy.ops.object.bake(type=kind)
+    a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1, :, :3].copy()
+    for o in [l] + [h for h, x in zip(H, high) if not isinstance(x, bpy.types.Object)]: bpy.data.objects.remove(o)
+    bpy.data.materials.remove(m); bpy.data.images.remove(img)
+    for o in hide: o.hide_render = False
+    return a
+
+
+def feather_tile(w, h, rng, L=1.0, W=.20, tip=.5):
+    """Normal map of one chased feather in its own (along, across) sheet: the fine vane measured against the plain one."""
+    nt, ns = w, h | 1; st = rng.bit_generator.state; hi = feather(L, W, rng, nt=nt, ns=ns, barbs=34, tip=tip, splits=0)[0][: nt * ns].reshape(nt, ns, 3); rng.bit_generator.state = st; t = 1 - (1 - np.linspace(0, 1, nt)) ** 1.12; s = np.linspace(-1, 1, ns); s = np.sign(s) * np.abs(s) ** 1.15
+    lo = feather(L, W, rng, nt=nt, ns=ns, barbs=34, tip=tip, splits=0, relief=0)[0][: nt * ns].reshape(nt, ns, 3); r = 1 - .55 * t[:, None]; lo[..., 2] -= W * .075 * r * np.exp(-((lo[..., 1] + .05 * L * t[:, None] ** 2.2) / (.045 * W * (.5 + r))) ** 2); g = lambda a: (unit(np.gradient(a, axis=0)), unit(np.gradient(a, axis=1)))
+    T, B = g(lo); N = unit(np.cross(T, B)); B = np.cross(N, T); a, b = g(hi); n = unit(np.cross(a, b)); out = np.stack([(n * T).sum(-1), (n * B).sum(-1), np.clip((n * N).sum(-1), .15, 1)], -1); out[..., :2] = np.clip(out[..., :2], -.8, .8); out = unit(out); i = np.clip(np.searchsorted(t, np.linspace(0, 1, w)), 0, nt - 1); j = np.clip(np.searchsorted((s + 1) / 2, np.linspace(1, 0, h)), 0, ns - 1); return out[i][:, j].transpose(1, 0, 2) * .5 + .5
+
+
+def shade(v, f, blockers=None, rays=40, reach=.25, seed=0):
+    """How open each point is to its surroundings, 0 to 1."""
+    from mathutils.bvhtree import BVHTree
+    V, Q = blockers or (v, f); t = BVHTree.FromPolygons(V.tolist(), np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).tolist()); n = vnormals(v, f); r = np.random.default_rng(seed); D = unit(r.normal(size=(rays, 3))); out = np.ones(len(v))
+    for i in range(len(v)):
+        o = Vector(v[i] + n[i] * .0025); hit = tot = 0
+        for d in D:
+            c = float(d @ n[i]); q = d if c > 0 else -d; c = abs(c); tot += c; h = t.ray_cast(o, Vector(q), reach); hit += c * (1 - h[3] / reach) if h[0] is not None else 0
+        out[i] = 1 - hit / tot
+    return out
+
+
+def jpeg_bytes(a, q=84):
+    import io
+    from PIL import Image
+    b = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(b, "JPEG", quality=q, subsampling=0); return b.getvalue()
+
+
+def prim(v, f, uv=None, colour=None, material=0, normals=None):
+    """Triangles with shared corners. f holds quads, or triangles with the last corner repeated; uv is per corner."""
+    n = vnormals(v, f) if normals is None else normals; uv = np.zeros((f.size, 2)) if uv is None else uv; q = f.ravel(); key = np.concatenate([q[:, None], np.round(uv * 65536).astype(np.int64)], 1); _, a, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel().reshape(f.shape); t = np.concatenate([inv[:, [0, 1, 2]], inv[:, [0, 2, 3]]]); fl = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]); t = t[(fl[:, 0] != fl[:, 1]) & (fl[:, 1] != fl[:, 2]) & (fl[:, 0] != fl[:, 2])]
+    return dict(v=v[q[a]], n=n[q[a]], uv=uv[a], c=None if colour is None else (colour[q[a]] if colour.ndim > 1 else np.repeat(colour[q[a], None], 3, 1)), t=t, m=material)
+
+
+def write_glb(name, meshes, nodes, mats, images, budget):
+    """meshes: name -> list of prims, in cubits with Z up; nodes: (mesh, component, part, 4x4 or None). Writes public/assets/<name>.glb with Y up."""
+    import struct
+    blob, views, acc = bytearray(), [], []; ax = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype(np.float32)
+    def view(b, target=None): blob.extend(b"\0" * (-len(blob) % 4)); views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(b), **({"target": target} if target else {})}); blob.extend(b); return len(views) - 1
+    def accessor(a, ct, ty, target, norm=False, mm=False): acc.append({"bufferView": view(np.ascontiguousarray(a).tobytes(), target), "componentType": ct, "count": len(a), "type": ty, **({"normalized": True} if norm else {}), **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if mm else {})}); return len(acc) - 1
+    M, count, order = [], {}, {}
+    for k, P in meshes.items():
+        L = []
+        for p in P:
+            at = {"POSITION": accessor(ax(p["v"]), 5126, "VEC3", 34962, mm=True), "NORMAL": accessor(ax(unit(p["n"])), 5126, "VEC3", 34962), "TEXCOORD_0": accessor(np.stack([p["uv"][:, 0], 1 - p["uv"][:, 1]], 1).astype(np.float32), 5126, "VEC2", 34962)}
+            if p["c"] is not None: at["COLOR_0"] = accessor((np.concatenate([np.clip(p["c"], 0, 1), np.ones((len(p["c"]), 1))], 1) * 255 + .5).astype(np.uint8), 5121, "VEC4", 34962, True)
+            small = len(p["v"]) < 65535; L.append({"attributes": at, "indices": accessor(p["t"].astype(np.uint16 if small else np.uint32).ravel(), 5123 if small else 5125, "SCALAR", 34963), "material": p["m"]})
+        order[k] = len(M); M.append({"name": k, "primitives": L}); count[k] = sum(len(p["t"]) for p in P)
+    N = []
+    for k, comp, part, mat in nodes:
+        d = {"name": part, "mesh": order[k], "extras": {"component": comp, "part": part}}
+        if mat is not None: m = core.AXES.inverted() @ Matrix(mat.tolist()) @ core.AXES; d["matrix"] = [float(m[r][c]) for c in range(4) for r in range(4)]
+        N.append(d)
+    im = [{"bufferView": view(b), "mimeType": "image/jpeg"} for b in images]; g = {"asset": {"version": "2.0", "generator": "temple studio"}, "scene": 0, "scenes": [{"nodes": list(range(len(N)))}], "nodes": N, "meshes": M, "materials": mats, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob) + (-len(blob) % 4)}]}
+    if im: g.update(images=im, textures=[{"source": i, "sampler": 0} for i in range(len(im))], samplers=[{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}])
+    blob += b"\0" * (-len(blob) % 4); j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); p = core.ROOT.parent / "public/assets" / f"{name}.glb"
+    p.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(blob)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob)); n = sum(count[k] for k, *_ in nodes); mb = sum(map(len, images)) / 1e6
+    print(f"[glb] {name}: {n} triangles of {budget}, {p.stat().st_size / 1e6:.2f} MB, maps {mb:.2f} MB, {len(N)} nodes", flush=True); assert n <= budget and mb <= 1.5, "over budget"; return p
+
+
+# ---------------------------------------------------------------- one cherub from its pieces
+def tooled(v, n, size, amp, seed=0, mask=None):
+    """Shallow gouge scallops left by the carver, still felt through leaf or in chased metal."""
+    r = np.random.default_rng(seed); lo, hi = v.min(0), v.max(0); keep = v[r.integers(len(v), size=int(np.prod(np.maximum(hi - lo, size)[[0, 2]]) / size ** 2 * 9))] + r.normal(0, size * .4, (1, 3)); d, i = cKDTree(keep).query(v, k=2); h = amp * (np.clip((d[:, 1] - d[:, 0]) / size, 0, 1) ** .7 - .6) * (.6 + .4 * np.sin(i[:, 0] * 12.9898)); return v + n * (h * (1 if mask is None else mask))[:, None]
+
+
+def cherub(seed, posed, sim, dress, wing, low=False, sash=(.015, .062), tails=(), tool=None):
+    """Robe, body, jewellery, hair and wings of one figure in its own frame: name -> (verts, quads, uv per corner or None)."""
+    rng = np.random.default_rng(seed); q, f, W, names, Rm, org, eyes, J = posed; out = {}; lv = 1 if low else 2; rv, rf, ruv = subdivide(sim["v"], sim["f"], sim["uv"], lv); vt = corner_to_vert(ruv, rf, len(rv)); rel = hem_relief(vt, dress["bottom"]) + np.where(np.abs(vt[:, 0] - np.where(vt[:, 0] > 1, 4 * dress["hem"], 0)) > dress["sleeve"] - .028, .0016, 0)
+    if tool: rv = tooled(rv, vnormals(rv, rf), *tool, seed)
+    out["robe"] = shell(rv, rf, ruv, .005, rel, .07); keep = skin_faces(f, W, names); hk = W[:, [names.index(n) for n in ("head", "neck", "neck2")]].sum(1) > .5; hv, hf = compact(q, f[hk[f].all(1)])
+    out["flesh"] = (*compact(q, keep), None); out["eyes"] = (*join("e", [eyeball(Rm @ eyes[k] + org, Rm @ np.array([0, -1, -.45]), n=16 if low else 48) for k in "LR"])[:2], None)
+    robe1 = subdivide(sim["v"], sim["f"], None, 1)[:2]; torso = compact(q, f[(W[:, [i for i, n in enumerate(names) if n in ("chest", "neck", "neck2", "head", "clav.L", "clav.R", "spine2")]].sum(1)[f] > .5).all(1)]); sk = Skin(robe1, torso); face = Skin((hv, hf)); cen = (J["neck"] + J["neck2"]) / 2 + [0, -.012, 0]
+    out["collar"] = join("c", broad_collar(sk, cen, rng, low)); z = J["spine1"][2]; n, m = (48, 5) if low else (420, 25); band = cast_band(Skin(robe1), J["spine1"], z + sash[0], z + sash[1], n, m, clear=.0035, tight=5, most=.158); x = np.linspace(-1, 1, m); a = np.arange(n) / n * 2 * np.pi
+    rel = np.where(np.abs(x) > .80, .0020, 0)[None] + np.where(np.abs(x) < .60, .0014 * np.abs(np.sin(a * 48)[:, None] * 1) ** .5 * np.sqrt(np.clip(1 - (x / .6) ** 2, 0, 1))[None], 0); S = [ribbon(band, .0035, normal=band - J["spine1"] * [1, 1, 0] - band * [0, 0, 1], relief=None if low else rel, closed=True)]; wrap = Skin(robe1, S[0][:2])
+    for sx, x0, L0 in tails:   # fringed ends of the sash
+        P = []; m2 = 10 if low else 90
+        for i in range(m2): u = i / (m2 - 1); h = wrap.cast((x0 + sx * .012 * u, -.8, z + sash[1] - .008 - L0 * u), (0, 1, 0)); P.append(h[0] + [0, -.0045, 0] if h else P[-1] + [0, 0, -L0 / m2])
+        P = smooth_path(np.array(P), 0 if low else 8); w = np.linspace(-1, 1, 3 if low else 25); hw = np.interp(np.linspace(0, 1, m2), [0, .1, 1], [.011, .016, .020]); G = P[:, None] + (w[None] * hw[:, None])[..., None] * np.array([1., 0, 0]); u = np.linspace(0, 1, m2)[:, None]; fr = np.where(u > .86, .0016 * np.abs(np.sin(w[None] * 16)) ** .5 - .0006, .0016 * (np.abs(w[None]) > .78) + .0011 * (np.abs(np.sin(u * 60 + np.abs(w[None]) * 3)) > .8) * (np.abs(w[None]) < .68)); S.append(ribbon(G, .003, normal=np.array([0, -1, 0]), relief=None if low else np.broadcast_to(fr, (m2, len(w))).copy()))
+    if tails: h = wrap.cast((0, -.8, z + sum(sash) / 2), (0, 1, 0))[0]; K = tube(np.array([[-.012, 0, .018], [-.004, -.008, .006], [.004, -.009, -.006], [.012, 0, -.018]]) + h, [.007, .0125, .0125, .007], 8 if low else 24); S.append(tube(resample(np.array([[-.020, .002, .008], [-.010, -.009, .006], [.008, -.011, -.002], [.020, .002, -.010]]) + h, 6 if low else 30), .0105, 8 if low else 28, squash=.8))
+    out["sash"] = join("s", S); hair = cherub_wig(Skin(robe1, torso, compact(*out["collar"][:2])), face, rng, Rm, org, low); out["hair"] = join("h", hair); out["fillet"] = fillet(Skin(out["hair"][:2], (hv, hf)), Rm, org, low=low)
+    out["wings"] = wings(seed, wing, low); return out
+
+
+def wings(seed, wing, low=False, fit=1., detail=.72):
+    P = []
+    for sx in (1, -1):
+        for v, g, uv in wing(np.random.default_rng(seed * 10 + (sx > 0)), low, detail): P.append((v * [sx * fit, 1, 1], g if sx > 0 else g[:, ::-1], uv))
+    return join("w", P)
+
+
+GOLD_WEB = {"name": "gold", "pbrMetallicRoughness": {"baseColorFactor": [.95, .66, .26, 1], "metallicFactor": 1, "roughnessFactor": .27}, "normalTexture": {"index": 0}, "doubleSided": True}
+
+
+def cherub_web(P, wlow, targets, robe_faces, size=2048, strip=.115, why="web", seed=1):
+    """Coarse copy of a cherub: every solid part reduced and unwrapped on one sheet with its fine relief baked in, feathers sharing one strip."""
+    L = []
+    for k, n in targets.items():
+        v, f = P[k][:2]; v, f = compact(v, f[:robe_faces]) if k == "robe" else (v, f); L.append(decimate(v, f, n)); print("  ", k, len(L[-1][1]), flush=True)
+    v, f = join("low", [(a, b, np.zeros((len(a), 2))) for a, b in L])[:2]; uv = unwrap(v, f, (0, strip, 1, 1)); hi = [(P[k][0], P[k][1]) for k in targets]; nor = bake(hi, (v, f), uv, size, .010, why=why); h = int(size * strip) - 6; w = int(size * .95); r = np.random.default_rng(seed)
+    nor[size - h - 2:] = [.5, .5, 1]; nor[size - h:, :w] = feather_tile(w, h, r); wv, wf, wuv = wlow; T = np.clip(wuv[wf.ravel()], 0, 1)
+    U = np.stack([(.002 + T[:, 0] * .996) * w / size, (.01 + T[:, 1] * .98) * h / size], 1); av, af = np.concatenate([v, wv]), np.concatenate([f, wf + len(v)]); ao = np.concatenate([shade(v, f, (av, af), 36, .22), shade(wv, wf, (av, af), 24, .10) ** .8]); ao = np.clip(ao, .06, 1)[:, None] ** [.50, .78, 1.15]
+    return [prim(v, f, uv, ao[: len(v)]), prim(wv, wf, U, ao[len(v):])], [jpeg_bytes(nor, 82)]

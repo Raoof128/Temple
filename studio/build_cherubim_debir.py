@@ -24,16 +24,7 @@ def stand(rig):
 
 
 def simulate():
-    core.reset(); o, rig, J, eyes, W, names = F.body(MIX, 1); v, f = F.co(o.data), F.quads(o.data); bpy.data.objects.remove(o)
-    k = [i for i, n in enumerate(names) if any(a in n for a in ("hand", "index", "middle", "ring", "pinky", "thumb", "head"))]; soft = np.where(W[:, k].sum(1) > .3, 0., 1.)
-    F.collider(F.skinned("coll", F.relax(v, f, 30, .5, soft), f, W, names, rig)); F.pose(rig, F.mirror({"upper.L": [("y", -58)], "fore.L": [("y", -6)]})); a = {b.name: b.matrix_basis.to_quaternion() for b in rig.pose.bones}
-    stand(rig); b = {x.name: x.matrix_basis.to_quaternion() for x in rig.pose.bones}
-    for fr in range(1, 62, 4):
-        t = float(F.smoothstep(10, 58, fr))
-        for x in rig.pose.bones: x.matrix_basis = a[x.name].slerp(b[x.name], t).to_matrix().to_4x4()
-        bpy.context.view_layer.update(); z = F.deform(v, W, F.bone_mats(rig))[:, 2].min()
-        for x in rig.pose.bones: x.keyframe_insert("rotation_quaternion", frame=fr)
-        rig.location = (0, 0, -z); rig.keyframe_insert("location", frame=fr)
+    core.reset(); F.moving_body(MIX, stand, 61, 10, 58, 0., 30)
     F.floor(-.004); pat = F.tunic(**ROBE); g = F.garment("robe", pat, cinch=[(1.02, .05, .54, 45, 85, .33)]); F.cloth(g, FRAMES, quality=6, bend=.12, mass=.3); F.run(FRAMES, NAME, 10, "pinned" not in sys.argv)
     r = F.baked(g); np.savez(SIM, v=F.co(r.data), f=F.quads(r.data), uv=pat[3])
 
@@ -58,5 +49,49 @@ def wing(rng, low=False, k=1.0):
     v, f, uv = w.done(); u = np.linspace(0, 1, 12 if low else 40); t = F.tube(F.interp(arm, u), np.interp(u, *rad), 8 if low else 14); return [(v, f, uv), t]
 
 
+def parts(seed, low=False, level=3):
+    P = F.cherub(seed, posed_body(level), np.load(SIM), ROBE, wing, low, (.012, .064), ((1, .012, .34), (-1, -.014, .30)), (.011, .00045)); return P
+
+
+COMP = "tmp.cherubim"; TALL, REACH, FLOOR, Y0 = 10.0, 5.0, 3.0, 51.0    # 1 Kings 6:23-26: ten cubits high, each wing five cubits
+NOTES = "1 Kings 6:23-28, 2 Chronicles 3:10-13: ten cubits high, each wing five cubits, tip to tip ten, outer tips at the walls, inner tips meeting, standing on their feet, faces to the hall. Olive wood overlaid with gold; the robed, winged human type follows Phoenician ivories."
+
+
+def fit(P):
+    """Height to ten cubits, then each wing drawn to exactly five cubits from the middle of the body."""
+    V = np.concatenate([a[0] for k, a in P.items() if k != "wings"]); s = TALL / (V[:, 2].max() - V[:, 2].min()); w = REACH / s / np.abs(P["wings"][0][:, 0]).max(); return s, w, -V[:, 2].min() * s
+
+
+def build():
+    core.reset(); out = []
+    for k, (seed, x) in enumerate(((3, -5.0), (4, 5.0))):
+        P = parts(seed); s, w, z = fit(P); v, f, uv = P["wings"]; tip = [np.abs(v[v[:, 0] * sx > 0, 0]).max() for sx in (1, -1)]; v = v.copy(); v[:, 0] *= np.where(v[:, 0] > 0, REACH / s / tip[0], REACH / s / tip[1]); P["wings"] = (v, f, uv); print("[fit]", k, "scale", round(s, 4), "wing stretch", round(w, 4)); out.append(F.place(P, s, 0, (x, Y0, FLOOR + z), f"{NAME}_{k}", core.shared("gold") if not out else out[0].data.materials[0]))
+    for o in out: lo, hi = core.bounds([o]); print("[bounds]", o.name, lo.round(3), hi.round(3), "height", round(hi[2] - lo[2], 3), "span", round(hi[0] - lo[0], 3))
+    core.save_asset(NAME, out, [(COMP, "cherub")], NOTES)
+
+
+def web():
+    core.reset(); P = parts(3); s, w, z = fit(P); wl = F.wings(3, wing, True); x = np.abs(wl[0][:, 0]).max(); wl = (wl[0] * [REACH / s / x, 1, 1], *wl[1:]); P["wings"] = wl; nw = 2 * len(wl[1]); T = {"robe": 14000, "flesh": 11000, "eyes": 400, "collar": 3500, "sash": 1200, "hair": 14000, "fillet": 900}; k = (59000 - nw) / sum(T.values()); print("wings", nw, "share", round(k, 2)); prims, im = F.cherub_web(P, wl, {a: int(b * k) for a, b in T.items()}, len(np.load(SIM)["f"]) * 16)
+    for p in prims: p["v"] = p["v"] * s
+    F.write_glb(NAME, {"cherub": prims}, [("cherub", COMP, "cherub", np.array([[1, 0, 0, x], [0, 1, 0, Y0], [0, 0, 1, FLOOR + z], [0, 0, 0, 1.]])) for x in (-5.0, 5.0)], [F.GOLD_WEB], im, 120000)
+
+
+VIEWS = {"front": ((0, 34, 7.6), (0, 51, 8.0), 34), "one": ((-8.5, 41, 6.2), (-5, 51, 8.1), 40), "face": ((-6.0, 46.6, 11.6), (-5, 50.6, 12.0), 85), "hands": ((-6.6, 46.8, 8.6), (-5, 50.6, 8.4), 62), "hem": ((-6.6, 46.6, 5.0), (-5, 50.8, 4.2), 60), "feather": ((-8.4, 46.6, 10.6), (-8.0, 51, 10.6), 60)}
+
+
+def shots(names, w=800, h=600, spp=32):
+    import materials
+    core.reset(); core.load_asset(NAME, materials.get); F.look("brown_photostudio_02", .9, 2.2, (.03, .03, .032)); F.floor(FLOOR)
+    for n in names: p, t, l = VIEWS[n]; F.view(p, t, l); core.render(core.SHOTS / f"fig_debir_{n}.png", w, h, spp)
+
+
 if __name__ == "__main__":
     if "sim" in sys.argv: simulate()
+    if "build" in sys.argv: build()
+    if "web" in sys.argv: web()
+    if "shot" in sys.argv: shots([a for a in sys.argv[2:] if a in VIEWS] or ["one", "face"])
+    if "peek" in sys.argv:
+        from figure_tools.peek import peek
+        core.reset(); P = parts(3); L = [(a[0], a[1], (.8, .62, .3)) for a in P.values()]; print({k: (len(a[0]), a[0].min(0).round(3), a[0].max(0).round(3)) for k, a in P.items()})
+        peek(str(core.SHOTS / "fig_deb1.png"), L, [((0, -3, 1.0), (0, 0, .87), 1.8), ((-2.6, -2.0, 1.3), (0, 0, .87), 1.8), ((2, 2.6, 1.3), (0, 0, .87), 1.8)], 640)
+        peek(str(core.SHOTS / "fig_deb2.png"), L, [((-.9, -3, 1.5), (0, -.05, 1.52), .42), ((-1.0, -3, 1.2), (0, -.05, 1.0), .75), ((-1, -2.6, .8), (0, -.05, .25), .75)], 640)
