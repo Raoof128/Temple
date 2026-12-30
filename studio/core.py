@@ -120,13 +120,25 @@ def camera(pos, target=None, lens=35, pano=False):
     bpy.context.scene.camera = o; return o
 
 
+def priority(n):
+    """Give way to the job that holds the lock. Linux keeps this per thread, so every thread is set."""
+    for t in pathlib.Path("/proc/self/task").glob("*"):
+        try: os.setpriority(os.PRIO_PROCESS, int(t.name), n)
+        except OSError: pass  # the thread has ended, or this user may not raise a priority
+
+
+priority(12)  # simulations and modelling wait politely; cpu_lock lifts this for renders
+
+
 @contextlib.contextmanager
 def cpu_lock(why=""):
     """One heavy job at a time on this 4-core box. Wrap every render and long simulation in it."""
     with open(WORK / "cpu.lock", "w") as f:
         t = time.time(); fcntl.flock(f, fcntl.LOCK_EX)
         if time.time() - t > 2: print(f"[lock] waited {time.time() - t:.0f}s {why}", file=sys.stderr)
-        yield
+        priority(0)
+        try: yield
+        finally: priority(12)
 
 
 def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG", guiding=False):
