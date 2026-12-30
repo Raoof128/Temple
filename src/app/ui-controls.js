@@ -53,7 +53,7 @@ export function createDock(app, dock) {
 }
 
 export const stationNow = (app) => app.world.stations?.find((s) => s.id === app.world.state.station);
-const panelHead = (app, title) => h('header', h('button.quiet.close', { type: 'button', 'aria-label': 'Close', onclick: () => app.toggleLeft(null) }, icon('close')), h('h2', { tabIndex: -1 }, title));
+export const panelHead = (app, title) => h('header', h('button.quiet.close', { type: 'button', 'aria-label': 'Close', onclick: () => app.toggleLeft(null) }, icon('close')), h('h2', { tabIndex: -1 }, title));
 
 export function viewPanel(app) {
   const tab = app.structure === 'tabernacle';
@@ -67,6 +67,7 @@ export function viewPanel(app) {
     peelControl(app),
     toggle(app, 'section', 'Cut away the south side'),
     toggle(app, 'evidence', 'Colour by evidence', 'Shows what a verse states and what is inferred or guessed'),
+    toggle(app, 'people', 'People of the story'),
     tab && toggle(app, 'camp', 'Camp of Israel'),
     tab ? radios(app, 'boards', 'How thick were the boards?', strip(BOARD_VARIANTS), { list: true }) : radios(app, 'porch', 'How high was the porch?', strip(PORCH_VARIANTS), { list: true }),
   ].filter(Boolean);
@@ -96,8 +97,9 @@ export function itemsPanel(app) {
 export function introPanel(app) {
   return { root: h('div.intro-panel', panelHead(app, 'Built from the text'),
     h('p', 'Search any part of the Tabernacle or Solomon’s Temple, or walk in from the eastern gate. Every measurement cites its verse and says how sure it is.'),
+    h('p', 'Or put on an apron. In the story you are the newest apprentice, first at the tent and then at the temple, and the people who built them have work for you.'),
     h('ul.key-list', Object.entries(EVIDENCE).map(([k, e]) => h('li', mark(k, { label: true }), h('span.fine', e.hint)))),
-    h('div.actions', h('button.primary', { type: 'button', onclick: () => app.startTour() }, 'Take the guided walk'), h('button', { type: 'button', onclick: () => app.toggleLeft(null) }, 'Explore'))), sync() {} };
+    h('div.actions', h('button.primary', { type: 'button', onclick: () => app.play() }, 'Play the story'), h('button', { type: 'button', onclick: () => app.toggleLeft(null) }, 'Explore'), h('button', { type: 'button', onclick: () => app.startTour() }, 'Guided walk'))), sync() {} };
 }
 
 /** Legend for the evidence tint: same hue and same pattern as the model. */

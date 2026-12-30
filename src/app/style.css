@@ -316,3 +316,4 @@ dialog header { position: sticky; top: 0; background: var(--linen); padding: 1.2
   .actions button, .tab, .item { transition: background-color 0.12s; }
 }
 @media (forced-colors: active) { .ev-mark { forced-color-adjust: none; } .cloth, #bar { border: 1px solid; } }
+.play { color: var(--blue); font-weight: 700; }

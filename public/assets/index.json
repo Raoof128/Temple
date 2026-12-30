@@ -112,6 +112,56 @@
   ]
  },
  {
+  "file": "court_hangings.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "tab.court",
+    "hangingNorth"
+   ],
+   [
+    "tab.court",
+    "hangingSouth"
+   ],
+   [
+    "tab.court",
+    "hangingWest"
+   ],
+   [
+    "tab.court",
+    "hangingEastN"
+   ],
+   [
+    "tab.court",
+    "hangingEastS"
+   ],
+   [
+    "tab.gate",
+    "screen"
+   ],
+   [
+    "tab.pins",
+    "cord"
+   ],
+   [
+    "tab.pins",
+    "pin"
+   ]
+  ]
+ },
+ {
+  "file": "env_moriah.glb",
+  "structure": "temple",
+  "setting": true,
+  "replaces": []
+ },
+ {
+  "file": "env_sinai.glb",
+  "structure": "tabernacle",
+  "setting": true,
+  "replaces": []
+ },
+ {
   "file": "furniture_tab.glb",
   "structure": "tabernacle",
   "replaces": [
@@ -418,6 +468,68 @@
   ]
  },
  {
+  "file": "pillars.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.jachin",
+    "shaft"
+   ],
+   [
+    "tmp.jachin",
+    "footing"
+   ],
+   [
+    "tmp.jachin",
+    "capital"
+   ],
+   [
+    "tmp.jachin",
+    "lily"
+   ],
+   [
+    "tmp.jachin",
+    "network"
+   ],
+   [
+    "tmp.jachin",
+    "pomegranate"
+   ],
+   [
+    "tmp.jachin",
+    "wreath"
+   ],
+   [
+    "tmp.boaz",
+    "shaft"
+   ],
+   [
+    "tmp.boaz",
+    "footing"
+   ],
+   [
+    "tmp.boaz",
+    "capital"
+   ],
+   [
+    "tmp.boaz",
+    "lily"
+   ],
+   [
+    "tmp.boaz",
+    "network"
+   ],
+   [
+    "tmp.boaz",
+    "pomegranate"
+   ],
+   [
+    "tmp.boaz",
+    "wreath"
+   ]
+  ]
+ },
+ {
   "file": "reliefs.glb",
   "structure": "temple",
   "replaces": [
@@ -460,6 +572,148 @@
    [
     "tmp.doorsDebir",
     "openFlower"
+   ]
+  ]
+ },
+ {
+  "file": "sea.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.sea",
+    "basin"
+   ],
+   [
+    "tmp.sea",
+    "gourd"
+   ],
+   [
+    "tmp.sea",
+    "petal"
+   ],
+   [
+    "tmp.sea",
+    "ox"
+   ],
+   [
+    "tmp.sea",
+    "water"
+   ]
+  ]
+ },
+ {
+  "file": "stands.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.stands",
+    "frame"
+   ],
+   [
+    "tmp.stands",
+    "panel"
+   ],
+   [
+    "tmp.stands",
+    "lion"
+   ],
+   [
+    "tmp.stands",
+    "cherub"
+   ],
+   [
+    "tmp.stands",
+    "bull"
+   ],
+   [
+    "tmp.stands",
+    "wheel"
+   ],
+   [
+    "tmp.stands",
+    "axle"
+   ],
+   [
+    "tmp.stands",
+    "band"
+   ],
+   [
+    "tmp.stands",
+    "palm"
+   ],
+   [
+    "tmp.stands",
+    "wreath"
+   ],
+   [
+    "tmp.stands",
+    "mouth"
+   ],
+   [
+    "tmp.stands",
+    "support"
+   ],
+   [
+    "tmp.stands",
+    "basin"
+   ],
+   [
+    "tmp.stands",
+    "water"
+   ]
+  ]
+ },
+ {
+  "file": "tent_coverings.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "tab.linen",
+    "curtain"
+   ],
+   [
+    "tab.linen",
+    "clasp"
+   ],
+   [
+    "tab.goat",
+    "curtain"
+   ],
+   [
+    "tab.goat",
+    "clasp"
+   ],
+   [
+    "tab.ram",
+    "cover"
+   ],
+   [
+    "tab.tachash",
+    "cover"
+   ]
+  ]
+ },
+ {
+  "file": "veils.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "tab.veil",
+    "veil"
+   ],
+   [
+    "tab.door",
+    "screen"
+   ]
+  ]
+ },
+ {
+  "file": "veils.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.veil",
+    "half"
    ]
   ]
  }

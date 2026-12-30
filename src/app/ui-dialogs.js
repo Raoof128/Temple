@@ -1,4 +1,5 @@
 // Help and method. Plain words, and candid about what this model cannot know.
+import { NOTICE } from '../game/ui-game.js';
 import { CUBITS, EVIDENCE } from '../core/schema.js';
 import { h, icon, mark } from './ui-dom.js';
 
@@ -28,6 +29,8 @@ export function createDialogs() {
     h('p', 'Ezekiel 40:5 speaks of a cubit that is a hand width longer than the ordinary one, and 2 Chronicles 3:3 says Solomon’s builders used “the first measure”. Neither gives a length we can check.'),
     h('h3', 'Where readers disagree'),
     h('p', 'Some verses can be read in more than one way. Entries list the reading shown, the others, and the reason for the choice. For the boards of the tabernacle and the porch of the temple you can switch between readings in the View panel.'),
+    h('h3', 'The story'),
+    h('p', NOTICE), h('p', 'Some of the people are named in the text and some are invented to stand for a group that it mentions. Each one says which. The jobs keep to what the text gives, and when a number or a detail is ours, the note after the job says so.'),
     h('h3', 'Text and type'),
     h('p', 'Scripture is from the World English Bible, which is in the public domain. The typefaces are cut-down versions of Gentium Book Plus and Alegreya Sans, used under the SIL Open Font License.'));
   return { help: () => help.showModal(), about: () => about.showModal(), get open() { return help.open || about.open; } };

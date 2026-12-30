@@ -228,9 +228,11 @@ export default {
         wrong: {
           'tab.court': 'That is the fence. It is white. I have nothing more to say about it.', 'tab.gate': 'That is the gate, and yes, I did do that, and thank you, but no.',
           'tab.pins': 'You have found a tent peg. Go and tell Ithamar. Make him sit down first.', 'tab.boards': 'That is a board. They covered it in gold and then they covered it in goat.',
-          'tab.sockets': 'That is a socket. Put it down, a very large man is fond of it.', 'tab.camp': 'That is somebody’s home.', 'tab.standards': 'That is a flag. Whoever chose that green does not live near me.',
+          'tab.sockets': 'That is a socket. Put it down, a very large man is fond of it.', 'tab.camp': 'That is somebody’s home.', 'tab.standards': 'That is a flag. Nobody asked me about the flags, and it shows.',
           'tab.door': 'That is the door, and I did do the door. But it is not a covering.', 'tab.bars': 'That is a bar. It is a long stick.', 'tab.laver': 'That is the basin. She will be talking about me over there.',
           'ppl.oholiab': 'That is me.',
+          'tab.goat': 'That is the goat. We have all met the goat.', 'tab.ram': 'That is the red one. It is a perfectly good red, and I did not ask for it.',
+          'tab.tachash': 'That is the outside one. You have started with the hat.', 'tab.linen': 'That is mine. It is lovely. Put it out of your mind for now.',
         },
         wrongAny: 'That is {name}. Very nice, I am sure. Not cloth.', nothing: 'You are pointing at the desert.',
         list: ['tab.goat', 'tab.tachash', 'tab.court', 'tab.linen', 'tab.pins', 'tab.ram'],
@@ -318,8 +320,8 @@ export default {
       after: [
         { quote: 'LEV 24:6' },
         { by: B, say: 'Six and six. The table is two cubits long and the loaves are not small, so they go upwards.' },
-        { go: 't-most' },
         { by: B, say: 'The ark is behind the veil. I made that too.' },
+        { go: 't-most' },
         { you: [
           { say: 'You finished the parts that nobody will see.', then: [{ by: B, say: 'Yes.' }] },
           { say: 'Will you miss it?', then: [{ by: B, say: 'It was never mine.' }] },
@@ -333,7 +335,7 @@ export default {
   ],
 
   ending: [
-    { go: 't-gate' },
+    { go: 't-altar' },
     { hush: true },
     { note: 'Outside, everybody has stopped work.' },
     { cloud: 1 },

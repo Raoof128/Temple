@@ -9,8 +9,9 @@ import { createUI } from './ui.js';
 import { STRUCTURES } from './ui-search.js';
 import { reducedMotion, store } from './ui-dom.js';
 import { registerTools } from './webmcp.js';
+import { createGameUI, personOf } from '../game/ui-game.js';
 
-const SETTERS = { mode: 'setMode', peel: 'setPeel', section: 'setSection', time: 'setTime', cubit: 'setCubit', evidence: 'setEvidence', dimensions: 'setDimensions', camp: 'setCamp' };
+const SETTERS = { mode: 'setMode', peel: 'setPeel', section: 'setSection', time: 'setTime', cubit: 'setCubit', evidence: 'setEvidence', dimensions: 'setDimensions', camp: 'setCamp', people: 'setPeople' };
 // Peeling this far hides the item, so opening it puts its layer back.
 const HIDDEN_AT = { 'tab.tachash': 1, 'tab.ram': 2, 'tab.goat': 3, 'tab.linen': 4, 'tab.boards': 5, 'tab.sockets': 5, 'tab.bars': 5, 'tmp.roof': 1, 'tmp.upper': 2, 'tmp.chambers': 3, 'tmp.walls': 4, 'tmp.windows': 4, 'tmp.porch': 4, 'tmp.hekhal': 5, 'tmp.debir': 5, 'tmp.doorsDebir': 5, 'tmp.doorsHekhal': 5, 'tmp.veil': 5, 'tmp.chains': 5 };
 
@@ -27,7 +28,7 @@ const app = {
   components, byId, sources, scripture, search: createSearch(components, scripture),
   structure: 'tabernacle', selected: null, verse: null, left: null,
   // mode is 'photo' (path-traced viewpoints), 'orbit' or 'walk'
-  view: { mode: 'orbit', peel: 0, section: false, time: 'day', cubit: store.get('cubit') === 'royal' ? 'royal' : 'common', evidence: false, dimensions: true, camp: true, boards: 'plank', porch: 'house' },
+  view: { mode: 'orbit', peel: 0, section: false, time: 'day', cubit: store.get('cubit') === 'royal' ? 'royal' : 'common', evidence: false, dimensions: true, camp: true, boards: 'plank', porch: 'house', people: true },
   get world() { return world; },
   motion: () => !reducedMotion(),
   dur: (ms) => (reducedMotion() ? 0 : ms),
@@ -81,8 +82,9 @@ const app = {
     ui.sync(changed);
     if ((changed.includes('boards') && app.structure === 'tabernacle') || (changed.includes('porch') && app.structure === 'temple')) await app.build();
   },
-  async switchTo(structure, { fly = true, push = true } = {}) {
+  async switchTo(structure, { fly = true, push = true, playing = false } = {}) {
     if (structure === app.structure && world.state.structure) return;
+    if (!playing) app.game.leave({ quiet: true });
     ui.tour.stop({ fly: false });
     app.structure = structure; app.selected = app.verse = null; app.view.peel = 0; app.view.mode = 'orbit'; world.setMode('orbit');
     ui.closeDetail(); ui.refresh();
@@ -95,8 +97,10 @@ const app = {
     if (id === 'tab.camp' || id === 'tab.standards') app.setView({ camp: true }, { auto: true });
   },
   async open(id, { fly = true, focus = false, push = true, verse } = {}) {
+    if (personOf(id)) return ui.showPerson(id, { focus });
     const c = byId.get(id);
     if (!c) return app.say('There is no entry for this part yet');
+    if (app.game.active) { fly = push = false; if (c.structure !== app.structure) return app.say(`${c.name} is in the other building. Leave the game to see it.`); }
     if (c.structure !== app.structure) await app.switchTo(c.structure, { fly: false, push: false });
     app.uncover(id);
     app.selected = id; app.verse = null;
@@ -105,8 +109,10 @@ const app = {
     if (fly) app.fly(id);
     if (push) route(true);
   },
-  async openVerse(ref, { focus = false, push = true } = {}) {
+  /** stay: read the verse without moving the camera or changing building, as the game does. */
+  async openVerse(ref, { focus = false, push = true, stay = false } = {}) {
     const ids = components.filter((c) => c.refs.some((r) => { const m = /^(\w+ \d+):(\d+)(?:-(\d+))?$/.exec(r), [ch, v] = ref.split(':'); return m?.[1] === ch && +v >= +m[2] && +v <= +(m[3] ?? m[2]); })).map((c) => c.id);
+    if (stay) return ui.showVerse(ref, ids, { focus });
     const first = ids.find((i) => byId.get(i).structure === app.structure) ?? ids[0];
     if (first && byId.get(first).structure !== app.structure) await app.switchTo(byId.get(first).structure, { fly: false, push: false });
     app.selected = first ?? null; app.verse = ref;
@@ -119,6 +125,11 @@ const app = {
   closeDetail() { app.selected = app.verse = null; ui.closeDetail(); route(false); },
   close() { app.closeDetail(); world.select(null); },
   toggleLeft: (panel) => ui.toggleLeft(panel),
+  stopTour: () => ui.tour.stop({ fly: false }),
+  closeAll: () => ui.closeAll(),
+  syncAll: () => ui.sync(),
+  play() { app.game.open(); },
+  route: (push) => route(push),
   startTour() { ui.closeAll(); ui.tour.start(app.structure); },
 
   async copyLink(id) {
@@ -140,7 +151,7 @@ const app = {
 // ---- Addresses: #temple/tmp.sea for an item, #temple/1KI.7.23 for a verse ------------------------
 function route(push) {
   const hash = `#${app.structure}${app.verse ? `/${app.verse.replace(/[ :]/g, '.')}` : app.selected ? `/${app.selected}` : ''}`;
-  if (location.hash === hash) return;
+  if (location.hash === hash || app.game?.playing) return;
   try { history[push ? 'pushState' : 'replaceState'](null, '', hash); } catch { /* sandboxed frame */ }
 }
 function parse() {
@@ -160,9 +171,10 @@ async function start() {
   app.structure = first.structure ?? 'tabernacle';
   try { world = await createWorld($('scene'), { components }); } catch (e) { console.warn('3D view unavailable', e); world = flatWorld(); document.body.dataset.flat = 'on'; }
   ui = createUI(app);
-  world.on('pick', (id) => { if (ui.tour.active && !id) return; if (id) app.open(id, { fly: false }); else if (app.selected) app.close(); });
+  app.game = createGameUI(app, $('game'));
+  world.on('pick', (id) => { if (app.game.pick(id)) return; if (ui.tour.active && !id) return; if (id) app.open(id, { fly: false }); else if (app.selected) app.close(); });
   world.on('hover', (hit) => ui.hover(hit));
-  world.on('station', () => ui.sync(['station']));
+  world.on('station', () => { app.game.moved(); ui.sync(['station']); });
   world.on('mode', (mode) => {
     if (mode === 'photo' && !wantPhoto) return world.setMode('orbit'); // the person moved on while it loaded
     if (app.view.mode !== mode) { app.view.mode = mode; ui.sync(['mode']); }

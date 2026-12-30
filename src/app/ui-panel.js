@@ -14,7 +14,7 @@ const covers = (ref, one) => {
   const [a, b] = [ref, one].map((r) => /^(\w+) (\d+):(\d+)(?:-(\d+))?$/.exec(r));
   return a && b && a[1] === b[1] && a[2] === b[2] && +b[3] >= +a[3] && +b[3] <= +(a[4] ?? a[3]);
 };
-const closeButton = (app) => h('button.quiet.close', { type: 'button', 'aria-label': 'Close', onclick: () => app.close() }, icon('close'));
+export const closeButton = (app) => h('button.quiet.close', { type: 'button', 'aria-label': 'Close', onclick: () => app.close() }, icon('close'));
 
 export function componentPanel(app, c, { verse } = {}) {
   const m = CUBITS[app.view.cubit].m, passages = [];

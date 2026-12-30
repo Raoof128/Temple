@@ -21,7 +21,7 @@ export const views = {
     return [h('div.yard', { role: 'group', 'aria-label': 'Still on the ground' }, open.map((l) => btn(l.id, { cls: '.crate', 'data-drag': l.id, 'aria-pressed': String(mem.pick === l.id), onclick: () => { mem.pick = l.id; move(null); } }, h('span', l.plural), h('span.fine', `${l.weight} talents${l.n > 1 ? ` each, ${leftOf(def, s, l.id)} left` : ''}`)))),
       h('ol.wagons', s.wagons.map((w, i) => { const kg = weightOf(def, w); return h('li', { 'data-drop': `on:${i}` },
         h('div.bed', { style: `--limit:${def.limit}` }, w.map((id, k) => { const l = def.loads.find((x) => x.id === id); return btn(`t${i}.${k}`, { cls: '.block', style: `--w:${l.weight}`, title: `Take off: ${l.label}`, 'aria-label': `Take ${l.label.toLowerCase()} off wagon ${i + 1}`, onclick: () => move({ take: id, from: i }) }, h('span', l.label)); })),
-        h('div.wagon-row', h('span.wheel'), btn(`w${i}`, { onclick: () => mem.pick && move({ put: mem.pick, on: i }) }, `Put on wagon ${i + 1}`), h('span.fine', `${kg} of ${def.limit}`), h('span.wheel'))); }))];
+        h('div.wagon-row', h('span.wheel'), btn(`w${i}`, { onclick: () => mem.pick && move({ put: mem.pick, on: i }) }, h('span.put', 'Put on '), `wagon ${i + 1}`), h('span.fine', `${kg} of ${def.limit}`), h('span.wheel'))); }))];
   },
 
   tally({ def, s, move }) {
@@ -44,8 +44,8 @@ export const views = {
   },
 
   find({ def, s, move, facts, mem }) {
-    const cap = (x) => x.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
-    return [h('p', { role: 'status' }, h('span.fine', `${s.i + 1} of ${def.targets.length}. `), def.prompt),
+    const cap = (x) => x.replace(/^the /, '').replace(/'/g, '’').replace(/^./, (c) => c.toUpperCase());
+    return [h('p', { role: 'status' }, h('span.fine', `${s.i + 1} of ${def.targets.length}. `), 'Choose it in the picture, or use the list.'),
       h('details.alt', { open: mem.open, ontoggle: (e) => (mem.open = e.currentTarget.open) }, h('summary', { 'data-k': 'alt' }, 'Choose from a list'), h('div.sticks.wide', def.list.map((id) => btn(id, { cls: '.stick', onclick: () => move({ pick: id }) }, cap(facts.name(id))))))];
   },
 
@@ -57,10 +57,10 @@ export const views = {
 
   room({ def, s, move }) {
     const lit = KINDS.room.lit(s), faces = ['the table', 'the door', 'the wall behind it', 'the veil']; // clockwise from north: north, east, south, west
-    if (!lit) return [h('p', def.prompt), h('div.lamps', h('p.fine', 'North, the table'), h('div', s.lamps.map((o, i) => btn(`l${i}`, { cls: '.lamp', 'aria-label': `Lamp ${i + 1} faces ${faces[o]}. Turn it`, onclick: () => move({ turn: i }) },
+    if (!lit) return [h('div.lamps', h('p.fine', 'North, the table'), h('div', s.lamps.map((o, i) => btn(`l${i}`, { cls: '.lamp', 'aria-label': `Lamp ${i + 1} faces ${faces[o]}. Turn it`, onclick: () => move({ turn: i }) },
       svg(`<g transform="rotate(${o * 90} 20 20)"><path class="beam" d="M20 16 8-2h24z"/><path class="bowl" d="M20 7c3 5 9 8 9 15a9 9 0 0 1-18 0c0-7 6-10 9-15z"/><circle class="wick" cx="20" cy="12" r="1.8"/></g>`, '0 0 40 40', o === 0 ? 'on' : '')))), h('p.fine', 'South, the wall'))];
     const row = (side, label) => h('div.row', { 'data-drop': `lay:${side}` }, h('span', label), h('span.loaves', { role: 'img', 'aria-label': `${s[side]} loaves` }, Array.from({ length: Math.max(6, s[side]) }, (_, i) => h(i < s[side] ? 'i.loaf' : 'i.gap'))), btn(`lay${side}`, { onclick: () => move({ lay: side }), disabled: !KINDS.room.hand(s), 'aria-label': `Lay a loaf in the ${label.toLowerCase()}` }, 'Lay one'), btn(`lift${side}`, { onclick: () => move({ lift: side }), disabled: !s[side], 'aria-label': `Take a loaf from the ${label.toLowerCase()}` }, 'Take one'));
-    return [h('p', def.prompt2), h('div.table', row('left', 'First row'), row('right', 'Second row')), h('p.sum', { role: 'status' }, h('b', String(KINDS.room.hand(s))), ' still in the basket')];
+    return [h('div.table', row('left', 'First row'), row('right', 'Second row')), h('p.sum', { role: 'status' }, h('b', String(KINDS.room.hand(s))), ' still in the basket')];
   },
 
   ring({ def, s, move }) {
@@ -74,20 +74,20 @@ export const views = {
 
   wicks({ def, s, move, mem }) {
     const kept = KINDS.wicks.kept(def, s);
-    return [h('p', def.prompt, ' ', h('span.fine', 'Choose one, then the one to swap it with.')),
+    return [h('p.fine', 'Choose a wick, then the one to swap it with.'),
       h('div.wicks', s.row.map((x, i) => btn(`k${i}`, { cls: '.wick-slot', 'data-drag': String(i), 'data-drop': `swap:${i}`, 'aria-pressed': String(mem.from === i), 'aria-label': `Place ${i + 1}, ${x} finger${x > 1 ? 's' : ''} long`, onclick: () => { if (mem.from === undefined) { mem.from = i; return move(null); } const a = mem.from; mem.from = undefined; if (a === i) move(null); else move({ swap: [a, i] }); } }, h('i', { style: `--len:${x}` }), h('b', String(x))))),
       h('ul.opinions', def.opinions.map((o, i) => h('li', { 'data-kept': kept[i] ? 'yes' : null }, h('span.tick', { 'aria-hidden': 'true' }), h('span', o.say), h('span.fine', kept[i] ? 'Settled' : 'Not yet'))))];
   },
 
   match({ def, s, move, scripture }) {
     const t = def.troubles[s.i];
-    return [h('p.trouble', h('b', `${t.from}. `), t.text), h('p.fine', `${s.i + 1} of ${def.troubles.length}. ${def.prompt}`),
+    return [h('p.trouble', h('b', `${t.from}. `), t.text), h('p.fine', `${s.i + 1} of ${def.troubles.length}`),
       h('div.cards', def.cards.filter((c) => !s.given.includes(c)).map((c) => btn(c, { cls: '.card', onclick: () => move({ give: c }) }, h('span', resolveRef(scripture, c)[0].text), h('cite', shortRef(c)))))];
   },
 
   sign({ def, s, move, mem, sound }) {
     const cues = def.rounds[s.round], how = h('label.toggle', h('input', { type: 'checkbox', 'data-k': 'timed', checked: !!mem.timed, onchange: (e) => { mem.stop?.(); mem.timed = e.currentTarget.checked; move(null); } }), h('span', 'Play it in time', h('span.fine', 'You have about half a second. The words only way has no clock.')));
-    const count = h('p.fine', `Time ${s.round + 1} of ${def.rounds.length}. ${def.prompt}`);
+    const count = h('p.fine', `Time ${s.round + 1} of ${def.rounds.length}`);
     if (!mem.timed) return [count, h('p.cue', { role: 'status' }, cues[s.cue]), h('div.actions', btn('nod', { cls: '.primary', onclick: () => move({ nod: true }) }, 'Nod'), btn('wait', { onclick: () => move({ wait: true }) }, 'Wait')), how];
     // One beat a cue. The marker reaches the line on the last beat, which is when to nod
     const beat = 1000, cue = h('p.cue', { role: 'status' }, 'Ready when you are.'), dot = h('i'), bar = h('div.beat', { 'aria-hidden': 'true' }, dot);
