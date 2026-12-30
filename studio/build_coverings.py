@@ -75,14 +75,24 @@ def simulate(name, prev, seed, grid=.16):
     np.savez_compressed(FILE(name), P=Q.astype(np.float32), us=f.us, ls=f.vs); return Q, f.us.astype(float), f.vs.astype(float)
 
 
-def layer(name): d = np.load(FILE(name)); return d["P"].astype(float), d["us"].astype(float), d["ls"].astype(float)
+def layer(name, tidy=False):
+    """A simulated layer. tidy: small corrections for dressing only, the next layer is still simulated on the raw cloth."""
+    d = np.load(FILE(name)); P, us, ls = d["P"].astype(float), d["us"].astype(float), d["ls"].astype(float)
+    if tidy:
+        w = (np.clip((1.3 - P[..., 2]) / .6, 0, 1) * np.clip((P[..., 1] - 30.4) / .4, 0, 1))[..., None]; raw = P.copy()  # cloth lying in a heap keeps soft folds, not creases one thread wide
+        for _ in range(3): q = P.copy(); q[1:-1, 1:-1] = (P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) / 4; P = P + (q - P) * w * .6
+        if name == "linen":  # the corner that reaches the ground is tucked in under the goat hair
+            k = np.clip((1.0 - P[..., 2]) / .7, 0, 1); k = k * k * (3 - 2 * k); sq = lambda v, lim: np.where(v > lim, lim + (v - lim) * (1 - .72 * k), v); P[..., 1] = sq(P[..., 1], 30.95); P[..., 0] = np.sign(P[..., 0]) * sq(np.abs(P[..., 0]), 5.75)
+        up = dict(ram=.014, tachash=.052).get(name, 0)
+        if up: P = P + smooth_normals(P) * up
+    return P, us, ls
 
 
 # ---- dressing ------------------------------------------------------------------------------
 class Surface:
     """Sample a simulated layer at any (u, l)."""
 
-    def __init__(s, name): s.P, s.us, s.ls = layer(name); s.N = C.normals(s.P)
+    def __init__(s, name): s.P, s.us, s.ls = layer(name, True); s.N = C.normals(s.P)
     def grid(s, u, l): iu, il = np.interp(u, s.us, np.arange(len(s.us))), np.interp(l, s.ls, np.arange(len(s.ls))); return C.resample(s.P, iu, il), C.resample(s.N, iu, il)
     def at(s, u, l):
         iu, il = np.interp(u, s.us, np.arange(len(s.us))), np.interp(l, s.ls, np.arange(len(s.ls))); i, j = np.minimum(iu.astype(int), len(s.us) - 2), np.minimum(il.astype(int), len(s.ls) - 2); a, b = (iu - i)[..., None], (il - j)[..., None]
@@ -102,7 +112,7 @@ def curtains(S, name, comp, mat, yarn, edges, thick, uvf, seed, layer_no, webs, 
         ga, gb = (.035 if clasp_l == a else .004), (.035 if clasp_l == b else .004); n = int(round((b - a) / (S.ls[1] - S.ls[0]))); ls = np.linspace(a + ga, b - gb, n + 1); P, N = S.grid(us, ls); U, L = np.meshgrid(us, ls); W = dusty(P, N, U, L, seed, **(dict(roof=.0, hem=.12) if name == "linen" else dict(roof=.30, hem=.45))); W[..., 2] = .05 * C._hash(np.array(i), np.array(3), seed)
         e = np.minimum(L - a, b - L); ridge = np.exp(-(e / .05) ** 2) * thick * .55; M = Mesh(); C.sheet(M, P + N * (ridge + lift)[..., None], us, ls, hem=dict(bottom=hemw, top=hemw, left=.16, right=.16), thick=thick, wear=W, uvf=(lambda u, v, i=i: uvf(u, v, i))); objs.append(M.object(f"{comp}.curtain.{i:02d}", [mat], comp, "curtain", layer=layer_no))
         if 0 < i and a != clasp_l:  # overcast seam with the curtain before
-            u = np.linspace(-h + .05, h - .05, int(2 * h / .06)); p, n_ = S.at(u, np.full_like(u, a)); C.stitches(F, p + n_ * (thick * .75), n_, pitch=.085 if name == "linen" else .12, l=.075 if name == "linen" else .13, r=.007 if name == "linen" else .012, slant=1.05, seed=seed + i, wear=(.1, 0, 0, 0))
+            u = np.linspace(-h + .05, h - .05, int(2 * h / .06)); p, n_ = S.at(u, np.full_like(u, a)); C.stitches(F, p + n_ * (thick * .75), n_, pitch=.058 if name == "linen" else .085, l=.045 if name == "linen" else .085, r=.0042 if name == "linen" else .0075, slant=1.05, seed=seed + i, wear=(.1, 0, 0, 0))
         for k in ((hemw * .92, 1), (4 - hemw * .92, 1)) if name == "goat" else (): u = np.linspace(-h + .05, h - .05, int(2 * h / .06)); p, n_ = S.at(u, np.full_like(u, a + k[0])); C.stitches(F, p + n_ * .004, n_, pitch=.14, l=.07, r=.008, seed=seed + 50 + i)
         wu, wl = np.array(WU)[np.abs(WU) <= h + 1e-6], np.array([q for q in WL if a - 1e-6 <= q <= b + 1e-6]); wu = np.unique(np.concatenate([[-h], wu, [h]])); Q, _ = S.grid(wu, wl); m = Mesh(); m.add(Q, C.quads(len(wl), len(wu)), np.stack(uvf(*np.meshgrid(wu, wl), i), -1)); webs.append(m.object(f"web.{comp}.curtain.{i:02d}", [C.web_mat(webmat)], comp, "curtain", layer=layer_no))
     objs.append(F.object(f"{comp}.curtain.seams", [yarn], comp, "curtain", layer=layer_no)); return objs
@@ -137,7 +147,7 @@ def hides(S, name, comp, mat, cordmat, seed, size, thick, layer_no, webs, webmat
             loc = np.stack([a * step / 2, b * L_ / 2], -1); Pf, Wf = (P, W) if s > 0 else (P[:, ::-1], W[:, ::-1]); lf = loc if s > 0 else loc[:, ::-1]; Nf = N if s > 0 else N[:, ::-1]
             q = C.quads(nl, nu); t = np.stack(uv(lf[..., 0], lf[..., 1]), -1); M.add(Pf + Nf * thick * .5, q, t, Wf.reshape(-1, 4)); rim(M, Pf, Nf, thick, t, Wf)
             row = P[:, -3], N[:, -3]; col = P[2 if rg.random() < .5 else -3], N[2]  # stitches along the lower lap and one end
-            C.stitches(F, row[0] + row[1] * (thick * .55), row[1], pitch=.115, l=.075, r=.0085, slant=.25, seed=sd % 9999); C.stitches(F, col[0] + col[1] * (thick * .55), col[1], pitch=.115, l=.075, r=.0085, slant=.25, seed=sd % 9999 + 1)
+            C.stitches(F, row[0] + row[1] * (thick * .55), row[1], pitch=.078, l=.042, r=.0052, slant=.25, seed=sd % 9999); C.stitches(F, col[0] + col[1] * (thick * .55), col[1], pitch=.078, l=.042, r=.0052, slant=.25, seed=sd % 9999 + 1)
             i, j = [0, 5, 10, 14], [0, 6, 12, 18]; w.add((Pf + Nf * thick * .5)[np.ix_(j, i)], C.quads(4, 4), t[np.ix_(j, i)]); count += 1
     print(f"[cover] {name}: {count} skins"); webs.append(w.object(f"web.{comp}.cover", [C.web_mat(webmat)], comp, "cover", layer=layer_no))
     return [B.object(f"{comp}.cover.under", [mat], comp, "cover", layer=layer_no), M.object(f"{comp}.cover", [mat], comp, "cover", layer=layer_no), F.object(f"{comp}.cover.sewing", [cordmat], comp, "cover", layer=layer_no)]
@@ -165,9 +175,9 @@ WU = sorted(set(np.round(np.concatenate([np.arange(-15, 15.01, .5), np.array([5.
 
 
 def main():
-    test = "test" in sys.argv; core.reset(); linen = C.fabric("cover_linen", MAPS("linenCherub"), (4, 4), lib="linenCherub", translucent=.10, sheen=.16, normal=1.2, patchy=.10, detail=[(5, .10, .02)], spec=.18, dust=(.45, .34, .22)); goat = C.fabric("cover_goat", MAPS("goatHair"), (2.46, 2.46), lib="goatHair", sheen=.30, sheen_rough=.4, normal=1.6, patchy=.35, detail=[(9, .22, .02), (2, .12, .05)], spec=.22, dust=(.40, .29, .185))
-    ram = C.fabric("cover_ram", MAPS("hide"), (1.12, 1.12), lib="ramSkin", mono=((.10, .012, .008), (.36, .085, .050), .06, .50), sheen=.05, rough=(.42, .86), normal=1.1, patchy=.30, detail=[(7, .22, .03), (1.6, .25, .10)], spec=.32, dust=(.42, .27, .17)); tach = C.fabric("cover_tachash", MAPS("hide"), (1.45, 1.45), lib="tachash", mono=((.050, .058, .068), (.215, .235, .250), .06, .52), sheen=.04, rough=(.36, .80), normal=1.1, patchy=.34, detail=[(6, .24, .03), (1.3, .30, .12)], spec=.38, dust=(.40, .31, .21))
-    thread = C.simple("cover_thread", (.60, .52, .38), .9, lib="linen"); yarn = C.simple("cover_yarn", (.035, .026, .02), .95, vary=.4, bump=(40, .4), lib="goatHair"); sinew = C.simple("cover_sinew", (.34, .24, .14), .75, vary=.3, lib="linen"); blue = C.simple("cover_blue_cord", (.035, .055, .13), .9, vary=.3, bump=(60, .3), lib="blue"); fibre = C.simple("cover_fibre", (.055, .040, .030), .6, vary=.6, lib="goatHair")
+    test = "test" in sys.argv; core.reset(); linen = C.fabric("cover_linen", MAPS("linenCherub"), (4, 4), lib="linenCherub", translucent=.10, sheen=.16, normal=1.2, patchy=.10, detail=[(5, .10, .02)], spec=.18, dust=(.45, .34, .22)); goat = C.fabric("cover_goat", MAPS("goatHair"), (2.46, 2.46), lib="goatHair", sheen=.09, sheen_rough=.35, normal=2.2, patchy=.35, detail=[(9, .22, .02), (2, .12, .05)], spec=.22, dust=(.40, .29, .185))
+    ram = C.fabric("cover_ram", MAPS("hide"), (1.12, 1.12), lib="ramSkin", mono=((.10, .012, .008), (.36, .085, .050), .06, .50), sheen=.05, rough=(.42, .86), normal=1.1, patchy=.30, detail=[(7, .22, .03), (1.6, .25, .10)], spec=.32, dust=(.42, .27, .17)); tach = C.fabric("cover_tachash", MAPS("hide"), (1.45, 1.45), lib="tachash", mono=((.050, .046, .041), (.215, .198, .172), .06, .52), sheen=.04, rough=(.36, .80), normal=1.1, patchy=.34, detail=[(6, .24, .03), (1.3, .30, .12)], spec=.38, dust=(.40, .31, .21))
+    thread = C.simple("cover_thread", (.60, .52, .38), .9, lib="linen"); yarn = C.simple("cover_yarn", (.035, .026, .02), .95, vary=.4, bump=(40, .4), lib="goatHair"); sinew = C.simple("cover_sinew", (.15, .105, .062), .8, vary=.3, lib="linen"); blue = C.simple("cover_blue_cord", (.035, .055, .13), .9, vary=.3, bump=(60, .3), lib="blue"); fibre = C.simple("cover_fibre", (.055, .040, .030), .6, vary=.6, lib="goatHair")
     objs, webs = [], []; L, G, R, T = (Surface(k) for k in ("linen", "goat", "ram", "tachash")); rg = np.random.default_rng(1); off = rg.uniform(0, 2.4, (11, 2))
     objs += curtains(L, "linen", "tab.linen", linen, thread, list(range(0, 41, 4)), .016, lambda u, l, i: (u + 14, -l), 3, 4, webs, "linenCherub", clasp_l=20) + clasps(L, "tab.linen", 20, 14, None, blue, .075, 5, 4, webs, "gold", .02)
     objs += curtains(G, "goat", "tab.goat", goat, yarn, list(range(-2, 43, 4)), .034, lambda u, l, i: (u + off[i, 0], l + off[i, 1]), 7, 3, webs, "goatHair", hemw=.20, clasp_l=22) + clasps(G, "tab.goat", 22, 15, None, yarn, .085, 9, 3, webs, "bronze", .03) + [fuzz(G, fibre, "tab.goat", "curtain", 90000, 11, .075, .0011, 3, .012)]
@@ -182,15 +192,14 @@ def main():
     for q in ("tab.linen", "tab.goat", "tab.ram", "tab.tachash"): lo, hi = core.bounds([o for o in objs if o["component"] == q and "fibres" not in o.name]); print("[bounds]", q, lo.round(3), hi.round(3))
     for k, S in (("linen", L), ("goat", G)):
         P = S.P; print(f"[size] {k}: length across {np.median(np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1)):.3f}, depth {np.median(np.linalg.norm(np.diff(P, axis=0), axis=2).sum(0)):.3f}; curtain widths", [round(float(np.median(np.linalg.norm(np.diff(P[(S.ls >= a - 1e-3) & (S.ls <= a + 4.001)], axis=0), axis=2).sum(0))), 3) for a in np.arange(S.ls[0], S.ls[-1] - 1, 4)])
-    if test: [setattr(o, "hide_render", True) for o in webs]; bpy.ops.wm.save_as_mainfile(filepath="/tmp/claude-0/s/241150495703/scratchpad/cloth/cover_test.blend"); return
+    if test: [setattr(o, "hide_render", True) for o in webs]; bpy.ops.wm.save_as_mainfile(filepath=str(core.WORK / "cover_test.blend")); return
     C.name_web(webs); C.export_web("tent_coverings", webs); [bpy.data.objects.remove(o) for o in webs]
     core.save_asset("tent_coverings", objs, [("tab.linen", "curtain"), ("tab.linen", "clasp"), ("tab.goat", "curtain"), ("tab.goat", "clasp"), ("tab.ram", "cover"), ("tab.tachash", "cover")],
-        "Ten linen curtains of 28 by 4 and eleven goat hair curtains of 30 by 4 cubits, measured along the cloth. Half of the sixth goat hair curtain hangs over the door, the spare half at the back. The roof sags between the walls because the text names no ridge pole. The animal behind the word tachash is unknown; the outer skins are a plain blue-grey hide as a choice, not a claim. The text gives no size or number for either set of skins. Clasps: fifty gold and fifty bronze, each joining two loops.")
+        "Ten linen curtains of 28 by 4 and eleven goat hair curtains of 30 by 4 cubits, measured along the cloth. Half of the sixth goat hair curtain hangs over the door, the spare half at the back. The roof sags between the walls because the text names no ridge pole. The animal behind the word tachash is unknown; the outer skins are a plain grey-brown hide as a choice, not a claim. The text gives no size or number for either set of skins. Clasps: fifty gold and fifty bronze, each joining two loops.")
 
 
 if __name__ == "__main__":
     if "sim" in sys.argv or not all(FILE(k).exists() for k in LAY):
-        prev = None
-        with core.cpu_lock("coverings"):
-            for k, sd in zip(LAY, (3, 5, 7, 9)): prev = simulate(k, prev, sd)
+        prev = None  # finished layers are kept; "sim fresh" starts again. One thread, no render lock: run it with nice -n 10
+        for k, sd in zip(LAY, (3, 5, 7, 9)): prev = layer(k) if FILE(k).exists() and "fresh" not in sys.argv else simulate(k, prev, sd)
     if "sim" not in sys.argv: main()

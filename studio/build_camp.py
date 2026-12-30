@@ -1,6 +1,8 @@
 """The camp: black goat hair tents, household goods and the twelve standards.
 
-  python build_camp.py [test]
+  python build_camp.py          simulate everything (six tents, twelve standards) and save
+  python build_camp.py test     six tents, the goods and two standards in work/camp_test.blend, for looking at
+  python build_camp.py place    no simulation: pitch the tents of work/camp_test.blend and save them without standards
 
 Six tents are simulated once and then shared by all 433 places of the measured model. Form after the black tents of the
 Bedouin: strips sewn side by side, a low roof on rows of poles, side cloths pinned to the roof edge with wooden pins and
@@ -69,7 +71,7 @@ def tent(k, mats, seed):
     foot = []
     for i in range(2, len(us2) - 1, 7): z = top[i, 2]; j = int(np.argmin(np.abs(vs2 - (vs2[-1] - z * 1.03)))); q = j * len(us2) + i; w.w[q] = 0; w.x[q] = np.array([*(top[i, :2] + out[i, :2] * rg.uniform(.22, .42)), .03]); foot.append(w.x[q].copy())
     w.cap = np.array([[x, y, 0, x, y, z, .125] for x, y, z, q in tie], np.float32); Uw, Vw = np.meshgrid(us2, vs2); mid = np.stack([np.interp(us2, us2, out[:, i]) for i in range(3)], 1)
-    w.wind[:] = (mid[None] * (2.0 * noise(Uw * .45, Vw * .5, seed + 8, 2) - .4)[..., None]).reshape(-1, 3); w.run(2.6, dt=1 / 1400, damp=2.4, drag=.5, mu=.8, sthick=.05); w.run(.5, dt=1 / 1800, damp=12, drag=.5, mu=.9, sthick=.05); Q = w.grid(); Ww = np.zeros((*Uw.shape, 4)); Ww[..., 0] = np.clip(.75 * np.exp(-Q[..., 2] / .45) + .10, 0, .85); Ww[..., 2] = .28 * C._hash(np.floor(Vw / 1.2).astype(int), np.full(Vw.shape, 2), seed) + .1 * noise(Uw * .5, Vw * .5, seed); C.sheet(M, Q, us2, vs2, hem=dict(bottom=.14, top=.14, left=.14, right=.14), thick=.032, wear=Ww, uvf=lambda u, v: (u + ub * 2, v + .4))
+    w.wind[:] = (mid[None] * (2.0 * noise(Uw * .45, Vw * .5, seed + 8, 2) - .4)[..., None]).reshape(-1, 3); w.run(2.6, dt=1 / 1400, damp=2.4, drag=.5, mu=.8, sthick=.05); w.run(.5, dt=1 / 1800, damp=12, drag=.5, mu=.9, sthick=.05); Q = w.grid(); Ww = np.zeros((*Uw.shape, 4)); Ww[..., 0] = np.clip(.62 * np.exp(-Q[..., 2] / .30) * (1 + .7 * noise(Uw * 1.3, Vw * 1.3, seed + 4)) + .05, 0, .8); Ww[..., 2] = .28 * C._hash(np.floor(Vw / 1.2).astype(int), np.full(Vw.shape, 2), seed) + .1 * noise(Uw * .5, Vw * .5, seed); C.sheet(M, Q, us2, vs2, hem=dict(bottom=.14, top=.14, left=.14, right=.14), thick=.032, wear=Ww, uvf=lambda u, v: (u + ub * 2, v + .4))
     if sg < 0: pass
     pin = [Q[-1, i] for i in hk]
     for p_ in pin[1:-1]: o = (p_ - cen) * (1, 1, 0); o /= np.linalg.norm(o) + 1e-9; stick(Wd, p_ + o * .06 + (0, 0, .10), p_ + o * .045 - (0, 0, .16), .013, rg, .01, 5, 4)
@@ -110,10 +112,12 @@ def fibres_for(rg, edges, P, N):
 
 
 # ---- household goods -----------------------------------------------------------------------
-def lathe(M, prof, rg, at=(0, 0, 0), seg=28, tilt=None, wob=.03, wear=None):
+def lathe(M, prof, rg, at=(0, 0, 0), seg=40, tilt=None, wob=.03, soot=0):
     p = C.build_spline(prof, 4); th = np.linspace(0, 2 * np.pi, seg + 1); s = rg.uniform(0, 99); w = 1 + wob * noise(np.cos(th) * .8 + s, np.sin(th)[None] * .8 + p[:, 1:2] * .7, 3, 2); P = np.stack([p[:, :1] * w * np.cos(th), p[:, :1] * w * np.sin(th), np.broadcast_to(p[:, 1:2], w.shape)], -1)
     if tilt is not None: P = P @ np.array(Matrix.Rotation(tilt, 3, "X") @ Matrix.Rotation(rg.uniform(0, 6), 3, "Z")).T; P[..., 2] -= P[..., 2].min()
-    M.add(P + np.array(at), C.quads(len(p), seg + 1), np.stack(np.meshgrid(th * .3, p[:, 1]), -1), wear)
+    H = max(p[:, 1].max(), .01); T_, Z_ = np.meshgrid(th, p[:, 1]); n = noise(np.cos(T_) * 1.5 + s, np.sin(T_) * 1.5 + Z_ * 2, 7); P = P + ((.0022 * np.sin(Z_ * 95 + n * 2))[..., None] * np.stack([np.cos(T_), np.sin(T_), 0 * T_], -1) if tilt is None else 0)  # finger marks from the wheel
+    w = np.zeros((*T_.shape, 4)); w[..., 0] = np.clip(.75 * np.exp(-Z_ / (.16 * H + .05)) + .12 + .16 * n, 0, .85); w[..., 1] = np.clip(soot * (1.15 - Z_ / H + .5 * n), 0, .93)
+    M.add(P + np.array(at), C.quads(len(p), seg + 1), np.stack(np.meshgrid(th * .3, p[:, 1]), -1), w.reshape(-1, 4))
 
 
 JAR = [(0, .02), (.09, 0), (.19, .15), (.29, .45), (.35, .80), (.345, 1.00), (.28, 1.13), (.15, 1.21), (.115, 1.27), (.11, 1.36), (.145, 1.41), (.15, 1.44), (.125, 1.445), (.09, 1.38), (.09, 1.25), (.2, 1.1), (.05, 1.0)]; POT = [(0, .02), (.16, .02), (.32, .18), (.36, .36), (.28, .52), (.22, .56), (.27, .63), (.25, .65), (.19, .58), (.24, .45), (.1, .1), (0, .08)]; BOWL = [(0, .03), (.12, 0), (.26, .10), (.33, .19), (.31, .20), (.22, .11), (.08, .05), (0, .05)]
@@ -124,16 +128,16 @@ def jar(M, rg, at, s, tilt):
     J = Mesh(); lathe(J, np.array(JAR), rg, wob=.05)
     for a in (0, math.pi): d = np.array([math.cos(a), math.sin(a), 0]); C.tube(J, C.build_spline([d * .30 + (0, 0, .78), d * .42 + (0, 0, .86), d * .43 + (0, 0, .98), d * .33 + (0, 0, 1.06)], 5), np.linspace(.045, .036, 16), 8, caps=False)
     P = np.concatenate(J.p) @ np.array(Matrix.Rotation(rg.uniform(0, 6), 3, "Z")) @ np.array(Matrix.Rotation(tilt, 3, "X")); P[:, 2] -= P[:, 2].min() + .02; n = 0
-    for p, f, u in zip(J.p, J.f, J.uv): M.add(P[n:n + len(p)] * s + np.array(at) - (0, 0, .09), f - n, u); n += len(p)
+    for p, f, u, c in zip(J.p, J.f, J.uv, J.c): M.add(P[n:n + len(p)] * s + np.array(at) - (0, 0, .09), f - n, u, c); n += len(p)
 
 
 def goods(k, mats, seed):
     rg = np.random.default_rng(seed); Cl, Sk, Wd, St, Ash, Rp, Rug, w = (Mesh() for _ in range(8))
     if k in (0, 3):  # cold hearth and firewood
-        for i in range(11): a = i / 11 * 2 * np.pi + rg.uniform(-.1, .1); v, f = stone(rg, rg.uniform(.13, .20)); r = rg.uniform(.52, .62); St.add(v + (r * math.cos(a), r * math.sin(a), .07), f)
+        for i in range(11): a = i / 11 * 2 * np.pi + rg.uniform(-.1, .1); v, f = stone(rg, rg.uniform(.10, .21)); r = rg.uniform(.50, .66); q = v + (r * math.cos(a), r * math.sin(a), .05); w_ = np.zeros((len(v), 4)); d = np.hypot(q[:, 0], q[:, 1]); w_[:, 0] = np.clip(.6 - q[:, 2] * 4, 0, .6); w_[:, 1] = np.clip((r + .03 - d) * 7 + .25 * noise(q[:, 0] * 6, q[:, 2] * 6, i), 0, .9); St.add(q, f, None, w_)
         x = np.linspace(-.5, .5, 25); X, Y = np.meshgrid(x, x); d = np.hypot(X, Y); Ash.add(np.stack([X, Y, .05 * np.clip(1 - (d / .52) ** 2, -.4, 1) + .012 * noise(X * 9, Y * 9, seed)], -1), C.quads(25, 25), np.stack([X, Y], -1))
         for i in range(6): a = rg.uniform(0, 6.28); q = np.array([math.cos(a), math.sin(a), 0]); stick(Ash, q * rg.uniform(.05, .2) + (0, 0, .06), q * rg.uniform(.3, .55) + (0, 0, .09), .028, rg, .08, 6, 6, .5)
-        lathe(Cl, POT, rg, (.95, .45, 0))
+        lathe(Cl, POT, rg, (.95, .45, 0), soot=1.0)
     if k in (0, 1):
         for i in range(19):
             L = rg.uniform(1.0, 1.7); lay = i // 7; o = np.array([1.9 + (i % 7) * .15 + rg.uniform(-.04, .04), -.4, .06 + lay * .11]); a = rg.normal(0, .10); d = np.array([math.sin(a), math.cos(a), rg.normal(0, .02)]) * L; stick(Wd, o - d * .5, o + d * .5, rg.uniform(.035, .06), rg, .06, 7, 9, .7)
@@ -210,9 +214,23 @@ def places():
     n = sum(clash(box[i], box[j]) for i in range(len(box)) for j in range(i) if math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) < 13); print(f"[camp] {len(out)} tents, overlapping pairs {n}, kinds", np.bincount([o[0] for o in out])); return out, box
 
 
+def place_only():
+    """Interim asset from finished tents. No standards and no web copy: those need the full run."""
+    core.reset(); src = str(core.WORK / "camp_test.blend"); names = lambda n: n.split(".")[0] in ("tent", "goods") and n.split(".")[1].isdigit()
+    with bpy.data.libraries.load(src, link=False) as (a, b): b.objects = [n for n in a.objects if names(n)]
+    T_, G_ = {}, {}; [({"tent": T_, "goods": G_}[o.name.split(".")[0]]).setdefault(int(o.name.split(".")[1]), []).append(o) for o in b.objects]; print("[camp] forms", {k: len(v) for k, v in T_.items()}, {k: len(v) for k, v in G_.items()}); objs = []; P, box = places(); rg = np.random.default_rng(8)
+    def put(proto, mw, part): o = bpy.data.objects.new(proto.name, proto.data); o.matrix_world = mw; o["component"], o["part"], o["layer"] = "tab.camp", part, 0; objs.append(o)
+    for k, x, y, a, s, i in P:
+        mw = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Scale(s, 4); [put(o, mw, "tent") for o in T_[k]]
+        if rg.random() < .55:
+            g = int(rg.integers(0, 5)); q = mw @ Vector((rg.uniform(-1.5, .5), -KINDS[k]["D"] / 2 - rg.uniform(1.9, 2.6), 0)); b = corners(q.x, q.y, a, 2.3, 1.2)
+            if all(not clash(b, box[j]) for j in range(len(box)) if j != i and abs(box[j][0][0] - q.x) < 14 and abs(box[j][0][1] - q.y) < 14): m2 = Matrix.Translation(q) @ Matrix.Rotation(a + rg.uniform(-.5, .5), 4, "Z") @ Matrix.Scale(.9, 4); [put(o, m2, "goods") for o in G_[g]]
+    core.save_asset("camp", objs, [("tab.camp", "tent")], "Interim. Tents at the 433 places of the measured model, which is a sample and not a census. Six forms, after the black goat hair tents of the Bedouin; Numbers says nothing about the form of the tents. Household goods are an inference, kept few. The twelve standards are not in this file yet.")
+
+
 def main():
-    test = "test" in sys.argv; core.reset(); core_goat = MAPS("goatHair"); mats = dict(goat=C.fabric("camp_goat_hair", core_goat, (2.46, 2.46), lib="tent", sheen=.28, sheen_rough=.4, normal=1.6, patchy=.4, rand=.45, tint=(.82, .76, .72), detail=[(9, .22, .02), (2, .14, .06)], spec=.2, dust=(.27, .195, .125)),
-        yarn=C.simple("camp_yarn", (.06, .045, .034), .95, vary=.5, bump=(40, .4), lib="tent"), wood=C.simple("camp_wood", (.20, .125, .07), .8, bump=(14, .5), vary=.35, lib="acacia"), rope=C.simple("camp_rope", (.33, .25, .155), .9, bump=(60, .5), vary=.4, lib="linen"), stone=C.simple("camp_stone", (.235, .18, .13), .92, bump=(11, .7), vary=.3, lib="stoneDark"), fibre=C.simple("camp_fibre", (.06, .045, .033), .6, vary=.6, lib="tent"), clay=C.simple("camp_clay", (.40, .20, .11), .82, bump=(9, .25), vary=.22, lib="earth"), ash=C.simple("camp_ash", (.12, .11, .10), 1.0, bump=(18, .6), vary=.7, lib="ash"),
+    test = "test" in sys.argv; core.reset(); core_goat = MAPS("goatHair"); mats = dict(goat=C.fabric("camp_goat_hair", core_goat, (2.46, 2.46), lib="tent", sheen=.09, sheen_rough=.35, normal=2.3, patchy=.4, rand=.45, tint=(.86, .74, .64), detail=[(9, .22, .02), (2, .14, .06)], spec=.2, dust=(.27, .195, .125)),
+        yarn=C.simple("camp_yarn", (.06, .045, .034), .95, vary=.5, bump=(40, .4), lib="tent"), wood=C.simple("camp_wood", (.20, .125, .07), .8, bump=(14, .5), vary=.35, lib="acacia"), rope=C.simple("camp_rope", (.33, .25, .155), .9, bump=(60, .5), vary=.4, lib="linen"), stone=C.simple("camp_stone", (.20, .155, .115), .94, bump=(11, .8), vary=.45, lib="stoneDark", wear_dust=True), fibre=C.simple("camp_fibre", (.06, .045, .033), .6, vary=.6, lib="tent"), clay=C.simple("camp_clay", (.27, .150, .092), .9, bump=(16, .35), vary=.38, lib="earth", wear_dust=True), ash=C.simple("camp_ash", (.12, .11, .10), 1.0, bump=(18, .6), vary=.7, lib="ash"),
         hide=C.fabric("camp_waterskin", MAPS("hide"), (1.12, 1.12), lib="tachash", mono=((.018, .011, .007), (.13, .070, .038), .06, .5), rough=(.30, .65), normal=1.3, patchy=.4, sheen=.03, spec=.45), rug=C.fabric("camp_rug", MAPS("goatHair"), (2.46, 2.46), lib="scarlet", tint=(3.6, 1.15, .85), sheen=.3, normal=1.5, patchy=.3, detail=[(6, .2, .02)]),
         band=C.fabric("camp_band", MAPS("linen"), (1.22, 1.22), lib="linen", tint=(.86, .82, .74), translucent=.25, sheen=.1), thread=C.simple("camp_thread", (.50, .42, .30), .9, vary=.2, lib="linen"))
     dye = dict(purple=(.125, .030, .070), scarlet=(.30, .045, .030), blue=(.045, .075, .175), tachash=(.16, .18, .19))
@@ -223,7 +241,7 @@ def main():
             for o in T_[k][0]: bpy.context.scene.collection.objects.link(o); o.location = (j * 15, 0, 0)
         for k in range(5):
             for o in G_[k][0]: bpy.context.scene.collection.objects.link(o); o.location = (-3 + k * 7.5, -8.5, 0)
-        w = []; [standard(((-12 + 9 * i), 8, 1.4 if i == 0 else 1, c), mats, 90 + i, w) for i, c in enumerate(("purple", "scarlet"))]; [setattr(o, "hide_render", True) for o in w]; bpy.ops.wm.save_as_mainfile(filepath="/tmp/claude-0/s/241150495703/scratchpad/cloth/camp_test.blend"); return
+        w = []; [standard(((-12 + 9 * i), 8, 1.4 if i == 0 else 1, c), mats, 90 + i, w) for i, c in enumerate(("purple", "scarlet"))]; [setattr(o, "hide_render", True) for o in w]; bpy.ops.wm.save_as_mainfile(filepath=str(core.WORK / "camp_test.blend")); return
     objs, webs = [], []; P, box = places(); rg = np.random.default_rng(8); col = bpy.context.scene.collection
     def place(proto, mw, comp, part, lst):
         o = bpy.data.objects.new(proto.name, proto.data); col.objects.link(o); o.matrix_world = mw; o["component"], o["part"], o["layer"] = comp, part, 0; lst.append(o)
@@ -241,5 +259,4 @@ def main():
 
 
 if __name__ == "__main__":
-    import contextlib
-    with contextlib.nullcontext() if "test" in sys.argv else core.cpu_lock("camp"): main()
+    place_only() if "place" in sys.argv else main()  # single-threaded cloth simulation: no render lock, run it with nice -n 10

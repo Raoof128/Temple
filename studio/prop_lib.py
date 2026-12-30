@@ -161,7 +161,8 @@ def web_materials():
     p = __import__("pathlib").Path(__file__).resolve().parent.parent / "public/assets/tex/tiles.json"; d = json.loads(p.read_text()) if p.exists() else {}
     for m in bpy.data.materials:
         t = d.get(m.name); b = next((x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED"), None) if m.node_tree else None
-        if t and b and m.get("shared"): b.inputs["Base Color"].default_value = (*t["baseColor"], 1); b.inputs["Metallic"].default_value = t["metalness"]; b.inputs["Roughness"].default_value = t["roughness"]
+        if t and not m.get("shared"): m.node_tree.nodes.clear(); b = m.node_tree.nodes.new("ShaderNodeBsdfPrincipled"); o = m.node_tree.nodes.new("ShaderNodeOutputMaterial"); m.node_tree.links.new(b.outputs[0], o.inputs[0])  # web copy only: the browser cannot run the full shader
+        if t and b: b.inputs["Base Color"].default_value = (*t["baseColor"], 1); b.inputs["Metallic"].default_value = t["metalness"]; b.inputs["Roughness"].default_value = t["roughness"]
 
 def web_glb(path, objs):
     """Browser copy in model space (three.js axes, cubits). Vertex colours stay behind: three.js would multiply them in."""

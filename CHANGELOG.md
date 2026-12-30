@@ -10,3 +10,7 @@
 - Raouf: Added a game with nine people, set on the day the Tabernacle went up and in the days before the Temple's dedication.
 - Raouf: Reviewed how people use AI for realistic terrain and assets in 2026 (`docs/RESEARCH.md`), and added a check for wrong sizes and floating parts, `studio/check_assets.py`.
 - Raouf: Renders can now use a graphics card, with `studio/speed_test.py` to measure a computer first.
+- Raouf: Rebuilt the bronze Sea, stands, pillars, wall carvings, stonework, landscapes, skies, furniture and altars, with browser copies. Fixed the Ark's poles, which were too long, and the pillar tops, which were not five cubits high.
+- Raouf: Added first versions of the woven veils, tent coverings, court hangings, camp and Ark cherubim.
+- Raouf: Renders now go first, one at a time, and jobs wait for free memory.
+- Raouf: Added `docs/HANDOVER.md`, `scripts/setup.sh`, `studio/pack.py` and a note for each part in `studio/notes`, so the project can move between computers.

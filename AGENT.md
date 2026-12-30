@@ -35,3 +35,4 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 - Raouf: 2026-12-30. Built the measured model, search, MCP server, explorer, photoreal pipeline and game. Details in `CHANGELOG.md`.
 - Raouf: 2026-12-30. Added `studio/check_assets.py`. Run it after rebuilding any sculpted part.
 - Raouf: 2026-12-30. Renders can use a graphics card through `TEMPLE_GPU`. Metal is untested so far.
+- Raouf: 2026-12-30. Packed the project to move to another computer. Start from `docs/HANDOVER.md`. Working files travel in `studio/pack`; run `python3 studio/pack.py pack` before pushing changed ones.

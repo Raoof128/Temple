@@ -114,6 +114,5 @@ def main():
 
 
 if __name__ == "__main__":
-    import contextlib
-    with contextlib.nullcontext() if "test" in sys.argv else core.cpu_lock("court"): main()
-    if "test" in sys.argv: bpy.ops.wm.save_as_mainfile(filepath="/tmp/claude-0/s/241150495703/scratchpad/cloth/court_test.blend")
+    main()  # single-threaded cloth simulation: no render lock, run it with nice -n 10
+    if "test" in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=str(core.WORK / "court_test.blend"))

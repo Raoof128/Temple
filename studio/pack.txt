@@ -15,3 +15,5 @@ textures/lib/*
 textures/figure_ephod/*
 people/sim/mirror.npz
 figcache/cherub_ark_sim.npz
+cover_*.npz
+textures/woven_*/*

@@ -34,6 +34,8 @@ npm run build      # static site in dist/ (needs a web server; it will not open 
 | `npm run export` | GLB files with the id, part and verse of every node, plus a table of sizes |
 | `npm run verify:blender` | Blender opens the exported GLB and measures it again, without using this code |
 
+New computer, or picking the project up again? Start with [docs/HANDOVER.md](docs/HANDOVER.md).
+
 Agents changing the project should read [AGENT.md](AGENT.md) first.
 
 ## Where things are

@@ -15,8 +15,12 @@ SRC = r"""
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _OPENMP
 #include <omp.h>
 void threads(int n){omp_set_num_threads(n);}
+#else
+void threads(int n){(void)n;}
+#endif
 typedef float F; typedef int I;
 #define MAXC 4
 static inline F cl(F a,F l,F h){return a<l?l:(a>h?h:a);}
@@ -86,7 +90,7 @@ def _lib():
     p = core.WORK / f"cloth_{hashlib.sha1(SRC.encode()).hexdigest()[:10]}.so"
     if not p.exists():
         c = p.with_suffix(".c"); c.write_text(SRC); tmp = p.with_suffix(f".{os.getpid()}.tmp")
-        subprocess.run(["cc", "-O3", "-march=native", "-ffast-math", "-fopenmp", "-shared", "-fPIC", "-o", str(tmp), str(c), "-lm"], check=True); os.replace(tmp, p)
+        subprocess.run(["cc", "-O3", "-march=native", "-ffast-math", *([] if sys.platform == "darwin" else ["-fopenmp"]), "-shared", "-fPIC", "-o", str(tmp), str(c), "-lm"], check=True); os.replace(tmp, p)
     lib = ctypes.CDLL(str(p)); lib.threads(int(os.environ.get("CLOTH_THREADS", "1"))); return lib  # one thread: the box is shared, and waiting threads cost more than they give
 
 
@@ -414,6 +418,12 @@ def simple(name, color, rough=0.6, metal=0.0, bump=None, lib=None, vary=0.0, wea
         if vary:
             mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; L(n.outputs["Fac"], mx.inputs[0]); mx.inputs[6].default_value = (*[c * (1 - vary) for c in color], 1); mx.inputs[7].default_value = (*[min(1, c * (1 + vary)) for c in color], 1); L(mx.outputs[2], b.inputs["Base Color"])
             r = nt.nodes.new("ShaderNodeMapRange"); r.inputs["To Min"].default_value = max(0, rough - .15); r.inputs["To Max"].default_value = min(1, rough + .15); L(n.outputs["Fac"], r.inputs[0]); L(r.outputs[0], b.inputs["Roughness"])
+    if wear_dust:  # point colour "wear": R dust, G soot
+        w = nt.nodes.new("ShaderNodeAttribute"); w.attribute_name = "wear"; s = nt.nodes.new("ShaderNodeSeparateColor"); L(w.outputs["Color"], s.inputs[0]); base = b.inputs["Base Color"]
+        for ch, c in (("Red", (.40, .29, .19)), ("Green", (.012, .010, .008))):
+            x = nt.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; L(s.outputs[ch], x.inputs[0]); x.inputs[6].default_value = base.default_value; x.inputs[7].default_value = (*c, 1)
+            if base.is_linked: L(base.links[0].from_socket, x.inputs[6])
+            L(x.outputs[2], base)
     return m
 
 
