@@ -14,7 +14,7 @@ export const TOURS = {
     { id: 'tab.lampstand', title: 'The lampstand on the south side', ref: 'EXO 25:31', text: 'Seven lamps on one piece of hammered gold lit the windowless room. Exodus gives its weight but not its height.' },
     { id: 'tab.incense', title: 'The altar of incense', ref: 'EXO 30:7', text: 'Incense burned here morning and evening, directly in front of the veil.' },
     { id: 'tab.veil', title: 'The veil', ref: 'EXO 26:33', text: 'Cherubim worked in blue, purple and scarlet marked the limit. The high priest passed it on one day of the year.' },
-    { id: 'tab.ark', title: 'The Most Holy Place', ref: 'EXO 25:22', text: 'Behind the veil stood the ark alone, under the mercy seat and its two cherubim. The walk ends here.' },
+    { id: 'tab.ark', title: 'The Most Holy Place', ref: 'EXO 25:22', text: 'Behind the veil stood the ark alone, under the mercy seat and its two cherubim. The walk ends here.', view: at([-1.3, 3.1, -20.8], [0, 2.5, -25]) },
   ],
   temple: [
     { id: 'tmp.court', title: 'The court from the east', ref: '1KI 6:36', text: 'Three courses of cut stone and one of cedar enclosed the inner court. The house faces you, open to the east.', view: at([0, 13, 152], [0, 12, 20]) },
@@ -25,7 +25,7 @@ export const TOURS = {
     { id: 'tmp.hekhal', title: 'The main hall', ref: '1KI 6:29', text: 'Forty cubits long, lined with cedar, carved with cherubim, palms and open flowers, and covered with gold.' },
     { id: 'tmp.lampstands', title: 'Ten lampstands', ref: '1KI 7:49', text: 'The tabernacle had one lampstand. Solomon set five on each side of the hall.' },
     { id: 'tmp.doorsDebir', title: 'The inner doors', ref: '1KI 6:31', text: 'Olive wood doors led to the inner sanctuary, with gold chains across the front.' },
-    { id: 'tmp.cherubim', title: 'The great cherubim', ref: '1KI 6:27', text: 'Two figures ten cubits high spread their wings from wall to wall in a room twenty cubits on every side.' },
+    { id: 'tmp.cherubim', title: 'The great cherubim', ref: '1KI 6:27', text: 'Two figures ten cubits high spread their wings from wall to wall in a room twenty cubits on every side.', view: at([0, 8, -40.9], [0, 10.6, -51]) },
     { id: 'tmp.ark', title: 'The Most Holy Place', ref: '1KI 8:9', text: 'Under the wings stood the ark from the tabernacle, with nothing in it except the two stone tablets. The walk ends here.' },
   ],
 };
@@ -48,22 +48,23 @@ export function createTour(app, root) {
     quote.replaceChildren(app.scripture[v[1]][v[2]][v[3]].replace(/^“(?!.*”)/, ''), h('cite', longRef(s.ref)));
     ticks.replaceChildren(...stops.map((_, k) => h(k <= i ? 'i.on' : 'i')));
     back.disabled = i === 0; next.textContent = i === stops.length - 1 ? 'Finish' : 'Next'; more.hidden = !app.byId.has(s.id);
-    app.closeDetail(); app.world.select(null); app.setView({ peel: 0, mode: 'orbit' });
+    app.closeDetail(); app.world.select(null); app.setView({ peel: 0 }, { auto: true }); 
     app.layout();
-    if (s.view) app.world.goTo(s.view, app.dur(2600)); else app.world.flyTo(s.id, { duration: app.dur(2600) });
+    if (s.view && !app.photoFor(s.id)) app.setView({ mode: 'orbit' }, { auto: true }).then(() => app.world.goTo(s.view, app.dur(2600))); else app.fly(s.id, 2600);
     if (quiet) app.say(`${s.title}. ${s.text}`); else heading.focus({ preventScroll: true });
     schedule();
   }
   function start(structure) {
     before ??= { peel: app.view.peel, section: app.view.section };
-    app.setView({ section: false });
+    app.setView({ section: false }, { auto: true });
+    app.preferPhoto();
     stops = TOURS[structure]; root.hidden = false; document.body.dataset.tour = 'on';
     auto = play.checked = false; go(0);
   }
   function stop({ fly = true } = {}) {
     if (!stops) return;
     clearTimeout(timer); stops = null; auto = false; root.hidden = true; delete document.body.dataset.tour;
-    app.setView(before); before = null; app.layout();
+    app.setView(before, { auto: true }); before = null; app.layout();
     if (fly) app.fly('overview');
   }
   return { start, stop, get active() { return !!stops; } };

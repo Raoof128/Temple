@@ -1,6 +1,7 @@
 // Wires the 3D world, the registry and the interface together. Holds the only copy of view state.
 import './style.css';
 import scripture from '../../data/scripture.json';
+import { best } from '../../studio/stations.json';
 import { components, byId, sources } from '../data/index.js';
 import { createSearch } from '../core/search.js';
 import { createWorld } from './world.js';
@@ -14,21 +15,48 @@ const SETTERS = { mode: 'setMode', peel: 'setPeel', section: 'setSection', time:
 const HIDDEN_AT = { 'tab.tachash': 1, 'tab.ram': 2, 'tab.goat': 3, 'tab.linen': 4, 'tab.boards': 5, 'tab.sockets': 5, 'tab.bars': 5, 'tmp.roof': 1, 'tmp.upper': 2, 'tmp.chambers': 3, 'tmp.walls': 4, 'tmp.windows': 4, 'tmp.porch': 4, 'tmp.hekhal': 5, 'tmp.debir': 5, 'tmp.doorsDebir': 5, 'tmp.doorsHekhal': 5, 'tmp.veil': 5, 'tmp.chains': 5 };
 
 /** Stands in when WebGL is missing: search, entries and scripture still work. */
-const flatWorld = () => new Proxy({ state: {}, flat: true }, { get: (t, k) => t[k] ?? (k === 'then' ? undefined : k === 'load' ? async () => {} : k === 'exportGLB' ? async () => { throw new Error('no 3D'); } : () => () => {}) });
+const flatWorld = () => new Proxy({ state: {}, flat: true, stations: [], photoTimes: () => [], hasPhotos: () => false }, { get: (t, k) => t[k] ?? (k === 'then' ? undefined : k === 'load' ? async () => {} : k === 'exportGLB' ? async () => { throw new Error('no 3D'); } : () => () => {}) });
+
+// These only mean something on the live model, so using one leaves the rendered viewpoints.
+const MODEL_ONLY = ['peel', 'section', 'evidence', 'camp', 'boards', 'porch'];
 
 const $ = (id) => document.getElementById(id);
-let world, ui, loads = 0, statusTimer;
+let world, ui, loads = 0, statusTimer, wantPhoto = true;
 
 const app = {
   components, byId, sources, scripture, search: createSearch(components, scripture),
   structure: 'tabernacle', selected: null, verse: null, left: null,
+  // mode is 'photo' (path-traced viewpoints), 'orbit' or 'walk'
   view: { mode: 'orbit', peel: 0, section: false, time: 'day', cubit: store.get('cubit') === 'royal' ? 'royal' : 'common', evidence: false, dimensions: true, camp: true, boards: 'plank', porch: 'house' },
   get world() { return world; },
   motion: () => !reducedMotion(),
   dur: (ms) => (reducedMotion() ? 0 : ms),
   say(text) { clearTimeout(statusTimer); $('status').textContent = ''; statusTimer = setTimeout(() => ($('status').textContent = text), 60); },
   layout: () => ui.layout(),
-  fly(id) { if (app.view.mode === 'walk') app.setView({ mode: 'orbit' }); world.flyTo(id, { duration: app.dur(id === 'overview' ? 1800 : 1600) }); },
+  hasPhotos: () => !!world.hasPhotos?.(app.structure),
+  /** The light actually on screen: a viewpoint may not be rendered for every time of day. */
+  timeShown() { const t = app.view.mode === 'photo' ? world.photoTimes?.() ?? [] : []; return !t.length || t.includes(app.view.time) ? app.view.time : t[0]; },
+  preferPhoto() { wantPhoto = true; },
+  /** The rendered viewpoint that shows an item, if this build has it. */
+  photoFor(id) { const s = world.stations ?? []; return id === 'overview' ? s.find((t) => t.place === 'outside' && !t.removed) : s.find((t) => t.id === best[id]); },
+  /** Travels to an item: through the renders where one shows it, otherwise in the 3D model. */
+  async fly(id, ms = 1600) {
+    const spot = wantPhoto && app.photoFor(id);
+    if (spot && app.view.mode !== 'photo') return app.enterPhoto(spot, id);
+    if (!spot && app.view.mode !== 'orbit') await app.setView({ mode: 'orbit' }, { auto: true });
+    return world.flyTo(id, { duration: app.dur(ms) });
+  },
+  goStation: (id) => world.goStation(id, { duration: app.dur(1500) }).catch(() => app.say('That viewpoint could not be loaded')),
+  /** Steps into a rendered viewpoint (the nearest unless one is given), then turns to an item. */
+  async enterPhoto(spot, look = app.selected) {
+    wantPhoto = true; app.view.mode = 'photo'; ui.sync(['mode']);
+    const from = world.camera.position, far = (s) => Math.hypot(...s.position.map((v, i) => v - from[i]));
+    const near = spot ?? (look && app.photoFor(look)) ?? [...world.stations].sort((a, b) => far(a) - far(b))[0];
+    try {
+      if (!near || !(await world.goStation(near.id, { duration: 0 }))) return;
+      if (look && wantPhoto) world.flyTo(look, { duration: app.dur(1600) });
+    } catch (e) { console.warn('viewpoint', e); if (world.state.mode !== 'photo') { app.setView({ mode: 'orbit' }); app.say('The rendered viewpoints could not be loaded. Showing the 3D model.'); } }
+  },
 
   async build() {
     const n = ++loads; $('cover').hidden = false;
@@ -42,7 +70,10 @@ const app = {
     return true;
   },
   /** Applies only what changed. Variants change the geometry, so they rebuild. */
-  async setView(patch) {
+  async setView(patch, { auto = false } = {}) {
+    if (!auto && app.view.mode === 'photo' && !patch.mode && MODEL_ONLY.some((k) => k in patch && patch[k] !== app.view[k])) { patch = { ...patch, mode: 'orbit' }; app.say('Switched to the 3D model'); }
+    if (patch.mode === 'photo') { const { mode, ...rest } = patch; await app.setView(rest, { auto: true }); return app.view.mode === 'photo' || !app.hasPhotos() ? undefined : app.enterPhoto(); }
+    if (patch.mode && !auto) wantPhoto = false;
     const changed = Object.keys(patch).filter((k) => k in app.view && app.view[k] !== patch[k]);
     for (const k of changed) app.view[k] = patch[k];
     if (changed.includes('cubit')) store.set('cubit', app.view.cubit);
@@ -56,15 +87,18 @@ const app = {
     app.structure = structure; app.selected = app.verse = null; app.view.peel = 0; app.view.mode = 'orbit'; world.setMode('orbit');
     ui.closeDetail(); ui.refresh();
     if (push) route(true);
-    if (await app.build() && fly) { ui.layout(); world.flyTo('overview', { duration: 0 }); }
+    if (await app.build() && fly) { ui.layout(); world.flyTo('overview', { duration: 0 }); if (wantPhoto && app.hasPhotos()) await app.enterPhoto(); }
     app.say(`Showing the ${STRUCTURES[structure].toLowerCase()}`);
+  },
+  uncover(id) {
+    if (HIDDEN_AT[id] <= app.view.peel) app.setView({ peel: HIDDEN_AT[id] - 1 }, { auto: true });
+    if (id === 'tab.camp' || id === 'tab.standards') app.setView({ camp: true }, { auto: true });
   },
   async open(id, { fly = true, focus = false, push = true, verse } = {}) {
     const c = byId.get(id);
     if (!c) return app.say('There is no entry for this part yet');
     if (c.structure !== app.structure) await app.switchTo(c.structure, { fly: false, push: false });
-    if (HIDDEN_AT[id] <= app.view.peel) app.setView({ peel: HIDDEN_AT[id] - 1 });
-    if (id === 'tab.camp' || id === 'tab.standards') app.setView({ camp: true });
+    app.uncover(id);
     app.selected = id; app.verse = null;
     ui.showComponent(c, { focus, verse });
     world.select(id);
@@ -76,7 +110,7 @@ const app = {
     const first = ids.find((i) => byId.get(i).structure === app.structure) ?? ids[0];
     if (first && byId.get(first).structure !== app.structure) await app.switchTo(byId.get(first).structure, { fly: false, push: false });
     app.selected = first ?? null; app.verse = ref;
-    if (first && HIDDEN_AT[first] <= app.view.peel) app.setView({ peel: HIDDEN_AT[first] - 1 });
+    if (first) app.uncover(first);
     ui.showVerse(ref, ids, { focus });
     world.select(first ?? null);
     if (first) app.fly(first);
@@ -128,12 +162,16 @@ async function start() {
   ui = createUI(app);
   world.on('pick', (id) => { if (ui.tour.active && !id) return; if (id) app.open(id, { fly: false }); else if (app.selected) app.close(); });
   world.on('hover', (hit) => ui.hover(hit));
-  world.on('mode', (mode) => { if (app.view.mode !== mode) { app.view.mode = mode; ui.sync(['mode']); } });
+  world.on('station', () => ui.sync(['station']));
+  world.on('mode', (mode) => {
+    if (mode === 'photo' && !wantPhoto) return world.setMode('orbit'); // the person moved on while it loaded
+    if (app.view.mode !== mode) { app.view.mode = mode; ui.sync(['mode']); }
+  });
   addEventListener('popstate', follow); addEventListener('hashchange', follow);
   await app.build();
   if (!first.id && !first.verse && !store.get('seen')) ui.toggleLeft('intro', { focus: false });
   ui.layout(); world.flyTo('overview', { duration: 0 });
-  if (first.id || first.verse) follow();
   registerTools(app);
+  if (first.id || first.verse) await follow(); else if (app.hasPhotos()) await app.enterPhoto();
 }
 start();

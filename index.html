@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tabernacle and Temple in 3D</title>
+  <meta name="description" content="A searchable 3D reconstruction of the Tabernacle and Solomon's Temple. Every measurement cites its verse and says how sure it is.">
+  <meta name="theme-color" content="#eeede7">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23eeede7'/%3E%3Cpath d='M0 0h4v16H0z' fill='%232b4a9b'/%3E%3Cpath d='M6 0h4v16H6z' fill='%236b2a63'/%3E%3Cpath d='M12 0h4v16h-4z' fill='%23a8262f'/%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip" href="#search-input">Skip to search</a>
+  <canvas id="scene" tabindex="0" aria-label="3D view. Drag to look around. Use search or the list of items to reach any part by keyboard."></canvas>
+  <div id="app">
+    <header id="bar"></header>
+    <aside id="left" class="cloth" aria-label="Options" hidden></aside>
+    <div id="float"></div>
+    <aside id="detail" class="cloth" aria-label="Selected item" hidden></aside>
+    <section id="tour" class="cloth" aria-label="Guided walk" hidden></section>
+    <nav id="dock" class="cloth" aria-label="View"></nav>
+  </div>
+  <div id="tip" aria-hidden="true" hidden></div>
+  <div id="cover"><p>Building from the measurements</p></div>
+  <div id="status" class="vh" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">This page needs JavaScript to draw the 3D model.</p></noscript>
+  <script type="module" src="/src/app/main.js"></script>
+</body>
+</html>

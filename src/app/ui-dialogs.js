@@ -12,11 +12,13 @@ const keys = (rows) => h('table.keys', h('tbody', rows.map(([k, t]) => h('tr', h
 
 export function createDialogs() {
   const help = dialog('Controls',
-    h('h3', 'Look around'), keys([['Drag', 'Turn the view'], ['Scroll or pinch', 'Move closer or further away'], ['Right drag or two fingers', 'Slide the view sideways'], ['Click or tap a part', 'Open its entry']]),
+    h('h3', 'Model'), keys([['Drag', 'Turn the view'], ['Scroll or pinch', 'Move closer or further away'], ['Right drag or two fingers', 'Slide the view sideways'], ['Click or tap a part', 'Open its entry']]),
+    h('h3', 'Photoreal'), keys([['Drag', 'Look around from where you stand'], ['Click a ring', 'Go to that viewpoint'], ['W or S, up or down', 'Move on, or back'], ['Viewpoints', 'Every standing point as a list']]),
     h('h3', 'Walk'), keys([['W A S D or arrows', 'Walk, once the 3D view is focused'], ['Shift', 'Walk faster'], ['Drag', 'Turn your head'], ['Thumb pad', 'Walk on a touch screen']]),
     h('h3', 'Keyboard'), keys([['/', 'Search'], ['Up, Down, Enter', 'Choose a result'], ['Esc', 'Close what is open, or stop walking'], ['?', 'This list']]));
   const about = dialog('About and method',
     h('p', 'This is a reconstruction. No drawing or remains of either building survive, so the model is built from what the biblical text says, and it marks every place where the text runs out.'),
+    h('p', 'The photoreal view is a set of path-traced renders of the same model, made by simulating light from fixed viewpoints. They are not photographs, and a realistic surface does not make a guess any more certain.'),
     h('h3', 'How sure is each part?'),
     h('ul.key-list', Object.entries(EVIDENCE).map(([k, e]) => h('li', mark(k, { label: true }), h('span', e.hint)))),
     h('p', 'Every number in an entry carries one of these marks. A stated number links to its verse. An inferred or guessed number says why it was chosen.'),

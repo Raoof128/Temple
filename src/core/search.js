@@ -1,7 +1,7 @@
 // Small dependency-free search over components and verses. Shared by the page, WebMCP and the MCP server.
 import { refLabel, resolveRef, BOOKS } from './schema.js';
 
-const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').replace(/[^a-z0-9:]+/g, ' ').trim();
+const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').replace(/\blamp stand/g, 'lampstand').replace(/[^a-z0-9:]+/g, ' ').trim();
 const stem = (w) => (w.length > 4 ? w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '') : w);
 const STOP = new Set(['the', 'of', 'a', 'an', 'and', 'in', 'to', 'for', 'is', 'was', 'what', 'where', 'how', 'show', 'me', 'size', 'big', 'many', 'who', 'did', 'does', 'were', 'tall', 'long', 'wide']);
 const near = (a, b) => { // edit distance of at most one

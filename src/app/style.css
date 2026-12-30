@@ -26,7 +26,7 @@ body[data-time='night'] {
 
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; }
-body { background: #b9bfc6; color: var(--ink); font: 400 1.0625rem/1.4 var(--sans); -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { background: #b9bfc6; color: var(--ink); font: 400 1.0625rem/1.4 var(--sans); font-variant-numeric: lining-nums; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 [hidden] { display: none !important; }
 button, input { font: inherit; color: inherit; }
 h1, h2, h3, h4 { font-weight: 400; }
@@ -62,7 +62,8 @@ h2:focus, li:focus { outline: none; }
 body[data-tour] #dock { display: none; }
 
 /* ---- header, closed by a woven band in the gate's four yarns */
-#bar { display: grid; grid-template-columns: 1fr minmax(16rem, 34rem) 1fr; align-items: center; gap: 1.25rem; padding: 0.55rem 1.1rem calc(0.55rem + 7px); background: var(--linen); position: relative; }
+#bar { display: grid; grid-template-columns: 1fr minmax(16rem, 34rem) 1fr; align-items: center; gap: 1.25rem; padding: 0.55rem 1.1rem calc(0.55rem + 7px); position: relative;
+  background: color-mix(in srgb, var(--linen) 99%, transparent); } /* a fully opaque bar makes Chromium's software compositor crop the canvas */
 #bar::after { content: ''; position: absolute; inset: auto 0 0; height: 7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='7'%3E%3Cpath fill='%23f4f2ea' d='M0 0h42v7H0z'/%3E%3Cpath fill='%232b4a9b' d='M0 3.5 7 0l7 3.5L7 7z'/%3E%3Cpath fill='%236b2a63' d='M14 3.5 21 0l7 3.5L21 7z'/%3E%3Cpath fill='%23a8262f' d='M28 3.5 35 0l7 3.5L35 7z'/%3E%3C/svg%3E") repeat-x; }
 .switch { display: flex; gap: 1.1rem; }
 .switch button { font: 400 1.5rem/1.2 var(--serif); background: none; border: 0; padding: 0.15rem 0; cursor: pointer; color: var(--ink-2); border-bottom: 3px solid transparent; }
@@ -118,8 +119,10 @@ mark { background: none; color: inherit; text-decoration: underline 2px var(--sc
 .tab:hover { background: var(--weave); }
 .tab[aria-expanded='true'] { box-shadow: inset 0 3px var(--scarlet); background: var(--weave); }
 #dock :focus-visible { outline-offset: -3px; }
-.dock-mode, .dock-peel { display: flex; align-items: center; padding: 0.4rem 1.05rem; border-left: 1px solid var(--hem); }
-.dock-peel { width: 19rem; border-right: 1px solid var(--hem); }
+.dock-mode, .dock-peel { display: flex; align-items: center; padding: 0.4rem 1.05rem; }
+.dock-mode { border-right: 1px solid var(--hem); }
+.dock-peel { width: 19rem; border-inline: 1px solid var(--hem); }
+.tab > span { text-align: left; } .tab .fine { display: block; font-size: 0.875rem; line-height: 1.15; } .tab .fine:empty { display: none; }
 .dock-peel .peel { width: 100%; }
 
 fieldset { border: 0; padding: 0; min-width: 0; }
@@ -174,6 +177,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.35rem; }
 .summary { font: 400 1.125rem/1.5 var(--serif); }
 .badge { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; align-items: baseline; border-block: 1px solid var(--hem); padding: 0.6rem 0; }
 .badge .ev { font-weight: 700; }
+.variant { border-left: 4px solid var(--purple); padding-left: 0.8rem; }
 .entry section > h3 { margin-bottom: 0.35rem; }
 .dims { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
 .dims thead th { font-weight: 400; color: var(--ink-2); font-size: 0.9375rem; text-align: left; border-bottom: 1px solid var(--ink); padding: 0 0 0.2rem; }
@@ -184,6 +188,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.35rem; }
 .dims td, .dims thead th + th { padding-left: 0.7rem; }
 .dims td:last-child, .dims thead th:last-child { text-align: right; white-space: nowrap; }
 .dims .n { text-align: right; white-space: nowrap; }
+.dims td:not([colspan='4']), .dims thead th + th { width: 1%; }
 .dims tbody .n { font-weight: 700; } .dims tbody .n + .n { font-weight: 400; }
 .unit { font-weight: 400; color: var(--ink-2); font-size: 0.9375rem; }
 .dims .note td { text-align: left; white-space: normal; padding: 0 0 0.5rem 1.3rem; font: italic 400 1rem/1.4 var(--serif); }
@@ -206,7 +211,6 @@ summary .fine { font-family: var(--sans); }
 .verses li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.6rem; padding: 0.1rem 0.4rem 0.1rem 0; border-left: 4px solid transparent; }
 .verses li.hit { background: var(--hit); border-left-color: var(--blue); }
 .vn { font: 700 0.875rem/1.7 var(--sans); color: var(--ink-2); text-align: right; font-variant-numeric: lining-nums; }
-.lead { font-size: 1.125rem; }
 .sources li { padding: 0.45rem 0; border-top: 1px solid var(--hem); }
 .sources .fine { display: block; }
 .entry section > .fine:last-child { margin-top: 0.5rem; }
@@ -229,6 +233,10 @@ cite { display: block; font: 400 0.9375rem/1.5 var(--sans); color: var(--ink-2);
 .hint { display: none; padding: 0.5rem 0.95rem; border-radius: 2px; text-align: center; order: -1; }
 body[data-mode='walk'] .hint, .hint.flat { display: block; }
 body[data-flat] #dock .dock-mode, body[data-flat] #dock .dock-peel { display: none; }
+.caption { display: none; margin-top: auto; padding: 0.35rem 0.8rem; font-size: 0.9375rem; border-radius: 2px; text-align: center; text-wrap: balance; }
+body[data-mode='photo'] .caption { display: block; } .caption b { font-weight: 700; }
+body[data-mode='photo'] .legend { display: none; }
+.seg input:disabled { cursor: not-allowed; } .seg input:disabled + span { color: var(--ink-2); text-decoration: line-through; opacity: 0.75; }
 .for-touch { display: none; }
 .pad { display: none; width: 7.5rem; height: 7.5rem; border-radius: 50%; pointer-events: auto; touch-action: none; border: 2px solid var(--linen); background: rgb(28 33 66 / 0.42); place-items: center; }
 .pad i { width: 3rem; height: 3rem; border-radius: 50%; background: var(--linen); border: 2px solid var(--ink); }
@@ -254,15 +262,15 @@ dialog header { position: sticky; top: 0; background: var(--linen); padding: 1.2
 .keys th { width: 45%; padding-right: 1rem; font-weight: 700; }
 
 /* ---- the dock drops its extras when the entry takes the room */
-@media (max-width: 1340px) { body[data-detail] .dock-peel { display: none; } body[data-detail] .dock-mode { border-right: 1px solid var(--hem); } }
-@media (max-width: 1000px) { .dock-peel { display: none; } .dock-mode { border-right: 1px solid var(--hem); } #bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; padding-inline: 0.9rem; } .switch { gap: 0.9rem; } .switch button { font-size: 1.3rem; } .quiet { padding-inline: 0.55rem; } }
+@media (max-width: 1340px) { body[data-detail] .dock-peel { display: none; } }
+@media (max-width: 1000px) { .dock-peel { display: none; } #bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; padding-inline: 0.9rem; } .switch { gap: 0.9rem; } .switch button { font-size: 1.3rem; } .quiet { padding-inline: 0.55rem; } }
 /* short landscape screens, such as a phone on its side */
 @media (max-height: 520px) and (orientation: landscape) {
   #detail { width: 21rem; } #left { width: 19rem; }
   .tab { padding: 0.45rem 0.8rem; } body[data-detail] .tab .icon { display: none; }
   body[data-detail] .dock-mode { display: none; }
   #tour { width: min(24rem, 55%); max-height: calc(100dvh - 4.5rem); grid-row: 2 / 4; align-self: end; } #float { padding: 0.5rem; }
-  #tour blockquote { display: none; } .hint { font-size: 0.9375rem; } .pad { width: 6rem; height: 6rem; }
+  body[data-detail] #tour { display: none; } #tour blockquote { display: none; } .hint { font-size: 0.9375rem; } .pad { width: 6rem; height: 6rem; }
 }
 /* ---- phones and upright tablets: one bottom sheet, one tab bar */
 @media (max-width: 640px), (max-width: 1000px) and (orientation: portrait) {
@@ -278,7 +286,6 @@ dialog header { position: sticky; top: 0; background: var(--linen); padding: 1.2
   .scroll { padding-top: 0.35rem; }
   #dock .tab { flex: 1; justify-content: center; }
   body[data-detail] #tour, body[data-tour] #dock { display: none; }
-  .dock-mode { padding-inline: 0.6rem; }
   #tour { max-height: 56dvh; }
 }
 @media (max-width: 640px) {
@@ -286,10 +293,15 @@ dialog header { position: sticky; top: 0; background: var(--linen); padding: 1.2
   .search { grid-column: 1 / -1; grid-row: 2; }
   .search input { height: 2.75rem; }
   kbd { display: none; }
+  .legend { gap: 0.3rem 0.7rem; padding: 0.4rem 0.5rem; font-size: 0.9375rem; } .legend i { width: 1.15rem; } .legend > span { gap: 0.35rem; }
   .links { margin-right: -0.4rem; } .switch button { font-size: 1.25rem; }
   .results { left: -0.75rem; right: -0.75rem; top: calc(100% + 0.5rem); border-inline: 0; max-height: calc(var(--vvh, 100dvh) - 7rem); }
+  /* the mode switch takes its own row, and gives it back when a sheet is open */
+  #dock { flex-wrap: wrap; } .dock-mode { flex: 1 0 100%; border: 0; border-bottom: 1px solid var(--hem); padding: 0.4rem 0.75rem; } .dock-mode fieldset { width: 100%; }
+  body:is([data-detail], [data-left]) .dock-mode { display: none; }
+  #dock .tab .fine { display: none; } #dock .tab > span { text-align: center; }
   #dock .tab { flex-direction: column; gap: 0.1rem; padding: 0.4rem 0.2rem; font-size: 0.9375rem; }
-  .dock-mode .seg span { padding: 0.4rem 0.6rem; }
+
   #tour .actions .link { margin-left: 0; }
 }
 @media (pointer: coarse) {

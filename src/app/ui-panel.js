@@ -1,9 +1,14 @@
 // The entry panel: one component set out like an entry in a scholarly edition, doubts included.
 import { CUBITS, EVIDENCE, resolveRef } from '../core/schema.js';
+import { BOARD_VARIANTS } from '../model/tabernacle.js';
+import { PORCH_VARIANTS } from '../model/temple.js';
 import { cubits, h, icon, longRef, mark, metres, shortRef } from './ui-dom.js';
 import { STRUCTURES } from './ui-search.js';
 
 const READ = { full: 'Read in full', part: 'Read in part: the passages cited', summary: 'Not read directly: known from a summary or index' };
+const VARIANTS = { 'tab.boards': ['boards', 'plank', BOARD_VARIANTS], 'tmp.porch': ['porch', 'house', PORCH_VARIANTS] };
+/** Says so when the model shows a reading other than the one the measurements describe. */
+const variantNote = (app, id) => { const [key, usual, all] = VARIANTS[id] ?? [], now = key && app.view[key]; return now && now !== usual ? h('p.variant', h('b', 'Showing another reading. '), `${all[now].label}. The measurements below describe the default: ${all[usual].label.replace(/^\w/, (s) => s.toLowerCase())}.`) : null; };
 const verses = (app, ref) => { try { return resolveRef(app.scripture, ref); } catch { return null; } };
 const covers = (ref, one) => {
   const [a, b] = [ref, one].map((r) => /^(\w+) (\d+):(\d+)(?:-(\d+))?$/.exec(r));
@@ -52,6 +57,7 @@ export function componentPanel(app, c, { verse } = {}) {
       h('p.where-line', `${STRUCTURES[c.structure]}, ${c.group.toLowerCase()}`)),
     h('p.summary', c.summary),
     h(`p.badge.badge-${c.evidence}`, mark(c.evidence, { label: true }), h('span', { stated: 'The form shown follows a verse directly.', inferred: 'The form shown follows from verses, geometry or an ancient source.', conjecture: 'The form shown is a reasoned guess. The text is silent.' }[c.evidence] ?? EVIDENCE[c.evidence]?.hint)),
+    variantNote(app, c.id),
     h('div.actions',
       h('button.primary', { type: 'button', onclick: () => app.fly(c.id) }, 'Fly to it'),
       h('button', { type: 'button', onclick: async () => { copyNote.textContent = await app.copyLink(c.id); } }, 'Copy link'),
@@ -75,13 +81,14 @@ export function componentPanel(app, c, { verse } = {}) {
 
 /** A verse on its own: read it in place, then choose the items built from it. */
 export function versePanel(app, ref, ids) {
-  const [, b, c, v] = /^(\w+) (\d+):(\d+)$/.exec(ref), around = [];
-  for (let i = +v - 2; i <= +v + 2; i++) { const t = app.scripture[b]?.[c]?.[i]; if (t) around.push(h(i === +v ? 'li.hit' : 'li', h('span.vn', { 'aria-hidden': 'true' }, String(i)), h('span', t))); }
+  const [, b, c, v] = /^(\w+) (\d+):(\d+)$/.exec(ref), around = [], text = app.scripture[b][c];
+  for (let i = +v - 2; i <= +v + 2; i++) { const t = text[i]; if (t) around.push(h(i === +v ? 'li.hit' : 'li', h('span.vn', { 'aria-hidden': 'true' }, String(i)), h('span', t))); }
   const heading = h('h2', { tabIndex: -1 }, longRef(ref));
   return { heading, root: h('article.entry', h('header', closeButton(app), heading, h('p.where-line', 'World English Bible, public domain')),
-    h('ol.verses.lead', around),
+    h('p.summary', text[v]),
     h('section', h('h3', ids.length ? 'Built from this verse' : 'Not tied to an item'),
-      ids.length ? h('ul.items', ids.map((id) => app.byId.get(id)).filter(Boolean).map((x) => itemRow(app, x, { where: true, verse: ref }))) : h('p', 'No item in the model cites this verse.'))) };
+      ids.length ? h('ul.items', ids.map((id) => app.byId.get(id)).filter(Boolean).map((x) => itemRow(app, x, { where: true, verse: ref }))) : h('p', 'No item in the model cites this verse.')),
+    h('section', h('h3', 'In context'), h('ol.verses', around))) };
 }
 
 export const itemRow = (app, c, { where, verse } = {}) => h('li', h('button.item', { type: 'button', 'data-id': c.id, onclick: () => app.open(c.id, { focus: true, verse }) }, mark(c.evidence), h('span', c.name), where && h('span.fine', STRUCTURES[c.structure])));

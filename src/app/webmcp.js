@@ -15,7 +15,7 @@ export function registerTools(app) {
   if (typeof manager?.registerTool !== 'function') return;
   const find = (id) => { const c = app.byId.get(id); if (!c) throw new RangeError(`No component "${id}". Use search to find ids such as tab.ark or tmp.sea.`); return c; };
   const viewSchema = {
-    mode: str('How to move', { enum: ['orbit', 'walk'] }), peel: { type: 'integer', minimum: 0, maximum: 5, description: 'Layers removed from the outside in, 0 (complete) to 5' }, section: { type: 'boolean', description: 'Cut away the south side' },
+    mode: str('How to move', { enum: ['photo', 'orbit', 'walk'], description: 'photo: rendered viewpoints, when available. orbit: turn the 3D model. walk: at eye level' }), peel: { type: 'integer', minimum: 0, maximum: 5, description: 'Layers removed from the outside in, 0 (complete) to 5' }, section: { type: 'boolean', description: 'Cut away the south side' },
     time: str('Time of day', { enum: ['day', 'dusk', 'night'] }), cubit: str('Cubit used for metres', { enum: Object.keys(CUBITS) }), evidence: { type: 'boolean', description: 'Colour by evidence level' },
     dimensions: { type: 'boolean', description: 'Dimension lines on the selected item' }, camp: { type: 'boolean', description: 'Camp of Israel around the tabernacle' },
     boards: str('Tabernacle board thickness', { enum: Object.keys(BOARD_VARIANTS) }), porch: str('Temple porch height', { enum: Object.keys(PORCH_VARIANTS) }),
@@ -52,6 +52,13 @@ export function registerTools(app) {
         return { view: { structure: app.structure, ...app.view } };
       } },
   ];
+  const views = () => (app.world.stations ?? []).map(({ id, name, place }) => ({ id, name, place, current: app.world.state.station === id }));
+  tools.push(
+    { name: 'list_viewpoints', title: 'List viewpoints', effect: 'none', description: 'Rendered viewpoints in the building now shown. Path-traced renders of the reconstruction, not photographs. Empty when this copy has none.',
+      input: obj({}), output: obj({ viewpoints: list }, ['viewpoints']), run: () => ({ viewpoints: views() }) },
+    { name: 'go_to_viewpoint', title: 'Go to a viewpoint', effect: 'modifies', description: 'Stand at one rendered viewpoint. Use list_viewpoints for ids. Returns all viewpoints with the current one marked.',
+      input: obj({ id: str('Viewpoint id, for example t-gate') }, ['id']), output: obj({ viewpoints: list }, ['viewpoints']),
+      run: async ({ id }) => { if (!views().some((v) => v.id === id)) throw new RangeError(`No viewpoint "${id}" here. Use list_viewpoints.`); if (app.view.mode !== 'photo') await app.setView({ mode: 'photo' }); await app.goStation(id); return { viewpoints: views() }; } });
   const ready = Promise.allSettled(tools.map((t) => manager.registerTool({
     name: t.name,
     naturalLanguageProperties: { title: t.title, description: t.description, inputSchema: t.input, outputSchema: t.output, annotations: { effectHint: t.effect, outputTrustHint: 'trusted' } },

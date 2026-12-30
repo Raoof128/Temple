@@ -323,7 +323,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     u.mapB.value = tex; u.eyeB.value.set(...s.position); u.mixAB.value = 0; state.station = id; photo.key = key;
     applyMaterials(); drawMarks(); emit('station', s); if (!was) emit('mode', 'photo');
     const settle = () => { u.mapA.value = u.mapB.value; u.eyeA.value.copy(u.eyeB.value); u.mixAB.value = 0; };
-    if (quick) { camera.position.set(...s.position); settle(); fov = zoom; setFov(fov); }
+    if (quick) { hop = null; walk.yaw = to.yaw; walk.pitch = to.pitch; camera.position.set(...s.position); settle(); fov = zoom; setFov(fov); }
     else await new Promise((done) => { hop = { from, p: V3(s.position), yaw: nearestTurn(walk.yaw, to.yaw), pitch: to.pitch, fov: zoom, at: performance.now(), dur: Math.min(2600, duration * (0.6 + from.p.distanceTo(V3(s.position)) / 60)), blend: true, done: () => { settle(); done(); } }; });
     if (mine !== hopToken) return true; drawDims(); dirty = true;
     photo.texture(key).then((full) => { if (photo.key === key && state.mode === 'photo') { (hop?.blend ? u.mapB : u.mapA).value = full; dirty = true; emit('sharp', id); } }).catch(() => {});
@@ -392,7 +392,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     mats.flame.emissiveIntensity = 1.7 * fl; for (const l of lampLights.children) l.intensity = l.userData.i * fl * open;
     for (const s of smokes) { const { o, h, r0, r1, speed, p, a } = s.userData, k = (p + (reduced ? 0 : now * 0.001 * speed)) % 1, r = r0 + (r1 - r0) * k; s.position.set(o[0] + Math.sin(a + k * 5) * r * 0.22, o[1] + k * h, o[2] + Math.cos(a * 1.3 + k * 4) * r * 0.22); s.scale.setScalar(r); }
     cloud.visible = inside < 0.5;
-    haloMat.opacity = 0.1 + 0.22 * Math.max(0, 1 - (now - haloAt) / 1600);
+    haloMat.opacity = (state.mode === 'photo' ? 0.0 : 0.05) + 0.24 * Math.max(0, 1 - (now - haloAt) / 1600);
     sky.position.copy(camera.position);
     const inPhoto = state.mode === 'photo', glow = now - haloAt < 1700;
     if (inPhoto && !dirty && !hop && !glow) return; dirty = false;

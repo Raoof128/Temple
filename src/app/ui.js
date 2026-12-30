@@ -3,11 +3,12 @@
 import { h, icon, isSheet, mark, store } from './ui-dom.js';
 import { createSearchBox, STRUCTURES } from './ui-search.js';
 import { componentPanel, versePanel } from './ui-panel.js';
-import { createDock, createPad, introPanel, itemsPanel, legend, viewPanel } from './ui-controls.js';
+import { createDock, createPad, introPanel, itemsPanel, legend, placesPanel, stationNow, viewPanel } from './ui-controls.js';
 import { createDialogs } from './ui-dialogs.js';
 import { createTour } from './tour.js';
 
-const PANELS = { items: itemsPanel, view: viewPanel, intro: introPanel };
+const TITLE = document.title;
+const PANELS = { items: itemsPanel, view: viewPanel, places: placesPanel, intro: introPanel };
 
 export function createUI(app) {
   const $ = (id) => document.getElementById(id), body = document.body;
@@ -21,8 +22,8 @@ export function createUI(app) {
     h('div.links', h('button.quiet', { type: 'button', onclick: dialogs.about }, 'About'), h('button.quiet', { type: 'button', onclick: dialogs.help }, 'Controls')));
   const docked = createDock(app, dock);
   const pad = createPad(app), hint = h('p.hint.cloth', h('span.for-mouse', 'Click the view, then walk with W A S D or the arrows. Drag to look. Esc to stop.'), h('span.for-touch', 'Pad to walk, drag to look.'));
-  const key = legend(app);
-  float.append(hint, pad, key);
+  const key = legend(app), caption = h('p.caption.cloth');
+  float.append(hint, pad, key, caption);
   if (app.world.flat) float.append(h('p.hint.cloth.flat', 'The 3D view needs WebGL, which is not available here. Search and the entries still work.'));
 
   // ---- sheet handle: half height or tall
@@ -41,37 +42,39 @@ export function createUI(app) {
     /** Tells the camera which part of the window is free. */
     layout() {
       const W = innerWidth, H = innerHeight, r = (el) => (el.hidden || !el.offsetParent && getComputedStyle(el).display === 'none' ? null : el.getBoundingClientRect());
-      const L = r(left), D = r(detail), T = r($('tour')), K = r(dock), low = [K, T, ...(isSheet() ? [L, D] : [])].filter((x) => x?.height).map((x) => H - x.top);
-      app.world.setInsets?.({ top: bar.getBoundingClientRect().bottom, bottom: Math.max(0, ...low), left: !isSheet() && L ? L.right : 0, right: !isSheet() && D ? W - D.left : 0 });
+      const L = r(left), D = r(detail), T = r($('tour')), K = r(dock), side = T && !isSheet() && T.right / W < (H - T.top) / H, low = [K, side ? null : T, ...(isSheet() ? [L, D] : [])].filter((x) => x?.height).map((x) => H - x.top);
+      app.world.setInsets?.({ top: bar.getBoundingClientRect().bottom, bottom: Math.max(0, ...low), left: side ? T.right : !isSheet() && L ? L.right : 0, right: !isSheet() && D ? W - D.left : 0 });
     },
     sync(changed) {
       for (const b of names) b.setAttribute('aria-pressed', String(b.dataset.s === app.structure));
       docked.sync(); panel?.sync();
-      body.dataset.time = app.view.time; body.dataset.mode = app.view.mode; body.toggleAttribute('data-evidence', app.view.evidence);
+      body.dataset.time = app.timeShown(); body.dataset.mode = app.view.mode; body.toggleAttribute('data-evidence', app.view.evidence);
+      if (app.view.mode === 'photo') { const s = stationNow(app); caption.replaceChildren(s ? h('b', `${s.name}. `) : '', 'Path-traced render of the reconstruction, not a photograph.'); }
+      else if (app.left === 'places') ui.toggleLeft(null, { focus: false });
       if (changed?.includes('mode') && app.view.mode === 'walk') {
         if (isSheet()) ui.closeAll();
         if (!document.activeElement?.matches(':focus-visible')) scene.focus({ preventScroll: true });
       }
-      if (changed?.includes('cubit') && entry && !detail.hidden) { const s = detail.querySelector('.scroll'), y = s.scrollTop; ui.showComponent(entry, {}); s.scrollTop = y; }
+      if (changed?.some((k) => ['cubit', 'boards', 'porch'].includes(k)) && entry && !detail.hidden) { const s = detail.querySelector('.scroll'), y = s.scrollTop; ui.showComponent(entry, {}); s.scrollTop = y; }
     },
     refresh() { if (app.left) ui.toggleLeft(app.left, { force: true, focus: false }); ui.sync(); },
     toggleLeft(name, { focus = true, force = false } = {}) {
       if (app.left === 'intro') store.set('seen', '1');
       if (name === app.left && !force) name = null;
-      const was = app.left; app.left = name; left.hidden = !name; left.classList.remove('tall');
+      const was = app.left; app.left = name; left.hidden = !name; body.toggleAttribute('data-left', !!name); left.classList.remove('tall');
       if (name) {
         if (isSheet() && !detail.hidden) app.close();
         panel = PANELS[name](app); fill(left, panel.root);
         left.setAttribute('aria-label', panel.root.querySelector('h2').textContent);
         if (focus) panel.root.querySelector('h2').focus({ preventScroll: true });
-      } else { panel = null; if (was && was !== 'intro' && focus) [...dock.querySelectorAll('.tab')].at(was === 'items' ? 0 : -1).focus({ preventScroll: true }); }
+      } else { panel = null; if (was && was !== 'intro' && focus) [...dock.querySelectorAll('.tab')].at({ items: 0, places: 2 }[was] ?? -1).focus({ preventScroll: true }); }
       ui.sync(); ui.layout();
     },
     present(made, focus) {
-      if (isSheet() && app.left) ui.toggleLeft(null, { focus: false }); else if (app.left === 'intro') ui.toggleLeft(null, { focus: false });
+      if ((isSheet() || innerWidth < 1200) && app.left) ui.toggleLeft(null, { focus: false }); else if (app.left === 'intro') ui.toggleLeft(null, { focus: false });
       if (detail.hidden) { detail.classList.remove('tall'); opener = document.activeElement; }
       detail.hidden = false; body.dataset.detail = 'on'; fill(detail, made.root);
-      detail.setAttribute('aria-label', made.heading.textContent);
+      detail.setAttribute('aria-label', made.heading.textContent); document.title = `${made.heading.textContent}, ${TITLE}`;
       ui.sync(); ui.layout();
       if (focus) made.heading.focus({ preventScroll: true });
       made.after?.();
@@ -82,13 +85,13 @@ export function createUI(app) {
     closeDetail() {
       if (detail.hidden) return;
       const had = detail.contains(document.activeElement);
-      detail.hidden = true; entry = null; delete body.dataset.detail; ui.sync(); ui.layout();
+      detail.hidden = true; entry = null; document.title = TITLE; delete body.dataset.detail; ui.sync(); ui.layout();
       if (had) (opener?.isConnected && opener !== body ? opener : scene).focus({ preventScroll: true });
     },
     closeAll() { if (app.left) ui.toggleLeft(null, { focus: false }); if (!detail.hidden) app.close(); },
     hover(hit) {
-      const c = hit && app.byId.get(hit.id); tip.hidden = !c; if (!c) return;
-      tip.replaceChildren(mark(c.evidence), h('span', c.name));
+      const c = hit?.id && app.byId.get(hit.id), go = hit?.station; tip.hidden = !c && !go; if (tip.hidden) return;
+      tip.replaceChildren(...(go ? [`Go to ${go.name.replace(/^\w/, (x) => x.toLowerCase())}`] : [mark(c.evidence), h('span', c.name)]));
       tip.style.transform = `translate(${Math.min(hit.x + 14, innerWidth - tip.offsetWidth - 8)}px, ${Math.min(hit.y + 16, innerHeight - tip.offsetHeight - 8)}px)`;
     },
   };
@@ -100,7 +103,7 @@ export function createUI(app) {
     if (e.key === '/' && !typing) { e.preventDefault(); search.focus(); }
     else if (e.key === '?' && !typing) { e.preventDefault(); dialogs.help(); }
     else if (e.key === 'Escape' && !typing) {
-      if (!detail.hidden) app.close(); else if (app.left) ui.toggleLeft(null); else if (ui.tour.active) ui.tour.stop(); else if (app.view.mode === 'walk') app.setView({ mode: 'orbit' });
+      if (!detail.hidden) app.close(); else if (app.left) ui.toggleLeft(null); else if (ui.tour.active) ui.tour.stop(); else if (app.view.mode === 'walk') app.setView({ mode: app.hasPhotos() ? 'photo' : 'orbit' });
     }
   });
   addEventListener('resize', () => ui.layout());
