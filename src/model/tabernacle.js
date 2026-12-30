@@ -66,9 +66,9 @@ export function buildTabernacle(mats, { boards = 'plank' } = {}) {
   const y0 = S.h, H = 10, bw = 1.5;
   const b = kit.comp('tab.boards', { layer: 5 });
   const boardGeo = () => {
-    if (boards !== 'frame') return box(bw - 0.012, H, t);
-    const p = [-1, 1].map((s) => box(0.28, H, t, s * (bw / 2 - 0.146), 0, 0));
-    for (let i = 0; i < 6; i++) p.push(box(bw - 0.012, 0.28, t * 0.9, 0, (i * (H - 0.28)) / 5, 0));
+    if (boards !== 'frame') return box(bw - 0.004, H, t);
+    const p = [-1, 1].map((s) => box(0.28, H, t, s * (bw / 2 - 0.142), 0, 0));
+    for (let i = 0; i < 6; i++) p.push(box(bw - 0.004, 0.28, t * 0.9, 0, (i * (H - 0.28)) / 5, 0));
     return merge(p);
   };
   const north = [], south = [], west = [], sock = [], west2 = [];
@@ -83,8 +83,8 @@ export function buildTabernacle(mats, { boards = 'plank' } = {}) {
     for (let i = 0; i < 6; i++) west.push(M4(-3.75 + i * bw, y0, zw));
     for (const s of [-1, 1]) west2.push(M4(s * (5 + t - bw / 2), y0, zw - t)); // corner boards twinned behind the end boards
   }
-  for (const m of [...west, ...west2]) { const p = new T.Vector3().setFromMatrixPosition(m); for (const k of [-1, 1]) sock.push(M4(p.x + k * 0.375, 0, p.z)); }
-  // corner sockets of the twinned boards sit just behind the row so blocks do not collide
+  // sockets of the twinned corner boards sit just behind the row, so no two blocks share space
+  for (const m of [...west, ...west2]) { const p = new T.Vector3().setFromMatrixPosition(m), z = west2.includes(m) ? zw - Math.max(t, S.w + 0.005) : p.z; for (const k of [-1, 1]) sock.push(M4(p.x + k * 0.375, 0, z)); }
   b.inst('board', 'gold', boardGeo(), [...north, ...south, ...west, ...west2]);
   const sk = kit.comp('tab.sockets', { layer: 5 });
   sk.inst('boardSocket', 'silver', box(S.l, S.h, S.w), sock);
@@ -154,7 +154,7 @@ export function buildTabernacle(mats, { boards = 'plank' } = {}) {
   al.add('wood', 'cedar', Array.from({ length: 14 }, (_, i) => rod([-1.7 + (i % 7) * 0.55, 2.8 + (i > 6 ? 0.24 : 0), -1.7], [-1.6 + (i % 7) * 0.55, 2.8 + (i > 6 ? 0.24 : 0), 1.7], 0.13, 8)));
   al.inst('flame', 'flame', flameGeo(1), Array.from({ length: 18 }, (_, i) => M4(Math.sin(i * 2.4) * (0.3 + i * 0.08), 2.9, Math.cos(i * 2.4) * (0.3 + i * 0.08), i, 0.6 + ((i * 7) % 5) * 0.16)), { shadow: false });
   const ramp = new T.BufferGeometry(), A = [[-2.98, 0, -1.6], [-2.98, 0, 1.6], [-2.98, 1.55, 1.6], [-2.98, 1.55, -1.6], [-8.5, 0, -1.6], [-8.5, 0, 1.6]];
-  ramp.setAttribute('position', new T.Float32BufferAttribute([[3, 2, 5], [3, 5, 4], [1, 5, 2], [0, 3, 4], [0, 1, 2], [0, 2, 3]].flat().flatMap((i) => A[i]), 3)); ramp.computeVertexNormals();
+  ramp.setAttribute('position', new T.Float32BufferAttribute([[3, 5, 2], [3, 4, 5], [1, 2, 5], [0, 4, 3], [0, 2, 1], [0, 3, 2], [0, 1, 5], [0, 5, 4]].flat().flatMap((i) => A[i]), 3)); ramp.computeVertexNormals();
   kit.comp('tab.ramp', { z: 27 }).add('ramp', 'earth', ramp);
   const av = kit.comp('tab.altarVessels', { x: 5.2, z: 28 });
   const pot = lathe([[0, 0], [0.22, 0], [0.34, 0.2], [0.3, 0.45], [0.34, 0.5], [0.28, 0.5], [0.24, 0.42], [0.28, 0.2], [0, 0.06]], 20);
@@ -182,11 +182,11 @@ export function buildTabernacle(mats, { boards = 'plank' } = {}) {
   ct.inst('socket', 'bronze', box(0.7, 0.14, 0.7), put(posts));
   ct.inst('capital', 'silver', at(cap.clone(), 0, 4.96, 0), put(posts));
   ct.inst('fillet', 'silver', fillet, put(posts));
-  ct.add('hangingNorth', 'linen', hanging(-50, 50, 0.04, 5).rotateY(Math.PI / 2).translate(24.75, 0, 0), { uv: 'keep' });
-  ct.add('hangingSouth', 'linen', hanging(-50, 50, 0.04, 5).rotateY(-Math.PI / 2).translate(-24.75, 0, 0), { uv: 'keep' });
-  ct.add('hangingWest', 'linen', hanging(-25, 25, 0.04, 5).translate(0, 0, -49.75), { uv: 'keep' });
-  ct.add('hangingEastN', 'linen', hanging(10, 25, 0.04, 5).translate(0, 0, 49.75), { uv: 'keep' });
-  ct.add('hangingEastS', 'linen', hanging(-25, -10, 0.04, 5).translate(0, 0, 49.75), { uv: 'keep' });
+  ct.add('hangingNorth', 'linen', hanging(-50, 50, 0, 5).rotateY(Math.PI / 2).translate(24.75, 0, 0), { uv: 'keep' });
+  ct.add('hangingSouth', 'linen', hanging(-50, 50, 0, 5).rotateY(-Math.PI / 2).translate(-24.75, 0, 0), { uv: 'keep' });
+  ct.add('hangingWest', 'linen', hanging(-25, 25, 0, 5).translate(0, 0, -49.75), { uv: 'keep' });
+  ct.add('hangingEastN', 'linen', hanging(10, 25, 0, 5).translate(0, 0, 49.75), { uv: 'keep' });
+  ct.add('hangingEastS', 'linen', hanging(-25, -10, 0, 5).translate(0, 0, 49.75), { uv: 'keep' });
   const rail = [[25, 50, 25, -50], [-25, 50, -25, -50], [-25, -50, 25, -50], [10, 50, 25, 50], [-25, 50, -10, 50]].map(([a, b2, c, d]) => rod([a, 4.92, b2], [c, 4.92, d], 0.045, 6));
   ct.add('rod', 'silver', rail);
   for (const [x, z, ox, oz] of [...posts, ...gatePosts].flatMap(([x, z]) => { const ox = Math.abs(x) === 25 ? Math.sign(x) : 0, oz = Math.abs(z) === 50 ? Math.sign(z) : 0; return [[x, z, ox, oz]]; })) { pins.push(M4(x + ox * 2, 0, z + oz * 2)); cords.push(rod([x, 4.8, z], [x + ox * 2, 0.25, z + oz * 2], 0.022, 5)); }
@@ -197,7 +197,7 @@ export function buildTabernacle(mats, { boards = 'plank' } = {}) {
   gt.inst('socket', 'bronze', box(0.7, 0.14, 0.7), gatePosts.map(([x]) => M4(x, 0, 0)));
   gt.inst('capital', 'silver', at(cap.clone(), 0, 4.96, 0), gatePosts.map(([x]) => M4(x, 0, 0)));
   gt.inst('fillet', 'silver', fillet.clone(), gatePosts.map(([x]) => M4(x, 0, 0)));
-  gt.add('screen', 'screen', hanging(-10, 10, 0.04, 5, { folds: 0.9 }).translate(0, 0, 0.26), { uv: 'keep' });
+  gt.add('screen', 'screen', hanging(-10, 10, 0, 5, { folds: 0.9 }).translate(0, 0, 0.26), { uv: 'keep' });
 
   highPriest(kit, 'tab.priest', { x: 3.4, z: 13 });
 

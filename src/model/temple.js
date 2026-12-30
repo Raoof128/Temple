@@ -86,6 +86,8 @@ function stand(kit, id, place) {
   c.inst('wheel', 'bronze', wheel, [-1, 1].flatMap((x) => [-1, 1].map((z) => M4(x * 1.5, 0.75, z * 1.12))));
   c.add('axle', 'bronzeDark', [-1, 1].map((z) => rod([-1.98, 0.75, z * 1.12], [1.98, 0.75, z * 1.12], 0.07, 10)));
   c.add('band', 'bronze', lathe([[1.5, 3], [1.62, 3], [1.62, 3.5], [1.5, 3.5], [1.5, 3]], 40));
+  c.inst('palm', 'bronze', relief.palm(0.05), [0, 1, 2, 3].map((k) => M4(Math.sin(k * Math.PI / 2 + Math.PI / 4) * 2.2, 3, Math.cos(k * Math.PI / 2 + Math.PI / 4) * 2.2, k * Math.PI / 2 + Math.PI / 4, [0.55, 0.62, 1]))); // 1 Kings 7:36
+  c.add('wreath', 'bronze', new T.TorusGeometry(1.62, 0.07, 8, 48).rotateX(Math.PI / 2).translate(0, 3.42, 0)); // 1 Kings 7:29, 7:36
   c.add('mouth', 'bronze', lathe([[0.62, 3], [0.75, 3], [0.75, 4], [0.62, 4], [0.62, 3]], 32));
   c.add('support', 'bronze', [-1, 1].flatMap((x) => [-1, 1].map((z) => tube([[x * 1.85, 2.95, z * 1.85], [x * 1.55, 3.6, z * 1.55], [x * 1.2, 4.1, z * 1.2]], 0.1, 12, 8))));
   c.add('basin', 'bronze', lathe([[0, 3.95], [0.8, 3.95], [1.45, 4.25], [1.8, 4.75], [1.88, 5.05], [2, 5.2], [1.92, 5.22], [1.8, 5.08], [1.7, 4.78], [1.38, 4.33], [0.75, 4.05], [0, 4.03]], 48));
@@ -165,7 +167,7 @@ export function buildTemple(mats, { porch = 'house' } = {}) {
   // ---- Roof and ceilings ----------------------------------------------------------------
   const rf = kit.comp('tmp.roof', { y: P, layer: 1 });
   rf.inst('beam', 'cedar', box(26, 0.8, 0.8, 0, 30, 0), Array.from({ length: 26 }, (_, i) => M4(0, 0, 4 - i * 2.6)));
-  rf.add('planking', 'cypress', span(-13, 13, 30.8, 31.3, W - 3, 6));
+  rf.add('planking', 'cedar', span(-13, 13, 30.8, 31.3, W - 3, 6));
   rf.add('plaster', 'stone', span(-13, 13, 31.3, 31.7, W - 3, 6));
   rf.add('parapet', 'stone', [span(-13.5, -12.5, 31.3, 33, W - 3.5, 6), span(12.5, 13.5, 31.3, 33, W - 3.5, 6), span(-12.5, 12.5, 31.3, 33, W - 3.5, W - 2.5)]);
   const up = kit.comp('tmp.upper', { y: P, layer: 2 });
@@ -218,17 +220,21 @@ export function buildTemple(mats, { porch = 'house' } = {}) {
   const d1 = kit.comp('tmp.doorsDebir', { y: P, z: -HEK + 0.4, layer: 5 });
   nested(5, 2, 8, 0.2, 0.09).forEach((g) => d1.add('frame', 'olive', g));
   const h1 = [M4(-2, 0, 0.02, -1.95), M4(2, 0, 0.02, Math.PI + 1.95)];
-  d1.inst('leaf', 'gold', leaf(2, 7.95), h1); deco(d1, 2, 8, h1, [[0.5, 2.2], [2.9, 2.2], [5.3, 2.2]]);
+  d1.inst('leaf', 'gold', leaf(2, 7.95), h1); deco(d1, 2, 8, h1, [[0.5, 2.0], [3.05, 2.0], [5.6, 2.0]]);
+  const blooms = (c, w, leaves, ys) => c.inst('openFlower', 'goldRelief', relief.flower(), leaves.flatMap((m) => ys.flatMap((y) => [1, -1].map((f) => m.clone().multiply(M4(w / 2, y, f * 0.09, f > 0 ? 0 : Math.PI, [0.5, 0.5, 3]))))));
+  blooms(d1, 2, h1, [2.52, 5.07]); // cherubim, palm trees and open flowers (1 Kings 6:32, 6:35)
   const d2 = kit.comp('tmp.doorsHekhal', { y: P, layer: 5 });
   nested(4, 2.5, 10, 0.3, 0.18).forEach((g) => d2.add('frame', 'olive', at(g.length ? merge(g) : g, 0, 0, 6)));
   const h2 = [];
   for (const s of [-1, 1]) { const a = s < 0 ? 1.5 : Math.PI - 1.5, m = M4(s * 2.45, 0, 0.35, a); h2.push(m, m.clone().multiply(M4(1.25, 0, s * 0.2, s * 2.7))); }
-  d2.inst('leaf', 'gold', leaf(1.25, 9.95), h2); deco(d2, 1.25, 10, h2, [[0.6, 2.6], [3.6, 2.6], [6.6, 2.6]]);
+  d2.inst('leaf', 'gold', leaf(1.25, 9.95), h2); deco(d2, 1.25, 10, h2, [[0.6, 2.4], [3.7, 2.4], [6.8, 2.4]]); blooms(d2, 1.25, h2, [3.08, 6.18, 9.28]);
 
   // ---- Veil and chains ------------------------------------------------------------------
   const ve = kit.comp('tmp.veil', { y: P, z: -HEK - 0.75, layer: 5 });
   for (const s of [-1, 1]) { const g = new T.PlaneGeometry(1.7, 9, 48, 8).translate(s * 2.75, 4.5, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { p.setZ(i, 0.14 * Math.sin(p.getX(i) * 17)); g.attributes.uv.setXY(i, p.getX(i) * 2, p.getY(i)); } g.computeVertexNormals(); ve.add('half', 'veil', g, { uv: 'keep' }); }
   ve.add('rod', 'gold', rod([-4, 9.05, 0], [4, 9.05, 0], 0.08, 12));
+  // cypress ceiling overlaid with gold, fitted between the beams (2 Chronicles 3:5)
+  hk.add('ceiling', 'goldWall', span(-HALF, HALF, 30.74, 30.8, -HEK, 0), { layer: 2 });
   const cn = kit.comp('tmp.chains', { y: P, z: -HEK + 0.95, layer: 5 }), links = [];
   for (const [y, sag] of [[9.4, 1], [10.1, 1.1]]) for (let i = 0; i < 90; i++) { const f = i / 89, x = -9 + 18 * f, u = (f * 3) % 1; links.push(M4(x, y - Math.sin(u * Math.PI) * sag, 0, (i % 2) * Math.PI / 2, [1, 1, 1], 0, Math.cos(u * Math.PI) * -0.5)); }
   cn.inst('link', 'gold', new T.TorusGeometry(0.13, 0.035, 6, 14).scale(1.25, 0.8, 1), links);
@@ -237,7 +243,8 @@ export function buildTemple(mats, { porch = 'house' } = {}) {
   const kr = kit.comp('tmp.cherubim', { y: P, z: -51 });
   const wingL = fit(wing(5, 3.1, { lift: 0.3, n: 19 }), { x: 5 }); wingL.computeBoundingBox(); wingL.translate(-wingL.boundingBox.min.x, 7.35, -0.35);
   const wingR = wingL.clone().rotateY(Math.PI).translate(0, 0, -0.7);
-  const cherub = merge(robedFigure(10, { arms: 'down' }), wingL, wingR); // one casting: both cherubim share it (1 Kings 6:25)
+  const figure = fit(robedFigure(10, { arms: 'down' }), { y: 10 }); figure.computeBoundingBox(); figure.translate(0, -figure.boundingBox.min.y, 0);
+  const cherub = merge(figure, wingL, wingR); // one casting: both cherubim share it (1 Kings 6:25)
   kr.inst('cherub', 'goldRelief', cherub, [M4(-5, 0, 0), M4(5, 0, 0)]);
 
   tablets(kit, 'tmp.tablets', { y: P + 0.1, z: -51 });
@@ -255,7 +262,7 @@ export function buildTemple(mats, { porch = 'house' } = {}) {
   al.inst('wood', 'cedar', rod([-5, 0, 0], [5, 0, 0], 0.32, 8), Array.from({ length: 16 }, (_, i) => M4(0, 10.4 + Math.floor(i / 8) * 0.6, -4.2 + (i % 8) * 1.2, i > 7 ? Math.PI / 2 : 0)));
   al.inst('flame', 'flame', flameGeo(1), Array.from({ length: 46 }, (_, i) => { const r = Math.sqrt(i / 46) * 4.6; return M4(Math.sin(i * 2.4) * r, 10.7, Math.cos(i * 2.4) * r, i, 1.6 + ((i * 7) % 5) * 0.5 - r * 0.16); }), { shadow: false });
   const ramp = new T.BufferGeometry(), A = [[-8.2, 0, -3], [-8.2, 0, 3], [-8.2, 9.9, 3], [-8.2, 9.9, -3], [-34, 0, -3], [-34, 0, 3]];
-  ramp.setAttribute('position', new T.Float32BufferAttribute([[3, 2, 5], [3, 5, 4], [1, 5, 2], [0, 3, 4], [0, 1, 2], [0, 2, 3]].flat().flatMap((i) => A[i]), 3)); ramp.computeVertexNormals();
+  ramp.setAttribute('position', new T.Float32BufferAttribute([[3, 5, 2], [3, 4, 5], [1, 2, 5], [0, 4, 3], [0, 2, 1], [0, 3, 2], [0, 1, 5], [0, 5, 4]].flat().flatMap((i) => A[i]), 3)); ramp.computeVertexNormals();
   kit.comp('tmp.ramp', { z: 62 }).add('ramp', 'stoneDark', ramp);
   sea(kit);
   repeat(kit, 'tmp.stands', (k) => stand(k, 'tmp.stands', {}), [10, 1, -8, -17, -26].flatMap((z) => [-1, 1].map((s) => ({ x: s * 36, z }))));

@@ -14,7 +14,7 @@ export function ark(kit, id, place) {
   for (const z of [-1, 1]) for (let i = 0; i < 5; i++) c.add('panel', 'goldRelief', span(-1.13 + i * 0.46, -1.13 + i * 0.46 + 0.42, 0.35, 1.2, z * W / 2 - 0.015, z * W / 2 + 0.015));
   const ringPos = [-1, 1].flatMap((x) => [-1, 1].map((z) => M4(x * (L / 2 + 0.11), 0.24, z * 0.6)));
   c.inst('ring', 'goldRelief', ring(0.11, 0.028, 0, 0, 0, 'z'), ringPos);
-  c.inst('pole', 'gold', merge(rod([0, 0, -5], [0, 0, 5], 0.075, 14), ball(0.1, 0, 0, 5), ball(0.1, 0, 0, -5)), [-1, 1].map((x) => M4(x * (L / 2 + 0.11), 0.24, 0)));
+  c.inst('pole', 'gold', merge(rod([0, 0, -4.7], [0, 0, 4.7], 0.075, 14), ball(0.1, 0, 0, 4.7), ball(0.1, 0, 0, -4.7)), [-1, 1].map((x) => M4(x * (L / 2 + 0.11), 0.24, 0)));
   c.add('mercySeat', 'gold', span(-L / 2, L / 2, H, H + HB, -W / 2, W / 2));
   const seat = H + HB;
   const one = () => {

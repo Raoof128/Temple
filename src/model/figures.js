@@ -112,7 +112,7 @@ export const relief = {
 };
 
 export const pomegranate = (r) => merge(ball(r, 0, r, 0, 1, 0.95, 1, 10), cyl(r * 0.45, r * 0.2, r * 0.5, 0, r * 1.85, 0, 6));
-export const flameGeo = (h) => lathe([[0, 0], [0.18, 0.12], [0.24, 0.32], [0.15, 0.62], [0.05, 0.88], [0, 1]].map(([r, y]) => [r * h, y * h]), 10);
+export const flameGeo = (h) => lathe([[0, 0], [0.1, 0.06], [0.15, 0.24], [0.11, 0.5], [0.045, 0.8], [0, 1]].map(([r, y]) => [r * h, y * h]), 10);
 
 /** Oil lamp: shallow pinched bowl whose spout points to +Z, with its flame returned separately. */
 export const lampBowl = (r) => merge(lathe([[0, 0], [r * 0.6, 0], [r, r * 0.45], [r * 1.02, r * 0.6], [r * 0.9, r * 0.55], [r * 0.5, r * 0.18], [0, r * 0.15]], 16), at(spin(new T.ConeGeometry(r * 0.42, r * 1.1, 8, 1).rotateX(Math.PI / 2), 0, 0, 0), 0, r * 0.42, r * 1.1));

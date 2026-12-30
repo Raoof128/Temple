@@ -2,3 +2,4 @@ node_modules/
 dist/
 exports/
 *.log
+studio/work
