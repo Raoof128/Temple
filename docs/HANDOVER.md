@@ -12,6 +12,18 @@ scripts/setup.sh studio    # also Blender 5.3.1, the working files and the scans
 npm run dev
 ```
 
+The full copy takes about 4 GB on disk, and 2 GB more once unpacked. To only run the explorer and the game, leave the working files behind:
+
+```bash
+git clone --filter=blob:none --no-checkout -b claude/fervent-hopper-fcz337 https://github.com/raoof128/temple.git
+cd temple
+git sparse-checkout set --no-cone '/*' '!/studio/pack/'
+git checkout
+scripts/setup.sh
+```
+
+`git sparse-checkout disable` fetches the rest later.
+
 The studio needs Python 3.13 and a C compiler (macOS: `xcode-select --install`). `studio/pack.py unpack` checks every working file and never replaces one you changed.
 
 On a Mac with Apple silicon, measure the graphics card before planning renders:
