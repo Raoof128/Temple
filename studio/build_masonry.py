@@ -92,7 +92,7 @@ def joints_for(a, b, lo, hi, prev, fixed=()):
 def run(yard, key, axis, a0, a1, p, q, courses, openings=(), finish="saw", leaf=1.4, length=(1.5, 3.4), ends=(0, 0), inner=True, base=0.0, dark=None):
     """Lay a straight wall. axis 'x' or 'y' is its length, p..q its thickness, courses its bed heights.
     openings: (from, to, bottom, top). ends: (thickness of the wall it meets at a0, at a1); alternate courses run through."""
-    t = q - p; two = t > leaf * 1.7 and inner; D = [(p, p + min(leaf, t / 2)), (q - min(leaf, t / 2), q)] if two else [(p, q)] if t <= leaf * 1.7 else [(q - leaf, q)]; prev = []
+    t = q - p; leaf = t / 2 if leaf * 1.7 < t < 2 * leaf + .5 else leaf; two = t > leaf * 1.7 and inner; D = [(p, p + min(leaf, t / 2)), (q - min(leaf, t / 2), q)] if two else [(p, q)] if t <= leaf * 1.7 else [(q - leaf, q)]; prev = []
     put = lambda s0, s1, d0, d1, z0, z1, fin: yard.add(key, ((s0 + s1) / 2, (d0 + d1) / 2, base + (z0 + z1) / 2) if axis == "x" else ((d0 + d1) / 2, (s0 + s1) / 2, base + (z0 + z1) / 2), (s1 - s0, d1 - d0, z1 - z0), fin, (0, 0, 0 if axis == "x" else math.pi / 2))
     lint = [(o[0], o[1], o[3]) for o in openings]
     for i in range(len(courses) - 1):
@@ -113,11 +113,11 @@ def run(yard, key, axis, a0, a1, p, q, courses, openings=(), finish="saw", leaf=
             for d0, d1 in D:
                 cc = cs if (d0, d1) == D[-1] or whole or s1 - s0 < length[0] * 1.2 else joints_for(s0, s1, *length, [])
                 for u, v in zip(cc[:-1], cc[1:]): put(u, v, d0, d1, z0, z1, finish)
-            if two and t > 2 * leaf + .05:  # stones that carry the reveal through the thickness
-                for a, b in gaps:
-                    if abs(s1 - a) < 1e-6: put(max(s1 - 1.1, s0), s1, D[0][1], D[1][0], z0, z1, "saw")
-                    if abs(s0 - b) < 1e-6: put(s0, min(s0 + 1.1, s1), D[0][1], D[1][0], z0, z1, "saw")
+            if two and t > 2 * leaf + .05:  # stones that carry a reveal or a free end through the thickness
                 if whole: put(s0, s1, D[0][1], D[1][0], z0, z1, "saw")
+                else:
+                    if s1 - s0 < 2.4: put(s0, s1, D[0][1], D[1][0], z0, z1, "saw")
+                    else: put(s1 - 1.1, s1, D[0][1], D[1][0], z0, z1, "saw"); put(s0, s0 + 1.1, D[0][1], D[1][0], z0, z1, "saw")
         prev = cuts
     # the hidden heart of the wall, set back so joints stay dark
     zs = sorted({courses[0], courses[-1]} | {v for o in openings for v in o[2:]}); e = .22; box = lambda s0, s1, z0, z1: yard.core(key, *(((s0, p + e, base + z0), (s1, q - e, base + z1)) if axis == "x" else ((p + e, s0, base + z0), (q - e, s1, base + z1))))
@@ -313,7 +313,7 @@ def leaf(Y, s, ry, bronze, dark):
         for f in (-1, 1): put((.0, f * .16 - .0145, z), (5.9, f * .16 + .0145, z + .42), 1510 + i * 2 + f, dark if i % 2 else bronze, res=.2)
         for f in (-1, 1):
             for j in range(16):
-                me = bpy.data.meshes.new("nail"); import bmesh; bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=5, radius=.042 * g.uniform(.9, 1.1)); bm.to_mesh(me); bm.free(); me.transform(Matrix.Diagonal((1, .35, 1, 1)));
+                me = bpy.data.meshes.new("nail"); import bmesh; bm = bmesh.new(); r_ = .042 * g.uniform(.9, 1.1); bmesh.ops.create_cone(bm, segments=4, radius1=r_, radius2=0, depth=.03) if block_mesh is plain_box else bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=5, radius=r_); bm.to_mesh(me); bm.free(); me.transform(Matrix.Rotation(-f * math.pi / 2, 4, "X") if block_mesh is plain_box else Matrix.Diagonal((1, .35, 1, 1)));
                 for q in (.07, .35): m2 = me.copy(); placed(m2, (.18 + j * .369 + g.normal(0, .008), f * .160, z + q + g.normal(0, .005))); m2.transform(M); m2.polygons.foreach_set("use_smooth", np.ones(len(m2.polygons), bool)); uv_box(m2); Y.one(K, m2, bronze)
     c = beam((.0, -.17, -.0), (.26, .17, 9.2), 1590, 2); c.transform(M); uv_box(c); Y.one(K, c, dark)
 
@@ -384,11 +384,6 @@ def boxes_mesh(name, boxes):
     return tl.poly_mesh(name, np.array(v, float).reshape(-1, 3), np.array(f), smooth_=False)
 
 
-def plan():
-    """Only the layout, with plain materials. Used by the build and by the browser copy."""
-    Y = Yard(); blank = {k: bpy.data.materials.new(k) for k in ("sawu", "bossu", "slabu")}; return Y, blank
-
-
 def build():
     core.reset(); mats = {k: ashlar(k) for k in ("saw", "boss", "slab")}
     for k in ("saw", "boss", "slab"): mats[k + "u"] = mats[k]
@@ -414,6 +409,73 @@ def build():
     tl.finish(NAME, objs, REPLACES, "Coursed ashlar of separate blocks. Court wall: three courses of 1.6 cubits and a course of cedar beams (1 Kings 6:36). Podium stones of eight and ten cubits follow 7:10, which speaks of Solomon's other buildings. Block sizes, bond, drafted margins and the stepped ramp construction are inferred from Iron Age royal masonry. Call nothing special; stones use one material per finish."); print("saved %.0f MB" % ((core.ASSETS / f"{NAME}.blend").stat().st_size / 1e6))
 
 
+# ---- browser copy --------------------------------------------------------------------------
+def plain_box(size, seed=0, finish="", res=0, wear=None, open_back=False):
+    """Stand-in for block_mesh with a box; the larger ones get chamfered arrises."""
+    h = np.array(size, float) / 2; b = .022 if sorted(size)[1] > .8 and finish != "" else 0; v, f = [], []
+    if not b: return boxes_mesh("b", [(-h, h)])
+    c = lambda s, k: [s[i] * (h[i] - (0 if i == k else b)) for i in range(3)]; S_ = [(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]; id = {(s, k): n for n, (s, k) in enumerate((s, k) for s in S_ for k in range(3))}; co = np.array([c(s, k) for s in S_ for k in range(3)])
+    tri = lambda *q: f.extend([(q[0], q[i], q[i + 1]) for i in range(1, len(q) - 1)])
+    for k in range(3):
+        u, w = (k + 1) % 3, (k + 2) % 3
+        for s in (-1, 1):
+            q = []
+            for a, d in ((-1, -1), (1, -1), (1, 1), (-1, 1)): t = [0] * 3; t[k], t[u], t[w] = s, a, d; q.append(id[tuple(t), k])
+            tri(*(q if s > 0 else q[::-1]))
+        for a in (-1, 1):
+            for d in (-1, 1):  # chamfer along axis k between the faces of u and w
+                t0, t1 = [0] * 3, [0] * 3; t0[u] = t1[u] = a; t0[w] = t1[w] = d; t0[k], t1[k] = -1, 1; q = [id[tuple(t0), u], id[tuple(t1), u], id[tuple(t1), w], id[tuple(t0), w]]; tri(*(q[::-1] if a * d > 0 else q))
+    return tl.poly_mesh("b", co, np.array(f), smooth_=False)
+
+
+def web():
+    """public/assets/masonry.glb: the same stones, only their visible faces, chamfered where they face the open."""
+    global block_mesh, rng
+    core.reset(); rng = np.random.default_rng(6); keep = block_mesh; block_mesh = plain_box; M_ = {k: bpy.data.materials.new(k) for k in ("sawu", "bossu", "slabu", "cedar", "bronze", "bronzeDark")}; Y = Yard(); lay_all(Y, M_, M_["cedar"], M_["bronze"], M_["bronzeDark"]); block_mesh = keep
+    # what hides what: every stone as an axis-aligned box
+    A = np.array([(c - s / 2 if abs(r[2] % math.pi) < .1 or abs(r[2] % math.pi - math.pi) < .1 else c - s[[1, 0, 2]] / 2, c + s / 2 if abs(r[2] % math.pi) < .1 or abs(r[2] % math.pi - math.pi) < .1 else c + s[[1, 0, 2]] / 2) for v in Y.items.values() for c, s, _, r in v] + [b for v in Y.cores.values() for b in v]); lo, hi = A[:, 0], A[:, 1]
+    houses = lambda p: (abs(p[0]) < 10.3 and -.3 < p[1] < 60.3) or (abs(p[0]) < 10.3 and -16.2 < p[1] < -5.7) or (abs(p[0]) < 21.2 and -2.2 < p[1] < 71.2 and p[2] < 18.0)  # rooms: lined with timber or gold in the model
+    hidden = lambda p: bool(((lo < p) & (hi > p)).all(1).any()); g = tl.GLB(); tex = core.WORK / "ashlar_web.webp"; web_map(tex); T = g.image(tex); mats = {k: g.material(v, rough=.9, map=T, own=True) for k, v in (("saw", "stone"), ("boss", "stoneDark"), ("slab", "paving"))}; own = {"cedar": g.material("cedar", (.36, .2, .1), .7), "bronze": g.material("bronze", (.75, .5, .28), .4, 1.0), "bronzeDark": g.material("bronzeDark", (.45, .3, .18), .5, 1.0)}
+    tones = {"saw": ((.62, .505, .345), (.555, .41, .24), (.70, .61, .475)), "boss": ((.51, .41, .275), (.45, .335, .20), (.60, .51, .375)), "slab": ((.47, .385, .27), (.40, .305, .19), (.56, .485, .365))}; R_ = np.random.default_rng(15)
+    def tone(fin): t = [np.array(v) for v in tones[fin]]; c = t[0] + (t[1] - t[0]) * max(0, R_.random() * 1.5 - .6); return (c + (t[2] - c) * max(0, R_.random() * 1.8 - .95)) * R_.uniform(.88, 1.1)
+    total = 0
+    for key in dict.fromkeys(list(Y.items) + list(Y.unique)):
+        bag = {}
+        def emit(mat, p, n, uv, c): b = bag.setdefault(mat, [[], [], [], []]); [q.append(np.asarray(v, np.float32)) for q, v in zip(b, (p, n, uv, c))]
+        for c, s, fin, r in Y.items.get(key, []):
+            turned = abs(math.sin(r[2])) > .5; h = (s[[1, 0, 2]] if turned else s) / 2 - .004; col = tone(fin); off = R_.integers(0, 40, 2) * .37
+            for k in range(3):
+                u, w = (k + 1) % 3, (k + 2) % 3
+                for sg in (-1, 1):
+                    if fin == "slab" and not (k == 2 and sg > 0): continue
+                    probe = []
+                    for a, d in ((0, 0), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)): q = np.array(c, float); q[k] += sg * (h[k] + .06); q[u] += a * h[u]; q[w] += d * h[w]; probe.append(q)
+                    if k == 2 and sg < 0 and probe[0][2] < .1: continue
+                    if all(hidden(q) for q in probe): continue
+                    inner = houses(probe[0]); b = 0 if inner or fin == "slab" or (k == 2 and c[2] > 12) else (.045 if fin == "boss" else .026)
+                    def pt(a, d, dep, ins): q = np.array(c, float); q[k] += sg * (h[k] - dep); q[u] += a * (h[u] - ins); q[w] += d * (h[w] - ins); return q
+                    cs = ((-1, -1), (1, -1), (1, 1), (-1, 1)) if sg > 0 else ((-1, 1), (1, 1), (1, -1), (-1, -1)); top = [pt(a, d, 0, b) for a, d in cs]; nn = np.zeros(3); nn[k] = sg; uvw = lambda q: (q[1 if k == 0 else 0] + off[0], (q[1] if k == 2 else q[2]) + off[1]); soil = lambda q: col * (1 - .28 * smooth(1.5, 0, q[2])) if fin != "slab" else col; put = lambda qs, ns, cc: emit(fin, [qs[i] for i in (0, 1, 2, 0, 2, 3)], [ns[i] for i in (0, 1, 2, 0, 2, 3)], [uvw(qs[i]) for i in (0, 1, 2, 0, 2, 3)], [cc[i] for i in (0, 1, 2, 0, 2, 3)]); put(top, [nn] * 4, [soil(q) for q in top])
+                    if b:
+                        low = [pt(a, d, b * 1.3, -.004) for a, d in cs]
+                        for i in range(4):
+                            j = (i + 1) % 4; e = np.zeros(3); a, d = np.array(cs[i]) + np.array(cs[j]); e[u], e[w] = np.sign(a), np.sign(d); tl_n = (nn + e) / 1.414
+                            put([top[i], low[i], low[j], top[j]], [nn, tl_n, tl_n, nn], [soil(top[i]), col * .28, col * .28, soil(top[j])])
+        for me, mat in Y.unique.get(key, []):
+            o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); p, n, uv, _ = tl.arrays(o); bpy.data.objects.remove(o); name = mat.name.split(".")[0]
+            if name in ("sawu", "bossu", "slabu"): f = name[:-1]; ax = np.abs(n).argmax(1); uv = np.where((ax == 0)[:, None], p[:, 1:], np.where((ax == 1)[:, None], p[:, [0, 2]], p[:, :2])) + R_.integers(0, 40, 2) * .37; emit(f, p, n, uv, np.repeat(tone(f)[None], len(p), 0))
+            else: emit(name, p, n, uv, np.ones((len(p), 3)))
+        for name, b in bag.items():
+            p, n, uv, c = (np.concatenate(v) for v in b); p, n, uv, c, ix = tl.weld(p, n, uv, c); stone = name in mats; g.node(f"{key[0]}.{key[1]}.{name}", g.mesh(f"{key[1]}_{name}", p, n, uv, ix, mats[name] if stone else own[name], col=c if stone else None), *key); total += len(ix) // 3; print(".".join(key), name, len(ix) // 3)
+    g.save(tl.PUBLIC / f"{NAME}.glb"); print("triangles", total)
+
+
+def web_map(path, n=1024):
+    """Close-grained limestone without joints, level round white, for the stones' own tint to multiply. Covers 1024 / 512 = four cubits."""
+    a = tl.read_image(tl.tex_path("worn_rock_natural_01", "diff"), linear=True)[..., :3]; import materials; b = tl.read_image(materials.scan("Travertine009", "col"), linear=True)[..., :3]
+    def fit(q): k = q.shape[0] // n; return q[: n * k, : n * k].reshape(n, k, n, k, 3).mean((1, 3)) if k > 1 else q[:n, :n]
+    f = lambda q: (lambda l: l / l.mean())(fit(q) @ np.array([.2126, .7152, .0722], np.float32)); v = .86 * f(a) ** .55 * f(b) ** .9; tl.write_image(np.repeat(np.clip(v, 0, 1)[..., None], 3, -1), path, "WEBP", quality=72); print("ashlar map", pathlib.Path(path).stat().st_size)
+
+
 def true_bounds(o):
     """Bounds including instances."""
     dg = bpy.context.evaluated_depsgraph_get(); lo, hi = np.full(3, 1e9), np.full(3, -1e9); cache = {}
@@ -435,10 +497,10 @@ def check(objs):
     for r in ref: bpy.data.objects.remove(r)
 
 
-SHOTS = {"front": ((-24, 3.6, 78), (2, 13, 10), 24, "day"), "wall": ((-52, 3.6, -20), (-61, 2.2, -34), 28, "day"), "steps": ((-7, 3.6, 39), (3, 5, 22), 26, "day"), "high": ((-70, 40, 66), (0, 10, -10), 30, "day"), "window": ((-30, 26, -2), (-13, 23.5, -12), 45, "day"), "gate": ((14, 3.6, 70), (0, 5, 104), 26, "day"), "ramp": ((-30, 4.0, 74), (-18, 4, 62), 26, "day")}
+SHOTS = {"corner": ((-30, 9, 78), (0, 12, 8), 40, "day"), "front": ((-24, 3.6, 78), (2, 13, 10), 24, "day"), "wall": ((-52, 3.6, -20), (-61, 2.2, -34), 28, "day"), "steps": ((-7, 3.6, 39), (3, 5, 22), 26, "day"), "high": ((-70, 40, 66), (0, 10, -10), 30, "day"), "window": ((-30, 26, -2), (-13, 23.5, -12), 45, "day"), "gate": ((14, 3.6, 70), (0, 5, 104), 26, "day"), "ramp": ((-30, 4.0, 74), (-18, 4, 62), 26, "day")}
 
 
-def shots(names, w=960, h=600, spp=36, env=True, out=None):
+def shots(names, w=800, h=500, spp=32, env=True, out=None):
     core.reset(); import materials as M
     core.load_asset(NAME, material=M.get)
     if env and (core.ASSETS / "env_moriah.blend").exists(): core.load_asset("env_moriah")
@@ -449,5 +511,7 @@ def shots(names, w=960, h=600, spp=36, env=True, out=None):
 if __name__ == "__main__":
     a = sys.argv[1:] or ["build", "web"]
     if "build" in a: build()
-    if "web" in a: import build_env_web; build_env_web.masonry()
-    if "shots" in a: shots(a[a.index("shots") + 1].split(","))
+    if "web" in a:
+        with tl.turn(): web()
+    if "shots" in a:
+        with tl.turn(): shots(a[a.index("shots") + 1].split(","))

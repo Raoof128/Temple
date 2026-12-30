@@ -51,18 +51,18 @@ def stage(light, names):
     return s
 
 
-def shoot(light, names, out, spp=28):
-    stage(light, names); core.render(out, *((900, 700) if len(names) == 1 else (420 * min(len(names), 4), 430 if len(names) <= 4 else 840)), spp)
+def shoot(light, names, out, spp=32):
+    stage(light, names); core.render(out, *((700, 560) if len(names) == 1 else (800, 270 if len(names) <= 4 else 500)), spp)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "sheet":
         from PIL import Image
         names = [n for n in materials.NAMES if n != "dark"]; rows = []; start = int(sys.argv[2]) if len(sys.argv) > 2 else 0
-        for i in range(0, len(names), 8):
+        for i in range(0, len(names), 6):
             for l in ("sun", "lamp"): 
                 p = core.SHOTS / f"sw_{l}_{i:02}.png"; rows.append(p)
-                if i >= start: shoot(l, names[i:i + 8], p)
+                if i >= start: shoot(l, names[i:i + 6], p)
         im = [Image.open(p).convert("RGB") for p in rows]; W = max(i.width for i in im); S = Image.new("RGB", (W, sum(i.height for i in im))); y = 0
         for i in im: S.paste(i, (0, y)); y += i.height
         S.save(core.SHOTS / "swatches.jpg", quality=90)

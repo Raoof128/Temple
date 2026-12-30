@@ -8,8 +8,8 @@ Colour sources (linear Rec. 709):
   silver  (0.9868, 0.9830, 0.9667), edge tint (0.9929, 0.9961, 1.0000)   same table
           https://experienceleague.adobe.com/en/docs/substance-3d/general-knowledge/asm/metal-material-references
   copper  (0.932, 0.623, 0.522), brass (0.910, 0.778, 0.423)             https://physicallybased.info
-  bronze  no published measurement was found for tin bronze, so the clean alloy sits between the copper and brass
-          rows above: (0.915, 0.675, 0.455). The aged tones are matched by eye to museum bronzes.
+  bronze  no published measurement was found for tin bronze, so the clean alloy is taken as 35% copper + 65% brass
+          from the rows above: (0.918, 0.724, 0.458). The aged tones are matched by eye to museum bronzes.
 """
 import json, math, pathlib, sys
 import numpy as np
@@ -19,7 +19,7 @@ HERE = pathlib.Path(__file__).resolve().parent; TEX = HERE / "work" / "textures"
 CUBIT = 0.445
 GOLD, GOLD_EDGE = (1.0, 0.7099, 0.3148), (0.9408, 0.9636, 0.9099)
 SILVER, SILVER_EDGE = (0.9868, 0.9830, 0.9667), (0.9929, 0.9961, 1.0)
-BRONZE, BRONZE_EDGE = (0.915, 0.675, 0.455), (0.99, 0.95, 0.80)
+BRONZE, BRONZE_EDGE = (0.918, 0.724, 0.458), (0.99, 0.95, 0.80)
 DUST = (0.34, 0.26, 0.175)
 # Real width of each scan in metres, from the asset pages where stated, otherwise judged from the detail in it.
 SCAN = {"rough_linen": .27, "hessian_380": .273, "Fabric032": .20, "Fabric016": .22, "Leather029": .45, "Leather023": .5, "leather_red_02": .6, "fabric_leather_02": .5,
@@ -190,7 +190,7 @@ def _smear(g, id, vec):
 def gold_wall(name):
     g = G(name); c = g.cells(1.75, 1.3, .35, .12, 5.); uv = g.uv(); off = c["r3"](1.)
     # thin sheet dressed down over boards: slack between the nails, never a hammered pattern
-    slack = g.step(c["d"], 0., .45); warp = (g.noise(uv, .85, 1.5, .45, w=c["r"](2.) * 40) - .5) * .034 * slack + (g.noise(uv, 3.1, 1., w=c["r"](3.) * 40) - .5) * .006
+    slack = g.step(c["d"], 0., .45); warp = (g.noise(uv, .85, 1.5, .45, w=c["r"](2.) * 40) - .5) * .062 * slack + (g.noise(uv, 3.1, 1., w=c["r"](3.) * 40) - .5) * .006
     board = g.m("ABSOLUTE", g.m("FRACT", c["u"] / 1.5) - .5); board = g.step(board, .5, .488) * -.0016  # joints of the boards print through
     planish = g.img(LIB / "planish.png", g.tile(1.0, off=off), interp="Cubic") * .00042
     lap = g.step(c["x"], .0, .006) * .0016 + g.step(c["y"], .0, .006) * .0016  # sheet lies over its neighbour on two sides
@@ -239,7 +239,7 @@ def bronze(name):
     edge = g.step(edge + (fine - .5) * .5, .25, .8); rec = g.step(rec + (fine - .5) * .6, .25, .95); ver = g.step(ver + (g.noise(p, 6., 6., .7) - .5) * .9, .35, .75)
     pat = g.lin(g.lum(g.img(scan("Metal047B", "col"), g.tile(S2C["Metal047B"] * 2.4, off=o), data=False)), .02, .22, 0., 1.)  # mottling of the oxide
     film = g.m("ADD", (.62 if dark else .34) + (pat - .5) * .45, (big - .5) * .9, clamp=True); film = g.m("MULTIPLY", film, 1 - edge * .85, clamp=True)
-    metal = g.mix(BRONZE, (.86, .56, .33), big); oxide = g.mix((.29, .165, .082), (.13, .075, .042), pat)
+    metal = g.mix(BRONZE, (.87, .61, .345), big); oxide = g.mix((.29, .165, .082), (.13, .075, .042), pat)
     col = g.mix(g.mix(metal, oxide, film), (.028, .022, .017), rec * .8)
     green = g.mix((.10, .23, .17), (.23, .40, .32), g.noise(p, 14., 4.)); col = g.mix(col, green, ver * .85)
     scr = g.img(LIB / "scratch.png", g.tile(1.9, off=o))
@@ -561,7 +561,7 @@ class Tile:
 
 
 def w_goldwall():
-    t = Tile(7., 7.8, 2048, 1); c = t.cells(4, 6, .35); d = c["d"]; slack = sstep(d, 0, .45); warp = t.nz(4, 14, 1.5) * .0045 * slack; pl = t.lib("planish", 1.) * .00042; lap = (sstep(c["x"], 0, .008) + sstep(c["y"], 0, .008)) * .0014; r = np.full(d.shape, 9.); rg = np.random.default_rng(4).random((64, 128, 2)) - .5
+    t = Tile(7., 7.8, 2048, 1); c = t.cells(4, 6, .35); d = c["d"]; slack = sstep(d, 0, .45); warp = t.nz(4, 14, 1.5) * .0062 * slack; pl = t.lib("planish", 1.) * .00042; lap = (sstep(c["x"], 0, .008) + sstep(c["y"], 0, .008)) * .0014; r = np.full(d.shape, 9.); rg = np.random.default_rng(4).random((64, 128, 2)) - .5
     for a, b in ((t.v, c["x"]), (t.u, c["y"])): q = a / .15; i = np.floor(q).astype(int); j = rg[c["id"] % 64, i % 128]; r = np.minimum(r, np.hypot((q - i - .5 - j[..., 0] * .4) * .15, b - .034 - j[..., 1] * .014))
     h = warp + pl + lap + np.sqrt(np.maximum(1 - (r / .0095) ** 2, 0)) * .0026 - np.exp(-(r / .034) ** 2) * .0024; t.height(h); t.slopes("Metal048B", 5, .35); sm = t.load("Metal048B", "rough", 5, "L"); sm = sm - sm.mean(); cl = t.nz(2, 60, 1.6, 3); scr = t.lib("scratch", 2.2); film = sstep(cl, .1, 2.4)
     dust = np.clip(sstep(-d, -.022, 0) * .55 + sstep(-r, -.022, -.0085) * .4 + film * .12, 0, .7); col = mixc(GOLD, (.97, .66, .262), c["r"](8)); col = mixc(col, (.80, .50, .20), np.clip(film * .5 + scr * .1, 0, 1)); col = mixc(col, DUST, dust * .45); return t, col, .19 + (c["r"](7) - .5) * .07 + sm * .55 + cl * .025 + scr * .10 + dust * .25, 1.
@@ -569,7 +569,7 @@ def w_goldwall():
 def w_metal(name):
     if name in ("gold", "goldRelief", "silver"):
         t = Tile(2.7, 2.7, 1024, 2 + (name == "goldRelief") + 3 * (name == "silver")); id = "Metal049B" if name == "silver" else "Metal048B"; t.height(t.nz(2, 7, 1.3) * .0011 + t.lib("planish", .9 if name != "goldRelief" else .54) * .00022); t.slopes(id, 2, .3); sm = t.load(id, "rough", 2, "L"); scr = t.lib("scratch", 2.7); cl = t.nz(1, 40, 1.6, 3); base, deep = ((SILVER, (.70, .67, .61)) if name == "silver" else (GOLD, (.80, .50, .19))); return t, mixc(base, deep, np.clip(.18 + cl * .14 + scr * .15, 0, 1)), .185 + (sm - sm.mean()) * .5 + cl * .025 + scr * .1, 1.
-    dark = name == "bronzeDark"; t = Tile(4.05, 4.05, 1024, 7 + dark); big, fine = t.nz(1, 60, 1.7), t.nz(14, 300, 1.2, 2); pat = t.lum("Metal047B", 3); pat = np.clip((pat - .4) / 1.4, 0, 1); film = np.clip((.66 if dark else .38) + (pat - .5) * .45 + big * .14, 0, 1); ver = sstep(big * .7 + t.nz(6, 200, 1.4, 5) * .5, 1.1 if dark else 1.5, 2.6) * .7; col = mixc(mixc(BRONZE, (.86, .56, .33), sstep(big, -1, 1)), np.array((.29, .165, .082)), film); col = mixc(col, (.16, .32, .25), ver); scr = t.lib("scratch", 2.025)
+    dark = name == "bronzeDark"; t = Tile(4.05, 4.05, 1024, 7 + dark); big, fine = t.nz(1, 60, 1.7), t.nz(14, 300, 1.2, 2); pat = t.lum("Metal047B", 3); pat = np.clip((pat - .4) / 1.4, 0, 1); film = np.clip((.66 if dark else .38) + (pat - .5) * .45 + big * .14, 0, 1); ver = sstep(big * .7 + t.nz(6, 200, 1.4, 5) * .5, 1.1 if dark else 1.5, 2.6) * .7; col = mixc(mixc(BRONZE, (.87, .61, .345), sstep(big, -1, 1)), np.array((.29, .165, .082)), film); col = mixc(col, (.16, .32, .25), ver); scr = t.lib("scratch", 2.025)
     t.height(t.nz(2, 8, 1.4, 6) * .0018 + t.lib("planish", 1.35) * .0006 + fine * .00022); t.slopes("Metal008", 2, .6); sm = t.load("Metal008", "rough", 2, "L"); return t, col, .22 + film * .22 + ver * .4 + (sm - sm.mean()) * .5 + scr * .12, .96 if dark else 1.
 
 def w_stone(name):

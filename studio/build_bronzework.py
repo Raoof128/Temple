@@ -1,7 +1,7 @@
 """Bronze of both courts: altars of burnt offering with a real fire bed, their vessels, and the laver.
 
   python build_bronzework.py                writes bronzework (.blend, .json, .glb)
-  python build_bronzework.py shot <piece>   test render: altar | vessels | laver | tmp_altar | tmp_vessels, optional view numbers
+  python build_bronzework.py shot <views>   test renders: altar0..2 vessels0..2 laver0..2 tmp_altar0..2 tmp_vessels0..2
   python build_bronzework.py fire           simulates the two fires into work/fire (own solver: the fluid module in this Blender wheel does not run)
 
 Pieces are modelled in their final place. Sizes: Exodus 27:1-8, 30:18, 38:1-8; 2 Chronicles 4:1; 1 Kings 7:40-47.
@@ -143,7 +143,7 @@ def fire_volume(name, at, scale=1.):
     m = bpy.data.materials.get("fireVolume")
     if not m:
         m = bpy.data.materials.new("fireVolume"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = lambda k, **p: (lambda n: [setattr(n, a, b) for a, b in p.items()] and n or n)(t.nodes.new("ShaderNode" + k)); L = t.links.new
-        fl = N("Attribute", attribute_name="flame"); ma = N("MapRange", interpolation_type="SMOOTHSTEP"); [ma.inputs[i].__setattr__("default_value", v) for i, v in ((1, .02), (2, .85), (3, 0), (4, 1))]; L(fl.outputs["Fac"], ma.inputs[0]); T = N("MapRange"); [T.inputs[i].__setattr__("default_value", v) for i, v in ((1, 0), (2, 1), (3, 1320), (4, 1980))]; L(ma.outputs[0], T.inputs[0]); bb = N("Blackbody"); L(T.outputs[0], bb.inputs[0]); pw = N("Math", operation="POWER"); pw.inputs[1].default_value = 1.6; L(ma.outputs[0], pw.inputs[0]); st = N("Math", operation="MULTIPLY"); st.inputs[1].default_value = 34; L(pw.outputs[0], st.inputs[0])
+        fl = N("Attribute", attribute_name="flame"); ma = N("ValToRGB"); r = ma.color_ramp; [r.elements.new(.5) for _ in range(3)]; [(setattr(e, "position", x), setattr(e, "color", (v, v, v, 1))) for e, (x, v) in zip(r.elements, ((0, 0), (.10, .05), (.38, 1), (.70, .42), (1, .10)))]; L(fl.outputs["Fac"], ma.inputs[0]); T = N("MapRange"); [T.inputs[i].__setattr__("default_value", v) for i, v in ((1, 0), (2, 1), (3, 1450), (4, 2050))]; L(ma.outputs[0], T.inputs[0]); bb = N("Blackbody"); L(T.outputs[0], bb.inputs[0]); pw = N("Math", operation="POWER"); pw.inputs[1].default_value = 1.6; L(ma.outputs[0], pw.inputs[0]); st = N("Math", operation="MULTIPLY"); st.inputs[1].default_value = 26; L(pw.outputs[0], st.inputs[0])
         em = N("Emission"); L(bb.outputs[0], em.inputs[0]); L(st.outputs[0], em.inputs[1]); de = N("Attribute", attribute_name="density"); sm = N("Math", operation="MULTIPLY"); sm.inputs[1].default_value = .10; L(de.outputs["Fac"], sm.inputs[0]); sc = N("VolumeScatter"); sc.inputs["Color"].default_value = (.5, .5, .52, 1); L(sm.outputs[0], sc.inputs["Density"]); ad = N("AddShader"); L(em.outputs[0], ad.inputs[0]); L(sc.outputs[0], ad.inputs[1]); o = N("OutputMaterial"); L(ad.outputs[0], o.inputs["Volume"])
     v = bpy.data.volumes.new(name); v.filepath = str(f); v.materials.append(m); o = P.link(bpy.data.objects.new(name, v)); o.location = at; o.scale = (scale,) * 3; return o
 
@@ -314,21 +314,22 @@ PIECES = {"altar": tab_altar, "vessels": tab_vessels, "laver": laver, "tmp_altar
 REPLACES = [("tab.altar", p) for p in ("body", "hearth", "horn", "ledge", "grating", "ring", "pole", "wood", "flame")] + [("tab.altarVessels", p) for p in ("pot", "basin", "shovel", "hook", "firePan")] + [("tab.laver", p) for p in ("base", "basin", "water")] + [("tmp.altar", p) for p in ("body", "hearth", "horn", "wood", "flame")] + [("tmp.vessels", p) for p in ("pot", "basin", "shovel")]
 def build(names):
     OUT.clear(); q = P.Q
-    for n in names: P.Q = q if q > .7 else {"altar": .30, "tmp_altar": .20}.get(n, .36); PIECES[n]()
+    for n in names: P.Q = q if q > .7 else {"altar": .25, "tmp_altar": .16}.get(n, .28); PIECES[n]()
     P.Q = q; return list(OUT)
 uniq = lambda objs: {o.data.name: o for o in objs if o.type == "MESH"}.values()
 
 VIEWS = {"altar": [((5.4, 4.6, 34.5), (0, 1.75, 27), 42), ((2.9, 4.15, 30.6), (1.3, 2.95, 28.2), 45), ((4.6, 1.75, 29.9), (2.6, 1.35, 28.6), 50)], "vessels": [((8.6, 2.6, 31.8), (6.3, .15, 28.1), 45), ((6.3, 1.2, 29.9), (5.5, .25, 28.4), 45), ((8.2, .9, 30.6), (7.0, .1, 28.7), 55)],
          "laver": [((.9, 3.1, 14.4), (-1.5, 1.2, 10), 45), ((-.4, 3.0, 11.9), (-1.4, 2.25, 10.2), 45), ((.1, .9, 12.2), (-1.3, .7, 10.2), 45)], "tmp_altar": [((17, 9, 92), (0, 5, 62), 40), ((9.5, 14.2, 73.5), (3, 10.3, 64), 45), ((13, 4, 76), (7.5, 4.2, 71), 40)], "tmp_vessels": [((27.5, 4.2, 69), (21.5, .3, 61.5), 45), ((19.6, 2.0, 62.3), (19, .5, 59.6), 45), ((22, 1.4, 66.6), (20.5, .1, 63.4), 45)]}
-def shot(name, views=None, spp=40):
+def shot(names, spp=32):
+    """names: views such as altar0 altar1 laver0; everything they need is built once."""
     import materials as M
-    s = core.reset(); P.Q = 1.; objs = build([name])
+    want = names; s = core.reset(); P.Q = 1.; names = [n[:-1] for n in names]; objs = build(dict.fromkeys(names))
     for o in objs:
         for sl in o.material_slots:
             if sl.material and sl.material.get("shared"): sl.material = M.get(sl.material.name.split(".")[0])
-    print(name, sum(P.tris(o) for o in uniq(objs)), "unique triangles"); w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes["Background"]; t = nt.nodes.new("ShaderNodeTexEnvironment"); t.image = bpy.data.images.load(str(core.TEX / "goegap" / "goegap.hdr")); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = math.radians(-20); c = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(c.outputs["Generated"], mp.inputs[0]); nt.links.new(mp.outputs[0], t.inputs[0]); nt.links.new(t.outputs[0], bg.inputs[0]); s.view_settings.exposure = -.2
+    print(names, sum(P.tris(o) for o in uniq(objs)), "unique triangles"); w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes["Background"]; t = nt.nodes.new("ShaderNodeTexEnvironment"); t.image = bpy.data.images.load(str(core.TEX / "goegap" / "goegap.hdr")); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value[2] = math.radians(-20); c = nt.nodes.new("ShaderNodeTexCoord"); nt.links.new(c.outputs["Generated"], mp.inputs[0]); nt.links.new(mp.outputs[0], t.inputs[0]); nt.links.new(t.outputs[0], bg.inputs[0]); s.view_settings.exposure = -.2
     fl = P.box(400, 400, .1, at=(0, 0, -.052)); fl.data.materials.append(M.get("sand"))
-    for i in views or range(3): p, tg, lens = VIEWS[name][i]; core.camera(p, tg, lens); core.render(core.SHOTS / f"bronze_{name}_{i}.png", 960, 640, spp)
+    for n in list(want): p, tg, lens = VIEWS[n[:-1]][int(n[-1])]; core.camera(p, tg, lens); core.render(core.SHOTS / f"bronze_{n[:-1]}_{n[-1]}.png", 800, 540, spp)
 
 def make():
     for web in (False, True):
@@ -340,7 +341,7 @@ def make():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "shot": shot(sys.argv[2], [int(x) for x in sys.argv[3:]] or None)
+    if len(sys.argv) > 1 and sys.argv[1] == "shot": shot(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "fire":
         for k in sys.argv[2:] or FIRES:
             with core.cpu_lock("fire"): burn(k)

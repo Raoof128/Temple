@@ -60,8 +60,8 @@ def wing(rng, low=False, k=1.0):
     w.row(.26, .70, 12, [(0, .36), (.5, .33), (1, .38)], .082, tip=.6, roll=8, bend=.06)                              # secondaries
     w.row(.705, .995, 10, [(0, .40), (.5, .455), (1, .455)], [(0, .08), (1, .062)], tip=.25, roll=8, bend=[(0, .07), (1, .05)], lead=.36)  # primaries
     for L, n, lift, wd in ((.225, 30, .012, .056), (.145, 34, .021, .046), (.095, 40, .029, .036)):
-        w.row(.03, .985, n, [(0, L * 1.1), (.6, L), (1, L * .9)], wd, lift=lift, roll=9, tip=.75, bend=.07, nt=60, ns=17, barbs=26, splits=1, back=-.004)
-    for L, n, lift, wd in ((.20, 26, -.016, .056), (.12, 32, -.024, .044)): w.row(.03, .985, n, L, wd, lift=lift, roll=9, tip=.75, bend=.05, nt=50, ns=15, barbs=22, splits=1, under=True)
+        w.row(.03, .985, n, [(0, L * 1.1), (.6, L), (1, L * .9)], wd, lift=lift, roll=9, tip=.75, bend=.07, nt=72, ns=11, splits=1, back=-.004)
+    for L, n, lift, wd in ((.20, 26, -.016, .056), (.12, 32, -.024, .044)): w.row(.03, .985, n, L, wd, lift=lift, roll=9, tip=.75, bend=.05, nt=56, ns=9, splits=1, under=True)
     for j, ph in enumerate((205, 170, 135, 100, 65, 35, 10, -15)): w.wrap(.0, .985, 30 if low else 46, .052, .030, ph, rad, along=.55, phase=.5 * (j % 2), tip=.8, bend=.10)
     v, f, uv = w.done(); u = np.linspace(0, 1, 12 if low else 40); t = F.tube(F.interp(arm, u), np.interp(u, *rad), 8 if low else 14); return [(v, f, uv), t]
 
@@ -85,7 +85,38 @@ def parts(seed, low=False, level=3):
     out["wings"] = F.join("w", W2); return out
 
 
+# seat centre, top of the mercy seat, component. The figure faces -Y in its own frame; the west one of the pair looks to +X.
+SITES = {"tab": ("tab.ark", 25.0, 1.6667), "tmp": ("tmp.ark", 51.0, 4.6867)}
+X0, X1, TOP = -1.135, -.273, 1.538    # the measured part: back of the figure, tips of the wings, height above the seat
+NOTES = "Kneeling pair in the manner of the Samaria and Arslan Tash ivories; faces to one another and bowed to the seat, wings up and forward over it (Exodus 25:18-20). No size is given in scripture; the pair fills the bounds of the measured part."
+
+
+def pair(site, mat, low=False, level=3):
+    comp, y0, z0 = SITES[site]; out = []
+    for k, (seed, sx) in enumerate(((1, 1), (2, -1))):
+        P = parts(seed, low, level); lo = np.min([a[0].min(0) for a in P.values()], 0); hi = np.max([a[0].max(0) for a in P.values()], 0); s = min((X1 - X0) / (hi[1] - lo[1]), TOP / (hi[2] - lo[2])); print("[fit]", site, k, "scale", round(s, 4), "own size", (hi - lo).round(3))
+        off = (sx * (X0 + hi[1] * s), y0, z0 - lo[2] * s - .004); out.append(F.place(P, s, 90 * sx, off, f"{NAME}_{site}_{k}", mat))
+    return out
+
+
+def build():
+    for site in SITES:
+        core.reset(); o = pair(site, core.shared("gold")); lo, hi = core.bounds(o); print("[bounds]", site, lo.round(3), hi.round(3)); core.save_asset(f"{NAME}_{site}", o, [(SITES[site][0], "cherub")], NOTES)
+
+
+VIEWS = {"side": ((-.1, 21.9, 2.9), (0, 25, 2.28), 62), "three": ((-2.6, 22.6, 3.6), (0, 25, 2.25), 62), "face": ((-.02, 24.55, 2.62), (-.80, 25, 2.62), 55), "hands": ((-.05, 24.1, 2.9), (-.80, 25, 2.05), 50), "back": ((-3.2, 26.2, 3.0), (-.7, 25, 2.4), 60), "feather": ((-1.6, 24.0, 3.1), (-.85, 24.85, 2.95), 80)}
+
+
+def shots(names, w=800, h=600, spp=32):
+    """Test renders with the shared gold and the measured mercy seat, several views in one process."""
+    import materials
+    core.reset(); core.load_model("tabernacle", only={("tab.ark", "mercySeat"), ("tab.ark", "chest"), ("tab.ark", "molding")}, material=materials.get); core.load_asset(f"{NAME}_tab", materials.get); F.look("brown_photostudio_02", .9, 2.2, (.03, .03, .032))
+    for n in names: p, t, l = VIEWS[n]; F.view(p, t, l); core.render(core.SHOTS / f"fig_ark_{n}.png", w, h, spp)
+
+
 if __name__ == "__main__":
+    if "build" in sys.argv: build()
+    if "shot" in sys.argv: shots([a for a in sys.argv[2:] if a in VIEWS] or ["side", "face"])
     if "sim" in sys.argv: simulate()
     if "peek" in sys.argv:
         sys.path.insert(0, sys.argv[-1]); from peek import peek

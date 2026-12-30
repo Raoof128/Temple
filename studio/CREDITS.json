@@ -439,6 +439,12 @@
   "url": "https://polyhaven.com/a/shrub_04",
   "licence": "CC0 1.0"
  },
+ "srtm_elevation": {
+  "source": "NASA/USGS Shuttle Radar Topography Mission, 1 arc-second, tiles N28E033, N28E034, N31E034, N31E035, read from the Terrain Tiles open dataset on AWS",
+  "url": "https://registry.opendata.aws/terrain-tiles/",
+  "licence": "Public domain (US Government work). Requested credit: SRTM terrain data courtesy of the U.S. Geological Survey",
+  "note": "Attribution terms: https://github.com/tilezen/joerd/blob/master/docs/attribution.md . Used for the skylines of env_sinai and env_moriah; eroded and softened from the measured heights."
+ },
  "stadium_limestone_gravel_floor": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",

@@ -9,6 +9,7 @@ out = []
 for f in sorted(pub.glob("*.glb")):
     head = f.read_bytes(); n = struct.unpack("<I", head[12:16])[0]; g = json.loads(head[20:20 + n]); side = root / "work" / "assets" / f"{f.stem}.json"
     if f.stem in people: s, c = people[f.stem]; out.append({"file": f.name, "structure": s, "replaces": [[c, "person"]]}); continue
+    if f.stem in ('env_sinai', 'env_moriah'): out.append({"file": f.name, "structure": "tabernacle" if f.stem == "env_sinai" else "temple", "setting": True, "replaces": []}); continue
     ids = {x.get("extras", {}).get("component", "") for x in g["nodes"]} - {""}
     rep = json.loads(side.read_text())["replaces"] if side.exists() else sorted({(x["extras"]["component"], x["extras"]["part"]) for x in g["nodes"] if x.get("extras", {}).get("component") and x["extras"].get("part")})
     for s, p in (("tabernacle", "tab."), ("temple", "tmp.")):

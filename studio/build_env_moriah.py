@@ -28,8 +28,9 @@ def setup():
 
 def macro(X, Y):
     d = court_dist(X, Y); z = R(X, Y) - Z0; r = np.hypot(X, Y); z = z + fbm(X / 210, Y / 210, 4, 5) * 7 * smooth(150, 700, d)
-    near = -.45 - .020 * d - .5 * smooth(0, 30, d) + fbm(X / 22, Y / 22, 4, 7) * .5 * smooth(0, 14, d); k = smooth(22, 150, d); z = near * (1 - k) + z * k
-    lim = -.4 + np.maximum(d - 30, 0) * .10; return np.where(d < 420, np.minimum(z, lim + .12 * np.maximum(z - lim, 0)), z)
+    seat = .05 - .08 * smooth(16, 10, np.abs(X)) * smooth(-96, -100, Y) - .45 * smooth(63.8, 62.6, np.abs(X)) * smooth(97.8, 96.6, Y) * smooth(-103.9, -102.8, Y)  # earth lies against the wall's foot, level with the sill at the gate, and drops away under the paving
+    near = seat - .020 * d - .5 * smooth(0, 30, d) + fbm(X / 22, Y / 22, 4, 7) * .5 * smooth(1, 14, d); k = smooth(22, 150, d); z = near * (1 - k) + z * k
+    lim = .06 + np.maximum(d - 30, 0) * .10; return np.where(d < 420, np.minimum(z, lim + .12 * np.maximum(z - lim, 0)), z)
 
 
 def slope(X, Y):
@@ -100,7 +101,7 @@ def dust_material():
 
 def build():
     core.reset(); setup(); objs = []; mat = ground_material(); tag = lambda o, part: (o.__setitem__("component", "env.moriah"), o.__setitem__("part", part), o.__setitem__("layer", 0), objs.append(o))
-    H = lambda X, Y: shape(X, Y)[0]; naz = 2880; az = np.linspace(0, 2 * np.pi, naz, endpoint=False); rr = tl.polar_radii(H, 52, 16000 * M, 900, eyes=(4, 45), flat=1.6); rows = []
+    H = lambda X, Y: shape(X, Y)[0]; naz = 2000; az = np.linspace(0, 2 * np.pi, naz, endpoint=False); rr = tl.polar_radii(H, 52, 16000 * M, 680, eyes=(4, 45), flat=1.6); rows = []
     for a in np.array_split(np.arange(len(rr)), 12):
         RR, AA = np.meshgrid(rr[a], az, indexing="ij"); X, Y = RR * np.sin(AA), RR * np.cos(AA); z, w, l, f = shape(X, Y); d = court_dist(X, Y); tr = track(X, Y); rows.append([X, Y, z, w, l, f, tr, smooth(1500, 2600, d)])
     X, Y, Z, w, l, f, tr, far = (np.concatenate([q[i] for q in rows]) for i in range(8)); inside = (np.abs(X) < 62) & (Y > -104) & (Y < 96); fc = tl.grid_mesh("land", X, Y, Z, wrap=True); q = np.empty(len(fc.polygons) * 4, np.int32); fc.loops.foreach_get("vertex_index", q); q = q.reshape(-1, 4); q = q[~inside.ravel()[q].all(1)][:, ::-1]; me = tl.poly_mesh("land", np.stack([X, Y, Z], -1).reshape(-1, 3), q); bpy.data.meshes.remove(fc)
@@ -166,10 +167,39 @@ def apart(X, Y, d):
     return X[keep], Y[keep]
 
 
+def hug(X, Y):
+    """Rings of nominal radius 130 follow the court wall (its middle line, and the paving's edge on the gate side) and turn into circles by 420."""
+    r = np.hypot(X, Y) + 1e-9; u, v = X / r, Y / r; box = np.minimum(63.4 / np.maximum(np.abs(u), 1e-6), np.where(v > 0, 97.4, 104.0) / np.maximum(np.abs(v), 1e-6)); k = smooth(130, 420, r); q = np.where(r < 420, r / 130 * box * (1 - k) + r * k, r) / r; return (X * q).astype(np.float32), (Y * q).astype(np.float32)
+
+
+def web():
+    """public/assets/env_moriah.glb: land to the skyline, olives, scrub, stones and houses as instances."""
+    core.reset(); setup(); lum = lambda c: c @ np.array([.2126, .7152, .0722], np.float32); g_ = np.random.default_rng(78); H = lambda X, Y: shape(X, Y)[0].astype(np.float32)
+    def colour(X, Y):
+        z, w, l, f = shape(X, Y); tr = track(X, Y); d = court_dist(X, Y); mx = lambda t, a, b: a + (b - a) * np.asarray(t)[..., None]; v = lambda a, S_: np.clip((lambda q: q / max(1e-4, float(np.median(q))))(lum(tl.sample(a, "diff", X + z * .7, Y + z * .5, S_))), .55, 1.45)[..., None]
+        soil, grass, grit = np.array([.300, .212, .128]) * v("rocks_ground_02", 4.5), np.array([.375, .300, .172]) * v("withered_grass", 4.5), np.array([.420, .350, .240]) * v("gravel_ground_01", 6.7); g1 = smooth(-.16, .16, .55 * fbm(X / 83, Y / 83, 6, 131) + .45 * fbm(X / 9, Y / 9, 5, 132)); c = mx(g1, soil, grass); c = mx(.9 * smooth(-.05, .24, fbm(X / 22, Y / 22, 6, 133)), c, grit); c = mx(f * .45, c, soil); c = mx(tr * .85, c, grit * .6 + np.array([.47, .385, .27]) * .4)
+        rock = np.array([.52, .465, .375]) * v("marble_cliff_05", 45) * (.5 + .5 * v("rocks_ground_05", 7)); rock = mx(.5 * smooth(.0, .3, fbm(X / 11, Y / 11, 5, 134)), rock, np.array([.27, .245, .205])); c = mx(l, c, rock); c = mx(w, c, np.array([.45, .39, .295]) * v("broken_wall", 6.7)); c = c * np.clip(1 + .5 * fbm(X / 238, Y / 238, 7, 135), .78, 1.2)[..., None]
+        d1, _, cid = cells(X / 22, Y / 22, 136); fl = smooth(.42, .22, d1 + .25 * gnoise(X / 5, Y / 5, 137)) * smooth(-.1, .18, fbm(X / 285, Y / 285, 5, 138)) * smooth(900, 2000, d) * .8; c = mx(fl, c, np.array([.085, .088, .050])); return c.astype(np.float32), (z + fl * 5).astype(np.float32)
+    near = [(r, 240) for r in (130, 132, 134.5, 138, 143, 150, 160, 173, 190, 210, 235, 265, 300)]; mid = [(r, 360) for r in tl.polar_radii(H, 330, 2400, 38, eyes=(4, 45))]; far = [(r, 540) for r in tl.polar_radii(H, 2500, 16000 * M, 47, eyes=(4, 45))]
+    g = tl.web_land(NAME, "env.moriah", H, colour, near + mid + far, 60.0, haze=((.52, .58, .66), 24000 * M), near=420, detail="paving", warp=hug); start = g.tris; m = g.material("moriah_stone", rough=.95, own=True)
+    pw = lambda n, a, b, e: (a ** (1 - e) + g_.random(n) * (b ** (1 - e) - a ** (1 - e))) ** (1 / (1 - e))
+    def put(nm, mesh, X, Y, size, part, flat=(.7, 1.0)): n = len(X); rot = S.tilt(X, Y, H, g_.uniform(0, 6.28, n), .8 if part == "boulder" else 0); g.node(nm, mesh, "env.moriah", part, (np.stack([X, H(X, Y), -Y], 1), tl.model_quat(rot), np.stack([size, size * g_.uniform(*flat, n), size * g_.uniform(.85, 1.15, n)], 1)))
+    def ring(n, r0, r1, keep): r = np.exp(g_.uniform(math.log(r0), math.log(r1), n * 14)); a = g_.uniform(0, 2 * np.pi, n * 14); X, Y = r * np.sin(a), r * np.cos(a); k = keep(X, Y); return X[k][:n], Y[k][:n]
+    for i, o in enumerate([S.unit(o, .22) for a in ("namaqualand_boulder_05", "namaqualand_boulders_01", "namaqualand_boulder_03") for o in tl.import_gltf(a)][:5]): p, n, c, t = tl.lite_stone(o, 56, (1.0, .90, .72), 1.35); me = g.mesh(f"boulder_{i}", p, n, None, t.ravel(), m, col=c); X, Y = ring(70, 75, 1800, lambda X, Y: (court_dist(X, Y) > 3) & (track(X, Y) < .3) & (g_.random(len(X)) < .06 + shape(X, Y)[2])); put(f"boulder_{i}", me, X, Y, np.minimum(pw(len(X), .4, 2.8, 2.2) * M, np.hypot(X, Y) / 25), "boulder")
+    ob = [S.unit(S.thin_leaves(o, .42, 1.35), .01) for o in tl.import_gltf("island_tree_02")[:1]] + [S.unit(S.thin_leaves(o, .30, 1.35), .01) for o in tl.import_gltf("island_tree_01")[:1]] + [S.unit(o, .03) for o in tl.import_gltf("shrub_02")[:1] + tl.import_gltf("searsia_burchellii")[:1]]; f = core.WORK / "moriah_cards.webp"; tl.card(ob, f, 512, .5, (.98, .98, .86)); cm = g.material("moriah_plants", rough=1.0, map=g.image(f), double=True, cutoff=.42, own=True); four = lambda i, k: (lambda a: (a[0], a[1], a[2], a[3].ravel()))(tl.card_mesh(i, 4, k)); st = sites()
+    for i in range(2): me = g.mesh(f"olive_{i}", *four(i, 4), cm); X, Y = ring(330, 150, 3600, lambda X, Y: (court_dist(X, Y) > 45) & (g_.random(len(X)) < .02 + shape(X, Y)[3]) & (track(X, Y) < .1)); X, Y = apart(X, Y, 13); X, Y = away(X, Y, st, 17); put(f"olive_{i}", me, X, Y, g_.uniform(4.2, 6.8, len(X)) * M, "tree", (.75, .95))
+    for i in (2, 3): me = g.mesh(f"shrub_{i}", *four(i, 3), cm); X, Y = ring(420, 72, 2200, lambda X, Y: (court_dist(X, Y) > 5) & (track(X, Y) < .1) & (g_.random(len(X)) < .3)); X, Y = away(X, Y, st, 12); put(f"shrub_{i}", me, X, Y, g_.uniform(.6, 1.8, len(X)) * M, "shrub", (.7, 1.0))
+    import build_masonry as B
+    hm = g.material("moriah_house", rough=.95, own=True); old = B.block_mesh; B.block_mesh = B.plain_box; wall, dark = bpy.data.materials.new("w"), bpy.data.materials.new("d")
+    for i in range(3):
+        o = house(80 + i, wall, dark); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update(); p, n, _, mi = tl.arrays(o); n = np.repeat(np.cross(p[1::3] - p[::3], p[2::3] - p[::3]), 3, 0); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; k = np.repeat(mi, 3); c = np.where(k[:, None] == 0, np.where(n[:, 2:3] > .6, np.array([.40, .315, .215]), np.array([.41, .345, .255])), np.array([.05, .036, .025])) * (1 - .25 * smooth(1.2, -.5, p[:, 2:3])); p, n, _, c, ix = tl.weld(p, n, np.zeros((len(p), 2)), c); me = g.mesh(f"house_{i}", p, n, None, ix, hm, col=c); q = st[i::3]; X, Y = q[:, 0], q[:, 1]; rot = np.zeros((len(q), 3)); rot[:, 2] = q[:, 2]; Z = np.minimum.reduce([H(X + a, Y + b) for a in (-6, 6) for b in (-5, 5)]) + .3; g.node(f"house_{i}", me, "env.moriah", "house", (np.stack([X, Z, -Y], 1), tl.model_quat(rot), np.ones((len(q), 3)))); bpy.context.scene.collection.objects.unlink(o)
+    B.block_mesh = old; g.save(tl.PUBLIC / f"{NAME}.glb"); print("land", start, "instanced", g.tris - start)
+
+
 SHOTS = {"air": ((-84, 50, 122), (0, 10, 6), 26, "day"), "gate": ((16, 3.6, 95), (0, 13, 10), 22, "day"), "olives": ((40, 26, 60), (60, -30, 900), 26, "day"), "outside": ((-40, 1.5, 190), (0, 7, 100), 26, "day"), "south": ((-58, 40, 40), (-520, -60, 180), 26, "day"), "sea": ((-24, 3.9, 50), (-36, 2.4, 38), 24, "day"), "dusk": ((-84, 40, 150), (0, 12, 0), 26, "dusk")}
 
 
-def shots(names, w=960, h=600, spp=36, out=None):
+def shots(names, w=800, h=500, spp=32, out=None):
     core.reset(); import materials as MM, build_masonry as B
     core.load_asset(NAME); have = (core.ASSETS / "masonry.blend").exists()
     if have: core.load_asset("masonry", material=MM.get)
@@ -180,5 +210,7 @@ def shots(names, w=960, h=600, spp=36, out=None):
 if __name__ == "__main__":
     a = sys.argv[1:] or ["build", "web"]
     if "build" in a: build()
-    if "web" in a: import build_env_web; build_env_web.moriah()
-    if "shots" in a: shots(a[a.index("shots") + 1].split(","))
+    if "web" in a:
+        with tl.turn(): web()
+    if "shots" in a:
+        with tl.turn(): shots(a[a.index("shots") + 1].split(","))

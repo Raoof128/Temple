@@ -297,7 +297,7 @@ def web_copy(objs):
 CARVED = {}
 
 
-def shots(out, names, w=1100, h=740, spp=40):
+def shots(out, names, w=800, h=600, spp=32):
     core.reset(); col = core.load_asset("reliefs"); rest = core.load_model("temple", only={("tmp.hekhal", "panelling"), ("tmp.hekhal", "floor"), ("tmp.hekhal", "gem"), ("tmp.debir", "panelling"), ("tmp.debir", "partition"), ("tmp.doorsHekhal", "frame"), ("tmp.doorsHekhal", "leaf"), ("tmp.doorsDebir", "leaf"), ("tmp.doorsDebir", "frame")}, material=core.shared); S.preview(list(col.all_objects) + rest)
     wd = bpy.data.worlds.new("w"); bpy.context.scene.world = wd; wd.use_nodes = True; wd.node_tree.nodes["Background"].inputs[0].default_value = (1, .86, .68, 1); wd.node_tree.nodes["Background"].inputs[1].default_value = .10
     def lamp(p, e, size=.35): l = bpy.data.lights.new("lamp", "AREA"); l.energy = e; l.size = size; l.color = (1, .74, .45); o = bpy.data.objects.new("lamp", l); o.location = core.V(*p); bpy.context.scene.collection.objects.link(o); return o
@@ -308,5 +308,9 @@ def shots(out, names, w=1100, h=740, spp=40):
 
 
 if __name__ == "__main__":
-    if "shot" in sys.argv: i = sys.argv.index("shot"); shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
-    else: build("noweb" not in sys.argv)
+    if "shot" in sys.argv:
+        i = sys.argv.index("shot")
+        with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+    elif "noweb" in sys.argv: build(False)
+    else:
+        with S.held("web copy"): build()

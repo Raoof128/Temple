@@ -9,6 +9,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+import contextlib
 import core
 
 F = np.float32
@@ -639,3 +640,63 @@ def carve_quick(path, cs, size=(700, None)):
             dx, dy = int(round(-L[0] / .83 * s * 1.2)), int(round(-L[1] / .83 * s * 1.2)); r = np.roll(np.roll(H, dx * 1, 1), -dy, 0); sh = np.minimum(sh, np.clip(1 - (r - H - s * 1.2 * c.res * L[2] / .83) / .006, 0, 1))
         v = np.array([0, 0, 1.0]); h = L + v; h /= np.linalg.norm(h); lam = np.clip(n @ L, 0, 1) * sh; sp = np.clip(n @ h, 0, 1) ** 26 * sh; ao = np.clip(1 - np.clip(blur(H, 6) - H, 0, 1) * 14, .3, 1); r = 2 * n[..., 2:3] * n - v; en = np.interp(r[..., 1], [-1, -.2, .2, 1], [.10, .22, .55, .95]); col = (.12 * ao + .55 * lam + .35 * en * ao)[..., None] * np.array([1.0, .69, .29]) + .55 * sp[..., None] * np.array([1, .85, .6]); tiles.append(col)
     h = max(t.shape[0] for t in tiles); tiles = [np.pad(t, ((0, h - t.shape[0]), (0, 8), (0, 0)), constant_values=.35) for t in tiles]; x = np.concatenate(tiles, 1); x = x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14); write_png(path, np.clip(x, 0, 1) ** (1 / 2.2))
+
+
+# ---------------------------------------------------------------- cords, chains, sheets
+def rope(P, N, r, seg=10, strands=0, pitch=.1, depth=.22, closed=False, taper=None, phase=0.0):
+    """Tube along points P with outward hints N. strands > 0 cuts a laid cord into it. Returns vertices, faces, wear."""
+    P, N = np.asarray(P, float), np.asarray(N, float); T = (np.roll(P, -1, 0) - np.roll(P, 1, 0)) if closed else np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); N = N - (N * T).sum(1, keepdims=True) * T; N /= np.linalg.norm(N, axis=1, keepdims=True); B = np.cross(T, N); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    if closed: L = s[-1] + np.linalg.norm(P[0] - P[-1]); pitch = L / max(1, round(L / pitch))
+    a = np.arange(seg) / seg * 2 * np.pi; rad = np.full(len(P), r) if taper is None else r * taper; q = np.zeros((len(P), seg))
+    if strands: q = np.abs(np.sin(strands / 2 * (a[None] - 2 * np.pi * s[:, None] / (pitch * strands)) + phase)); q = 1 - np.sqrt(np.clip(q, 0, 1))
+    R = rad[:, None] * (1 - depth * 1.6 * q); v = P[:, None] + N[:, None] * (np.cos(a)[None, :, None] * R[..., None]) + B[:, None] * (np.sin(a)[None, :, None] * R[..., None]); n = len(P); i = np.arange(n * seg).reshape(n, seg); j = np.roll(i, -1, 1); u, w = (i, np.roll(i, -1, 0)) if closed else (i[:-1], i[1:]); uj, wj = (j, np.roll(j, -1, 0)) if closed else (j[:-1], j[1:]); f = np.stack([u, uj, wj, w], -1).reshape(-1, 4)
+    out = np.clip(np.cos(a), 0, 1)[None] * (1 - np.clip(q * 2, 0, 1)); back = np.clip(-np.cos(a), 0, 1)[None]; W = np.stack([out * .55, np.clip(q * 1.3 + back * .8, 0, 1), np.clip(q * .5 + back * .3, 0, 1)], -1).reshape(-1, 3); v = v.reshape(-1, 3).astype(F)
+    if not closed: c = len(v); v = np.vstack([v, P[:1], P[-1:]]).astype(F); W = np.vstack([W, W[:1], W[-1:]]); k = np.arange(seg); f = np.vstack([f, np.stack([np.full(seg, c), np.roll(k, -1), k, np.full(seg, -1)], 1), np.stack([np.full(seg, c + 1), k + (n - 1) * seg, np.roll(k, -1) + (n - 1) * seg, np.full(seg, -1)], 1)])
+    return v, f, W
+
+
+def join(parts):
+    """Merge (vertices, faces, wear) pieces; triangle faces are padded with -1."""
+    vs, fs, ws, o = [], [], [], 0
+    for v, f, w in parts:
+        f = orient(v, np.asarray(f)); f = f if f.shape[1] == 4 else np.concatenate([f, np.full((len(f), 1), -1)], 1); fs.append(np.where(f >= 0, f + o, -1)); vs.append(v); ws.append(w); o += len(v)
+    return np.concatenate(vs), np.concatenate(fs), np.concatenate(ws)
+
+
+def orient(v, f):
+    """Flip a piece whose faces look inwards, judged by its signed volume."""
+    c = v.mean(0); a, b, d = v[f[:, 0]] - c, v[f[:, 1]] - c, v[f[:, 2]] - c; q = (f.shape[1] == 4); vol = (a * np.cross(b, d)).sum()
+    if q: m = f[:, 3] >= 0; e = v[f[m, 3]] - c; vol += (a[m] * np.cross(d[m], e)).sum()
+    if vol >= 0: return f
+    return np.where(f[:, 3:] >= 0, f[:, ::-1], np.concatenate([f[:, 2::-1], f[:, 3:]], 1)) if q else f[:, ::-1]
+
+
+def moved(p, m):
+    v, f, w = p; M = np.array(m); return (v @ M[:3, :3].T + M[:3, 3]).astype(F), f, w
+
+
+def sheet(P, thick, back=None):
+    """Close a (rows, cols, 3) surface into a solid leaf with rounded edges. Returns vertices and faces."""
+    r, c = P.shape[:2]; i = np.arange(r * c).reshape(r, c); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); v = P.reshape(-1, 3); n = normals(v, f); t = np.broadcast_to(np.asarray(thick, float), (r, c)).ravel()[:, None]; g = np.minimum.reduce([np.arange(c)[None].repeat(r, 0), np.arange(c)[::-1][None].repeat(r, 0), np.arange(r)[::-1, None].repeat(c, 1) * 1.0]).ravel()[:, None]; rnd = np.sqrt(np.clip(1 - (1 - np.clip(g / 2.0, 0, 1)) ** 2, .10, 1))
+    a, b = v + n * t / 2 * rnd, v - n * t / 2 * rnd; m = r * c; rim = np.concatenate([i[0], i[1:, -1], i[-1, -2::-1], i[-2:0:-1, 0]]); q = np.stack([rim, np.roll(rim, -1), np.roll(rim, -1) + m, rim + m], 1)[:, ::-1]; return np.vstack([a, b]).astype(F), np.vstack([f, f[:, ::-1] + m, q])
+
+
+def cast_marks(A, h, R0, lo, hi, joints=(), seams=4, plugs=20, seed=1):
+    """Chased mould seams, section joints and square plug scars on a turned wall. Returns displacement and a recess mask."""
+    rng = np.random.default_rng(seed); d = np.zeros_like(A); m = np.zeros_like(A); m0 = min(.15, (hi - lo) * .3); body = smoothstep(lo, lo + m0, h) * smoothstep(hi, hi - m0, h)
+    for k in range(seams): a0 = k * 2 * np.pi / seams + rng.uniform(-.1, .1) + .3; s = ((A - a0 + np.pi) % (2 * np.pi) - np.pi) * R0 + .006 * np.sin(h * 2 + k); d += body * (.0065 * np.exp(-(s / .012) ** 2) * (.3 + .7 * np.sin(h * 1.7 + k * 2) ** 2) + .003 * np.tanh(s / .02) * np.exp(-(s / .3) ** 2)); m += body * np.exp(-(s / .02) ** 2) * .4
+    for z in joints: s = h - z - .007 * np.sin(A * 4 + z); d += -.007 * np.exp(-(s / .010) ** 2) * (.5 + .5 * np.sin(A * 7 + z) ** 2) + .0035 * np.tanh(s / .02) * np.exp(-(s / .35) ** 2); m += np.exp(-(s / .018) ** 2) * .8
+    for k in range(plugs):
+        a0, z0, w, hh, sk = rng.uniform(0, 2 * np.pi), rng.uniform(lo + min(.2, (hi - lo) * .3), hi - min(.2, (hi - lo) * .3)), rng.uniform(.045, .09), rng.uniform(.04, .08), rng.uniform(-.25, .25); da = ((A - a0 + np.pi) % (2 * np.pi) - np.pi) * R0; dz = h - z0; e = np.maximum(np.abs(da + sk * dz) / w, np.abs(dz - sk * da) / hh); near = np.exp(-((e - 1) / .10) ** 2); d += -.005 * near + .002 * (e < 1); m += near * .8
+    return d, np.clip(m, 0, 1)
+
+
+# ---------------------------------------------------------------- sharing the machine
+@contextlib.contextmanager
+def held(why=""):
+    """Take the render lock before loading anything, keep it for every view in this process, then let it go."""
+    real = core.cpu_lock
+    with real(why):
+        core.cpu_lock = lambda why="": contextlib.nullcontext()
+        try: yield
+        finally: core.cpu_lock = real

@@ -191,12 +191,12 @@ def build():
     global R, P, Z0
     core.reset(); R, P, Z0 = make_relief(); objs = []; mat = ground_material(); tag = lambda o, part: (o.__setitem__("component", "env.sinai"), o.__setitem__("part", part), o.__setitem__("layer", 0), objs.append(o))
     # court and gate apron: fine mesh, true relief, fades into the ring mesh at its edge
-    st = .07; x, y = np.arange(-32, 32 + st, st), np.arange(-74, 56 + st, st); X, Y = np.meshgrid(x, y, indexing="ij"); X, Y = X.astype(np.float32), Y.astype(np.float32); edge = np.minimum(32 - np.abs(X), np.minimum(Y + 74, 56 - Y)); k = smooth(0, 5, edge)
+    st = .085; x, y = np.arange(-32, 32 + st, st), np.arange(-74, 56 + st, st); X, Y = np.meshgrid(x, y, indexing="ij"); X, Y = X.astype(np.float32), Y.astype(np.float32); edge = np.minimum(32 - np.abs(X), np.minimum(Y + 74, 56 - Y)); k = smooth(0, 5, edge)
     Z = court_height(X, Y, st) * k + coarse(X, Y) * (1 - k) - .05 * smooth(1.2, 0, edge); me = tl.grid_mesh("court_ground", X, Y, Z)
     dr, tr = drift(X, Y), trampled(X, Y); at = lambda nm, v: tl.attribute(me, nm, v.ravel()); at("dust", tr); at("sand", np.clip(dr / .09, 0, 1)); at("fine", .25 + .75 * k)
     me.materials.append(mat); tag(bpy.data.objects.new("court_ground", me), "ground")
     # everything else: rings from the court to the skyline
-    H = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; rr = tl.polar_radii(H, 24, 15000 * M, 860); naz = 2880; az = np.linspace(0, 2 * np.pi, naz, endpoint=False)
+    H = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; rr = tl.polar_radii(H, 24, 15000 * M, 640); naz = 2000; az = np.linspace(0, 2 * np.pi, naz, endpoint=False)
     rows = []
     for a in np.array_split(np.arange(len(rr)), 12): RR, AA = np.meshgrid(rr[a], az, indexing="ij"); X, Y = RR * np.sin(AA), RR * np.cos(AA); z, rock, s, cl, sc = full(X, Y); rows.append([X, Y, z + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, RR), rock, sc, cl, dykes(X, Y) * rock, np.clip(1 - rock, 0, 1) * smooth(400, 100, RR)])
     X, Y, Z, rock, sc, cl, dy, fine = (np.concatenate([q[i] for q in rows]) for i in range(8)); me = tl.grid_mesh("land", X, Y, Z, wrap=True); inside = (np.abs(X) < 31) & (Y > -73) & (Y < 55)
@@ -254,7 +254,7 @@ def web():
         q = lambda a, S_: tl.sample(a, "diff", X, Y, S_ * M); mx = lambda t, a, b: a + (b - a) * (t if np.ndim(t) == 3 else np.asarray(t)[..., None]); patch = smooth(-.12, .16, .6 * fbm(X / 48, Y / 48, 5, 121) + .4 * fbm(X / 4.3, Y / 4.3, 4, 122)); c = mx(patch, q("gravelly_sand", 2.48), q("dry_ground_rocks", 4.0)); c = mx(np.maximum(tr, sd) * .92, c, q("sandy_gravel_02", 2.53)); g = lum(c)[..., None]; c = (g + (c - g) * .62) * 1.12 * np.array([1.02, .93, .84]); c = mx(tr * .5, c, np.array([.40, .30, .205])); c = mx(sd * .7, c, np.array([.45, .335, .215])); tone = 1 + .55 * fbm(X / 133, Y / 133, 6, 123); c = c * np.clip(tone, .74, 1.22)[..., None]
         st = lambda a, S_: (lambda v: v / max(1e-4, float(np.median(v))))(lum(tl.sample(a, "diff", X + z * .7, Y + z * .5, S_))); v = np.clip(st("marble_cliff_02", 58), .6, 1.4) * np.clip(st("marble_cliff_04", 235), .7, 1.3); kind = smooth(-.12, .14, fbm(X / 620, Y / 620, 4, 124)); k = mx(kind, np.array([.265, .150, .098]) * np.ones(X.shape + (3,)), np.array([.300, .215, .155])); k = mx(.55 * smooth(.02, .3, fbm(X / 90, Y / 90, 5, 125)), k, np.array([.175, .125, .100])); k = mx(.85 * dykes(X, Y) * rock, k, np.array([.060, .052, .048])); k = mx(cl * .5, k, np.array([.11, .075, .055])); w = v[..., None]; c = mx(sc * .8, c, mx(.45, np.array([.30, .205, .14]), k) * w); c = mx(rock, c, k * w); return c.astype(np.float32), np.where(inc, court_height(X, Y), z).astype(np.float32)
     Hm = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; near = [(r, 48) for r in (.5, 2, 4, 7, 11)] + [(r, 96) for r in (15, 20, 26, 33, 42, 54, 70)] + [(r, 180) for r in (90, 115, 146, 184, 225)]; mid = list(tl.polar_radii(Hm, 260, 2600, 27, eyes=(4, 45))); far = list(tl.polar_radii(Hm, 2700, 15000 * M, 55, eyes=(4, 45))); rings = near + [(r, 360) for r in mid] + [(r, 620) for r in far]
-    g = tl.web_land(NAME, "env.sinai", H, colour, rings, 2.0); start = g.tris; m = g.material("sinai_stone", rough=.95, own=True); g_ = np.random.default_rng(77); srcs = [unit(o, .22) for a in ("namaqualand_boulder_03", "namaqualand_boulder_05", "namaqualand_boulders_01") for o in tl.import_gltf(a)][:5]; pw = lambda n, a, b, e: (a ** (1 - e) + g_.random(n) * (b ** (1 - e) - a ** (1 - e))) ** (1 / (1 - e))
+    g = tl.web_land(NAME, "env.sinai", H, colour, rings, 2.0, haze=((.47, .54, .64), 60000 * M), near=260); start = g.tris; m = g.material("sinai_stone", rough=.95, own=True); g_ = np.random.default_rng(77); srcs = [unit(o, .22) for a in ("namaqualand_boulder_03", "namaqualand_boulder_05", "namaqualand_boulders_01") for o in tl.import_gltf(a)][:5]; pw = lambda n, a, b, e: (a ** (1 - e) + g_.random(n) * (b ** (1 - e) - a ** (1 - e))) ** (1 / (1 - e))
     def put(nm, mesh, X, Y, size, part, flat=(.65, 1.0)): n = len(X); rot = tilt(X, Y, H, g_.uniform(0, 6.28, n), .8 if part != "tree" else 0); g.node(nm, mesh, "env.sinai", part, (np.stack([X, H(X, Y), -Y], 1), tl.model_quat(rot), np.stack([size, size * g_.uniform(*flat, n), size * g_.uniform(.85, 1.15, n)], 1)))
     def ring(n, r0, r1, keep): r = np.exp(g_.uniform(math.log(r0), math.log(r1), n * 12)); a = g_.uniform(0, 2 * np.pi, n * 12); X, Y = r * np.sin(a), r * np.cos(a); k = keep(X, Y); return X[k][:n], Y[k][:n]
     for i, o in enumerate(srcs):
@@ -269,7 +269,7 @@ SHOTS = {  # name: position, target (model space), lens, time, width, height
     "eye": ((-14, 3.6, 41), (-2, 3.0, 8), 24, "day"), "south": ((-10, 3.6, 6), (60, 14, 62), 24, "day"), "air": ((-47, 30, 78), (0, 3, 2), 28, "day"), "feet": ((-3.5, 3.6, 45), (-1.5, 0, 39.5), 35, "day"), "far": ((-140, 4.2, 190), (0, 26, -40), 30, "day"), "dusk": ((14, 3.6, 40), (-10, 5, -10), 24, "dusk"), "safsafa": ((20, 3.6, -30), (-700, 200, 700), 28, "day")}
 
 
-def shots(names, w=960, h=600, spp=40, load=True):
+def shots(names, w=800, h=500, spp=32, load=True):
     if load: core.reset(); core.load_asset(NAME)
     import importlib; mats = importlib.import_module("materials")
     core.load_model("tabernacle", material=mats.get)
@@ -279,5 +279,7 @@ def shots(names, w=960, h=600, spp=40, load=True):
 if __name__ == "__main__":
     a = sys.argv[1:] or ["build", "web"]
     if "build" in a: build()
-    if "web" in a: web()
-    if "shots" in a: shots(a[a.index("shots") + 1].split(","))
+    if "web" in a:
+        with tl.turn(): web()
+    if "shots" in a:
+        with tl.turn(): shots(a[a.index("shots") + 1].split(","))

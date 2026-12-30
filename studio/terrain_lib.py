@@ -275,15 +275,21 @@ def import_gltf(asset, join_all=False):
     return out
 
 
-def web_land(name, comp, H, colour, rings, r0, size=2048, hole=None, limit=900_000, tint=1.0):
-    """Terrain of a setting for the browser: ring mesh to the skyline and its log-polar picture. Returns the open GLB."""
-    X, Y, T = ring_mesh(rings); X, Y = X.astype(np.float32), Y.astype(np.float32); r1 = rings[-1][0]; Z = H(X, Y); e = np.maximum(np.hypot(X, Y) * .004, .15); gx, gy = (H(X + e, Y) - H(X - e, Y)) / (2 * e), (H(X, Y + e) - H(X, Y - e)) / (2 * e); N = np.stack([-gx, -gy, np.ones_like(gx)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
-    if hole is not None: T = T[~hole(X, Y)[T].all(1)]
-    lp = LogPolar(r0, r1, size); gx, gy, r = lp.grid(); parts = [colour(a, b) for a, b in zip(np.array_split(gx, 16), np.array_split(gy, 16))]; rgb = np.concatenate([q[0] for q in parts]); z = np.concatenate([q[1] for q in parts]); rgb = rgb * relief_shade(z, gx, gy)[..., None] * tint; f = WORK / f"{name}_land.webp"; print("land colour", rgb.mean((0, 1)), "max", np.quantile(rgb, .999))
+def web_land(name, comp, H, colour, rings, r0, size=2048, limit=900_000, haze=((.50, .58, .68), 100000), near=420, detail="sand", warp=None):
+    """Terrain of a setting for the browser: ring mesh to the skyline and its log-polar picture, with the air of the distance
+    mixed into the picture (day haze as a colour that takes the light). Two meshes: `near`, which the page dresses with a scan's
+    normal map, and `far`. Returns the open GLB."""
+    X, Y, T = ring_mesh(rings); X, Y = X.astype(np.float32), Y.astype(np.float32); nom = np.hypot(X, Y)
+    if warp: X, Y = warp(X, Y)
+    r1 = rings[-1][0]; r = np.hypot(X, Y); Z = H(X, Y); e = np.maximum(r * .004, .15); gx, gy = (H(X + e, Y) - H(X - e, Y)) / (2 * e), (H(X, Y + e) - H(X, Y - e)) / (2 * e); air = lambda r: (1 - np.exp(-np.maximum(r - 300, 0) / haze[1]))[..., None]; N = np.stack([-gx, -gy, np.ones_like(gx)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True); N = N * (1 - air(r)) + np.array([0, 0, 1.]) * air(r); N /= np.linalg.norm(N, axis=1, keepdims=True)
+    lp = LogPolar(r0, r1, size); gx, gy, r = lp.grid(); parts = [colour(a, b) for a, b in zip(np.array_split(gx, 16), np.array_split(gy, 16))]; rgb = np.concatenate([q[0] for q in parts]); z = np.concatenate([q[1] for q in parts]); rgb = rgb * relief_shade(z, gx, gy)[..., None]; k = air(r); rgb = rgb * (1 - k) + np.array(haze[0], np.float32) * k; f = WORK / f"{name}_land.webp"; print("land colour", rgb.mean((0, 1)), "max", np.quantile(rgb, .999))
     for q in range(82, 20, -6):
         write_image(rgb, f, "WEBP", quality=q)
         if f.stat().st_size < limit: break
-    print("map", q, f.stat().st_size); uv = lp.uv(X, Y); p = np.stack([X, Y, Z], 1); p, uv, T, low = lp.seam(p, uv, T); N = np.concatenate([N, N[low]]); us, inv = np.unique(T, return_inverse=True); g = GLB(); m = g.material(f"{name}_land", rough=.95, map=g.image(f), own=True); g.node("land", g.mesh("land", p[us], N[us], uv[us], inv.ravel().astype(np.uint32), m), comp, "land"); print("land triangles", len(T)); g.land = len(T); return g
+    print("map", q, f.stat().st_size); uv = lp.uv(X, Y); p = np.stack([X, Y, Z], 1); p, uv, T, low = lp.seam(p, uv, T); N = np.concatenate([N, N[low]]); nom = np.concatenate([nom, nom[low]]); g = GLB(); im = g.image(f)
+    for part, k in (("near", nom[T].max(1) <= near), ("far", nom[T].max(1) > near)):
+        us, inv = np.unique(T[k], return_inverse=True); m = g.material(f"{name}_{part}", rough=.95, map=im, own=True, extras={"detail": detail} if part == "near" else None); g.node(part, g.mesh(part, p[us], N[us], uv[us], inv.ravel().astype(np.uint32), m), comp, part)
+    print("land triangles", len(T), "near", round(near)); return g
 
 
 # ---- shader helpers ------------------------------------------------------------------------
@@ -356,12 +362,12 @@ class GLB:
     def ext(self, name, required=False):
         for k in ("extensionsUsed",) + (("extensionsRequired",) if required else ()):
             if name not in self.j.setdefault(k, []): self.j[k].append(name)
-    def material(self, name, color=(1, 1, 1), rough=0.9, metal=0.0, map=None, normal=None, double=False, cutoff=None, own=False):
+    def material(self, name, color=(1, 1, 1), rough=0.9, metal=0.0, map=None, normal=None, double=False, cutoff=None, own=False, extras=None):
         m = {"name": name, "pbrMetallicRoughness": {"baseColorFactor": [*map_float(color), 1], "roughnessFactor": rough, "metallicFactor": metal}}
         if map is not None: m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": map}
         if normal is not None: m["normalTexture"] = {"index": normal}
         if double: m["doubleSided"] = True
-        if own: m["extras"] = {"own": True}
+        if own or extras: m["extras"] = {**({"own": True} if own else {}), **(extras or {})}
         if cutoff: m["alphaMode"] = "MASK"; m["alphaCutoff"] = cutoff
         self.j["materials"].append(m); return len(self.j["materials"]) - 1
     def mesh(self, name, p, n, uv, idx, material, col=None):
@@ -463,11 +469,17 @@ def lite_stone(o, faces, tint, gain=1.0):
     for m in o.data.materials:
         for q in m.node_tree.nodes:
             if q.type == "TEX_IMAGE" and ("diff" in q.image.name or "col" in q.image.name.lower()): img = q.image
-    m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); c = bpy.context.scene.collection; c.objects.link(o); bpy.context.view_layer.update(); p, n, uv, _ = arrays(o); c.objects.unlink(o); q, first, inv = np.unique(np.round(p * 5000).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); P = p[first]; N = np.zeros_like(P); np.add.at(N, inv, n); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+    o.modifiers.clear(); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); c = bpy.context.scene.collection; c.objects.link(o); bpy.context.view_layer.update(); p, n, uv, _ = arrays(o); c.objects.unlink(o); q, first, inv = np.unique(np.round(p * 5000).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); P = p[first]; N = np.zeros_like(P); np.add.at(N, inv, n); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
     w, h = img.size; a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]; r = max(1, w // 48); px = lambda t: a[np.clip((t[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((t[:, 0] % 1 * w).astype(int), 0, w - 1)]
     col = np.zeros((len(P), 3), np.float32); cnt = np.zeros(len(P)); g = np.random.default_rng(1)
     for _ in range(24): np.add.at(col, inv, linear(px(uv + g.normal(0, .012, uv.shape)))); np.add.at(cnt, inv, 1)
     col /= cnt[:, None]; lum = col @ np.array([.2126, .7152, .0722]); col = (lum[:, None] * .5 + col * .5) / max(lum.mean(), 1e-4) * .3 * gain * np.array(tint); foot = smooth(.10, -.02, P[:, 2])[:, None]; col = col * (1 - .35 * foot); return P, N, col.astype(np.float32), inv.reshape(-1, 3).astype(np.uint32)
+
+
+class turn:
+    """Wait for the machine before loading anything, then keep it for a short batch of renders in this process."""
+    def __enter__(self): import contextlib; self.old = core.cpu_lock; self.ctx = self.old("batch"); self.ctx.__enter__(); core.cpu_lock = lambda why="": contextlib.nullcontext()
+    def __exit__(self, *e): core.cpu_lock = self.old; return self.ctx.__exit__(*e)
 
 
 map_float = lambda c: [float(v) for v in c]

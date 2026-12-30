@@ -375,31 +375,31 @@ def grid_faces(nt, ns, flip=False):
     i = np.arange(nt - 1)[:, None] * ns + np.arange(ns - 1)[None]; q = np.stack([i, i + 1, i + ns + 1, i + ns], -1).reshape(-1, 4); return q[:, ::-1] if flip else q
 
 
-def feather(L, W, rng, nt=120, ns=25, barbs=46, tip=0.5, lead=0.42, relief=1.0, bend=0.06, sweep=0.05, thick=0.012, splits=2, low=False):
+def feather(L, W, rng, nt=120, ns=13, barbs=None, tip=0.5, lead=0.42, relief=1.0, bend=0.06, sweep=0.05, thick=0.03, splits=2, low=False, slant=1.15):
     """One feather, root at the origin, length along +x, broad face up (+z), leading edge towards +y. Lengths in the caller's unit.
-    `tip` 0 is pointed and 1 is square. Returns verts, quads, uv in [0, 1] (t along, s across)."""
-    t = np.linspace(0, 1, nt) if low else np.linspace(0, 1, nt) ** 0.94; s = np.linspace(-1, 1, ns); s = np.sign(s) * np.abs(s) ** 0.9
-    T, S = np.meshgrid(t, s, indexing="ij")
-    root = 0.34 + 0.66 * smoothstep(0, 0.30, T); p = 2.0 + 2.2 * tip; end = np.clip(1 - np.clip((T - (0.62 + 0.18 * tip)) / (0.38 - 0.18 * tip), 0, 1) ** p, 0, 1) ** (1 / p)
-    w = W * root * end * (1 - 0.10 * np.sin(np.pi * T)); a = np.where(S > 0, lead, 1 - lead); y = S * a * w; x = T * L
-    for _ in range(0 if low else splits):   # barbs that have parted: a narrow notch running in along the barb direction
-        t0 = rng.uniform(0.42, 0.9); side = rng.choice([-1, 1], p=[0.75, 0.25]); dep = rng.uniform(0.25, 0.7); run = (T - 0.10 * np.abs(S)); wd = rng.uniform(0.006, 0.014)
-        n = np.exp(-((run - t0) / wd) ** 2) * (np.sign(S) == side) * smoothstep(1 - dep, 1.0, np.abs(S)); y = y - np.sign(S) * n * a * w * 0.22; x = x - n * 0.012 * L
-    ph = barbs * (T * (1 + 0.04 * np.sin(5 * T + rng.uniform(0, 6))) - 0.42 * np.abs(y) / L) + 0.25 * np.sin(9 * S + rng.uniform(0, 6)); h = W * relief
-    r = 1 - 0.55 * T; z = -0.16 * W * S * S * np.where(S > 0, 1.2, 0.8) * end
+    Mesh rows run along the barbs, which leave the shaft at a slant, so each barb is a clean chased ridge about four rows wide.
+    `tip` 0 is pointed and 1 is square. Returns verts, quads, uv in [0, 1] (along, across)."""
+    t = np.linspace(0, 1, nt); t = t if low else 1 - (1 - t) ** 1.12; s = np.linspace(-1, 1, ns); s = np.sign(s) * np.abs(s) ** 1.15; T, S = np.meshgrid(t, s, indexing="ij"); a = np.where(S > 0, lead, 1 - lead)
+    def width(q):
+        q = np.clip(q, 0, 1); root = 0.30 + 0.70 * smoothstep(0, 0.32, q); k = 0.60 + 0.20 * tip; p = 2.0 + 1.6 * tip; return W * root * np.clip(1 - np.clip((q - k) / (1 - k), 0, 1) ** p, 0, 1) ** (1 / p) * (1 - 0.10 * np.sin(np.pi * q))
+    y = S * a * width(T); sl = slant * (1 - T ** 8) * smoothstep(0, 0.12, T)
+    for _ in range(12): y = 0.5 * y + 0.5 * S * a * width(T + sl * np.abs(y) / L)
+    x = np.minimum(T * L + sl * np.abs(y), L); end = smoothstep(1.0, 0.86, T)
     if not low:
-        g = np.abs(np.sin(np.pi * ph)); g = 1 - (1 - g) ** 2.2
-        vane = smoothstep(0.03, 0.16, np.abs(S)) * (1 - 0.5 * smoothstep(0.90, 1, np.abs(S)))
-        z = z + h * (0.030 * (g - 0.6) * vane * (0.75 + 0.25 * np.sin(2 * np.pi * (3 * T + rng.uniform())))) + h * 0.012 * np.sin(2 * np.pi * (2.3 * T + 1.1 * S + rng.uniform()))
-    z = z + W * 0.085 * r * np.exp(-(y / (0.040 * W * (0.5 + r))) ** 2)
-    c = bend * (1 + 0.5 * rng.uniform(-1, 1)); z = z - c * L * T ** 2; y = y + sweep * L * T ** 2.2 * -1
-    th = thick * W * (0.35 + 0.65 * end) + 0.0
+        for _ in range(splits):   # barbs that have parted, leaving a narrow notch along their own direction
+            t0 = rng.uniform(0.40, 0.86); side = rng.choice([-1, 1], p=[0.75, 0.25]); dep = rng.uniform(0.35, 0.75); wd = rng.uniform(1.2, 2.2) / nt
+            n = (np.sign(S) == side) * smoothstep(1 - dep, 1.0, np.abs(S)); g = np.exp(-((T - t0) / wd) ** 2); x = x + n * wd * L * 0.9 * np.tanh((T - t0) / wd * 1.5) * np.exp(-((T - t0) / (wd * 5)) ** 2); y = y * (1 - 0.16 * n * g)
+    z = -0.17 * W * S * S * np.where(S > 0, 1.2, 0.8) * (0.3 + 0.7 * end); r = 1 - 0.55 * T
+    if not low:
+        k = barbs or max(6, nt // 4); ph = k * T + 0.18 * np.sin(6 * T + rng.uniform(0, 6)); g = np.abs(np.sin(np.pi * ph)) ** 0.7; pitch = L / k
+        vane = smoothstep(0.02, 0.20, np.abs(S)) * (1 - 0.35 * smoothstep(0.85, 1, np.abs(S))); z = z + relief * 0.13 * pitch * (g - 0.7) * vane * (1 + 0.25 * np.sin(2 * np.pi * (2.6 * T + rng.uniform())))
+        z = z + W * 0.012 * np.sin(2 * np.pi * (1.9 * T + 0.9 * S + rng.uniform()))
+    z = z + W * 0.075 * r * np.exp(-(y / (0.045 * W * (0.5 + r))) ** 2); c = bend * (1 + 0.5 * rng.uniform(-1, 1)); z = z - c * L * T ** 2; y = y - sweep * L * T ** 2.2
     V = np.stack([x, y, z], -1).reshape(-1, 3); uv = np.stack([T, S * 0.5 + 0.5], -1).reshape(-1, 2); q = grid_faces(nt, ns, True)
     if low: return V, q, uv
-    # back face: coarse copy that shares the rim so that the feather is a closed sheet
-    B = V.copy(); B[:, 2] -= np.maximum(th, thick * W * 0.35).ravel(); n = len(V); rim = np.concatenate([np.arange(ns), np.arange(1, nt) * ns + ns - 1, (nt - 1) * ns + np.arange(ns - 2, -1, -1), np.arange(nt - 2, 0, -1) * ns])
-    k = np.stack([rim, np.roll(rim, -1), np.roll(rim, -1) + n, rim + n], 1)
-    return np.concatenate([V, B]), np.concatenate([q, q[:, ::-1] + n, k]), np.concatenate([uv, uv])
+    # back face shares the outline, so the feather is a closed sheet
+    B = V.copy(); B[:, 2] -= (thick * W * (0.4 + 0.6 * end)).ravel(); n = len(V); rim = np.concatenate([np.arange(ns), np.arange(1, nt) * ns + ns - 1, (nt - 1) * ns + np.arange(ns - 2, -1, -1), np.arange(nt - 2, 0, -1) * ns])
+    k = np.stack([rim, np.roll(rim, -1), np.roll(rim, -1) + n, rim + n], 1); return np.concatenate([V, B]), np.concatenate([q, q[:, ::-1] + n, k]), np.concatenate([uv, uv])
 
 
 def interp(keys, u):
@@ -431,7 +431,7 @@ class Wing:
         s.arm, s.trail, s.face, s.size, s.rng, s.low, s.k = arm, trail, face, size, rng, low, detail; s.parts = []
     def frame(s, u):
         d = unit(interp(s.trail, u)[0]); n = interp(s.face, u)[0]; n = unit(n - d * (n @ d)); return interp(s.arm, u)[0], d, n
-    def put(s, u, L, W, back=0.0, lift=0.0, roll=6.0, yaw=0.0, nt=100, ns=21, under=False, **kw):
+    def put(s, u, L, W, back=0.0, lift=0.0, roll=6.0, yaw=0.0, nt=140, ns=13, under=False, **kw):
         """`back` slides the root along the feather, `lift` raises it off the wing plane, `roll` tucks its inner vane under the next feather."""
         r = s.rng; p, d, n = s.frame(u); g = 1.0 if not s.low else 0
         yaw += r.normal(0, 1.1); roll += r.normal(0, 1.2); L *= 1 + r.normal(0, 0.022); W *= 1 + r.normal(0, 0.03)
@@ -458,7 +458,7 @@ def _wrap(s, u0, u1, count, L, W, phi, rad, along=0.7, phase=0.0, **kw):
     for i in range(count):
         u = u0 + (u1 - u0) * (i + 0.5 + phase) / count; e = 0.01; p, d, n = s.frame(u); t = unit(interp(s.arm, min(u + e, 1))[0] - interp(s.arm, u - e)[0]); lead = unit(np.cross(n, d)); lead = unit(lead - t * (lead @ t)); m = np.cross(t, lead); m *= np.sign(m @ n)
         a = math.radians(phi + r.normal(0, 2)); out = m * math.cos(a) + lead * math.sin(a); k = unit(d - t * (d @ t)) * (1 - along) * 1.2 + t * along; x = unit(k - out * (k @ out)); x = unit(x + r.normal(0, 0.03, 3)); z = unit(out - x * (out @ x)); R = float(np.interp(u, *rad)); l = L * (1 + r.normal(0, 0.06)); c, sn = math.cos(0.12), math.sin(0.12)
-        v, f, uv = feather(l, W * (1 + r.normal(0, 0.05)), r, nt=5, ns=4, low=True, **kw) if s.low else feather(l, W, r, nt=28, ns=11, barbs=12, splits=0, **kw)
+        v, f, uv = feather(l, W * (1 + r.normal(0, 0.05)), r, nt=5, ns=4, low=True, **kw) if s.low else feather(l, W, r, nt=26, ns=9, splits=0, **kw)
         x, z = x * c + z * sn * 0.35, z * c - x * sn * 0.35; y = np.cross(z, x); s.parts.append((p + out * R + v[:, :1] * x + v[:, 1:2] * y + v[:, 2:] * z, f, uv, u))
 Wing.wrap = _wrap
 
@@ -689,3 +689,109 @@ def skin_faces(f, W, names, drop=("pelvis", "spine", "thigh", "shin", "clav"), l
 
 def compact(v, f, uv=None):
     u, i = np.unique(f, return_inverse=True); return (v[u], i.reshape(f.shape)) if uv is None else (v[u], i.reshape(f.shape), uv)
+
+
+# ---------------------------------------------------------------- assembly
+def box_uv(v, f):
+    """Per corner uv in the units of v, projected along each face's main axis."""
+    n = np.abs(np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])); a = n.argmax(1); c = v[f]; return np.where(a[:, None, None] == 0, c[..., [1, 2]], np.where(a[:, None, None] == 1, c[..., [0, 2]], c[..., [0, 1]])).reshape(-1, 2)
+
+
+def merge_parts(P, scale):
+    """dict of (verts, quads, uv) -> one mesh; uv per vertex or per corner in metres, or None for a box projection. Feather uv in [0, 1] is left at a small size."""
+    V, Q, U, n = [], [], [], 0
+    for k, (v, f, uv) in P.items():
+        u = box_uv(v, f) if uv is None else (uv[f.ravel()] if len(uv) == len(v) else uv); V.append(v); Q.append(f + n); U.append(u * scale * (.35 if k == "wings" else 1)); n += len(v)
+    return np.concatenate(V), np.concatenate(Q), np.concatenate(U)
+
+
+def degenerate_free(f, uv):
+    """Quads with a repeated corner become triangles."""
+    t = (f[:, 2] == f[:, 3]) | (f[:, 0] == f[:, 3]); t |= (f[:, 0] == f[:, 1]) | (f[:, 1] == f[:, 2]); luv = uv.reshape(len(f), 4, 2); T, TU = [], []
+    for i in np.nonzero(t)[0]:
+        k = [c for c in range(4) if f[i, c] != f[i, (c + 1) % 4]]
+        if len(k) == 3: T.append(f[i, k]); TU.append(luv[i, k])
+    F = [f[~t]] + ([np.array(T)] if T else []); return F, np.concatenate([luv[~t].reshape(-1, 2)] + ([np.array(TU).reshape(-1, 2)] if T else []))
+
+
+def place(P, scale, turn, off, name, mat):
+    """Put a figure into the world: scale about its own origin, turn about z in degrees, then move."""
+    v, f, uv = merge_parts(P, scale); a = math.radians(turn); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]); F_, U = degenerate_free(f, uv); return obj(name, mesh(name, (v * scale) @ R.T + np.asarray(off), F_, U), mat)
+
+
+# ---------------------------------------------------------------- painted skin
+# The MakeHuman project's base mesh and skin photographs-turned-paint are CC0 (stated in the header of base.obj and of every
+# skin's .mhmat). Only the colour is used: it is carried across to the scanned head through matched landmarks.
+MH = core.WORK / "dl_mh"
+LM_FRONT = {  # name: (base mesh px, scan px) read off matched 640 px front views, 0.3 m wide
+    "eye_out": ((226, 278), (216, 257)), "eye_in": ((279, 284), (280, 264)), "lid_up": ((252, 269), (247, 245)), "lid_low": ((253, 290), (247, 269)), "nose_tip": ((320, 350), (320, 335)), "wing": ((286, 357), (279, 335)),
+    "nose_base": ((320, 378), (320, 357)), "mouth": ((265, 423), (257, 411)), "seam": ((320, 423), (320, 409)), "lip_up": ((320, 403), (320, 391)), "lip_low": ((320, 447), (320, 428)), "chin": ((320, 500), (320, 490)), "brow": ((250, 245), (245, 225)),
+    "bridge": ((320, 275), (320, 250)), "forehead": ((320, 150), (320, 130)), "cheek": ((215, 360), (200, 345)), "jaw": ((235, 470), (215, 455))}
+LM_SIDE = {"ear_top": ((965, 265), (930, 242)), "ear_low": ((985, 378), (965, 360)), "ear_front": ((990, 330), (970, 300)), "temple": ((1060, 250), (1040, 225))}
+
+
+def head_uv(mix=0.06):
+    """For each scan point of the head: a place in the base mesh's texture. Cached."""
+    p = CACHE / f"head_uv_{mix:.2f}.npz"
+    if p.exists(): return np.load(p)["uv"]
+    from scipy.interpolate import RBFInterpolator
+    from mathutils.bvhtree import BVHTree
+    d = np.load(CACHE / "mhbase.npz"); v, vt, f, ft = d["v"], d["vt"], d["f"], d["ft"]; tv = v[np.unique(f)][:, 2].max(); S = scans(2); s = S["m"] * (1 - mix) + S["fem"] * mix; ts = s[:, 2].max()
+    hf = f[v[f][:, :, 2].min(1) > tv - .34]; hft = ft[v[f][:, :, 2].min(1) > tv - .34]; sf = S["f"][s[S["f"]][:, :, 2].min(1) > ts - .34]; mk, sk = Skin((v, hf)), Skin((s, sf)); A, B = [], []
+    for n, (a, b) in LM_FRONT.items():
+        for sx in ((1, -1) if abs(a[0] - 320) > 3 else (1,)):
+            q = [(k, (sx * (px - 320) / 640 * .3, t - .14 + (320 - py) / 640 * .3)) for k, (px, py), t in ((mk, a, tv), (sk, b, ts))]; h = [k.cast((x, -.4, z), (0, 1, 0)) for k, (x, z) in q]
+            if all(h): A.append(h[0][0]); B.append(h[1][0])
+    for n, (a, b) in LM_SIDE.items():
+        for sx in (1, -1):
+            h = [k.cast((sx * .4, -.05 - (px - 640 - 320) / 640 * .3, t - .14 + (320 - py) / 640 * .3), (-sx, 0, 0)) for k, (px, py), t in ((mk, a, tv), (sk, b, ts))]
+            if all(h): A.append(h[0][0]); B.append(h[1][0])
+    A, B = np.array(A), np.array(B); u, inv = np.unique(hf, return_inverse=True); hv = v[u]; q = inv.reshape(hf.shape); w = hv + RBFInterpolator(A, B - A, kernel="thin_plate_spline", smoothing=1e-6)(hv); tree = BVHTree.FromPolygons(s.tolist(), sf.tolist())
+    for it in range(8):
+        N = vnormals(w, q); D = np.zeros_like(w)
+        for i in range(len(w)):
+            c, n, _, dist = tree.find_nearest(Vector(w[i]))
+            if dist < .02 and (np.array(n) @ N[i]) * (1 if True else 0) > .3: D[i] = np.array(c) - w[i]
+        D = relax(D, q, 6, .5); w = w + D * .8
+    tr = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); tt = np.concatenate([hft[:, [0, 1, 2]], hft[:, [0, 2, 3]]]); t2 = BVHTree.FromPolygons(w.tolist(), tr.tolist()); S3 = scans(3); p3 = S3["m"] * (1 - mix) + S3["fem"] * mix; uv = np.full((len(p3), 2), -1.0); idx = np.nonzero(p3[:, 2] > ts - .33)[0]; C = np.zeros((len(idx), 3)); T = np.zeros(len(idx), int)
+    for k, i in enumerate(idx): c, n, T[k], _ = t2.find_nearest(Vector(p3[i])); C[k] = c
+    a, b, c = (w[tr[T, k]] for k in range(3)); e0, e1, e2 = b - a, c - a, C - a; d00, d01, d11, d20, d21 = (e0 * e0).sum(1), (e0 * e1).sum(1), (e1 * e1).sum(1), (e2 * e0).sum(1), (e2 * e1).sum(1); den = d00 * d11 - d01 * d01; y = (d11 * d20 - d01 * d21) / den; z = (d00 * d21 - d01 * d20) / den
+    uv[idx] = vt[tt[T, 0]] * (1 - y - z)[:, None] + vt[tt[T, 1]] * y[:, None] + vt[tt[T, 2]] * z[:, None]; np.savez(p, uv=uv); return uv
+
+
+def sample(img, uv):
+    """Bilinear lookup; img is (h, w, c) with the first row at the top."""
+    h, w = img.shape[:2]; x = np.clip(uv[:, 0] * w - .5, 0, w - 1.001); y = np.clip((1 - uv[:, 1]) * h - .5, 0, h - 1.001); i, j = y.astype(int), x.astype(int); a, b = (y - i)[:, None], (x - j)[:, None]
+    return (img[i, j] * (1 - a) + img[i + 1, j] * a) * (1 - b) + (img[i, j + 1] * (1 - a) + img[i + 1, j + 1] * a) * b
+
+
+# ---------------------------------------------------------------- palaeo-Hebrew
+# Letter shapes as pen strokes on a unit box, drawn after eighth to sixth century BC Judahite seals and ostraca. Read right to left.
+def _ring(cx, cy, r, n=17): return [(cx + r * math.cos(2 * math.pi * i / (n - 1)), cy + r * math.sin(2 * math.pi * i / (n - 1))) for i in range(n)]
+PALAEO = {
+    "א": [[(.95, .88), (.05, .52), (.95, .22)], [(.66, 1.02), (.50, -.02)]], "ב": [[(.80, .52), (.34, .62), (.52, 1.0), (.82, .86), (.78, .45), (.62, .10), (.10, .02)]], "ג": [[(.80, 0), (.62, 1.0), (.18, .62)]],
+    "ד": [[(.86, 0), (.76, 1.0), (.12, .60), (.80, .42)]], "ה": [[(.76, 0), (.86, 1.0), (.08, .86)], [(.83, .74), (.12, .58)], [(.80, .48), (.16, .31)]], "ו": [[(.60, 0), (.58, .52), (.86, .70), (.90, 1.0)], [(.58, .52), (.24, .62), (.14, .94)]],
+    "ז": [[(.12, 1.0), (.90, .94)], [(.62, .97), (.38, .04)], [(.08, .04), (.88, 0)]], "ח": [[(.16, 0), (.20, 1.0)], [(.80, 0), (.84, 1.0)], [(.19, .82), (.83, .88)], [(.18, .50), (.82, .56)], [(.17, .18), (.81, .24)]],
+    "ט": [_ring(.5, .5, .42), [(.22, .80), (.78, .20)], [(.22, .20), (.78, .80)]], "י": [[(.92, .02), (.34, .06), (.62, .98), (.06, .84)], [(.48, .52), (.02, .42)]], "כ": [[(.62, 0), (.58, .50), (.94, .92)], [(.58, .50), (.14, .92)], [(.58, .50), (.50, 1.0)]],
+    "ל": [[(.30, 1.0), (.26, .20), (.58, 0), (.86, .24)]], "מ": [[(.02, .62), (.20, .96), (.38, .62), (.58, .96), (.76, .60), (.82, .30), (.60, 0)]], "נ": [[(.10, .92), (.34, .58), (.66, .94), (.74, .40), (.58, 0)]],
+    "ס": [[(.52, 0), (.54, 1.0)], [(.14, .92), (.90, .96)], [(.16, .70), (.88, .74)], [(.18, .48), (.86, .52)]], "ע": [_ring(.5, .45, .36)], "פ": [[(.24, .62), (.52, 1.0), (.80, .74), (.62, 0)]], "צ": [[(.20, 0), (.24, 1.0)], [(.23, .72), (.56, .92), (.62, .52), (.94, .66)]],
+    "ק": [_ring(.5, .74, .27), [(.50, 1.02), (.50, 0)]], "ר": [[(.78, 0), (.74, 1.0), (.14, .70), (.74, .46)]], "ש": [[(.0, .86), (.26, .16), (.50, .74), (.74, .16), (1.0, .86)]], "ת": [[(.10, .90), (.90, .12)], [(.14, .10), (.84, .92)]], "·": [[(.5, .45), (.5, .55)]]}
+TRIBES = ["ראובן", "שמעון", "לוי", "יהודה", "דן", "נפתלי", "גד", "אשר", "יששכר", "זבולן", "יוסף", "בנימן"]  # in the order of birth, Exodus 28:10
+
+
+def inscription(text, height, gap=.32, word=.55, widths=.82):
+    """Strokes of a line of text as segments (n, 2, 2), centred on the origin, first letter at the right."""
+    x, S = 0.0, []
+    for c in text:
+        if c == " ": x -= word * height; continue
+        w = height * (widths if c != "·" else .2); x -= w
+        for s in PALAEO[c]: p = np.array(s, float) * [w, height] + [x, 0]; S += [(p[i], p[i + 1]) for i in range(len(p) - 1)]
+        x -= gap * height
+    S = np.array(S); lo, hi = S.reshape(-1, 2).min(0), S.reshape(-1, 2).max(0); return S - (lo + hi) / 2
+
+
+def engrave(p, segs, width, depth):
+    """Depth of a V-cut with a rounded floor at 2D points p."""
+    d = np.full(len(p), 1e9)
+    for a, b in segs: e = b - a; t = np.clip(((p - a) @ e) / max(e @ e, 1e-12), 0, 1); d = np.minimum(d, np.linalg.norm(p - a - t[:, None] * e, axis=1))
+    return -depth * np.clip(1 - d / width, 0, 1) ** .7

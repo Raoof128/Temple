@@ -256,7 +256,7 @@ def build(vox=.0135, web=True):
     return objs
 
 
-def shots(out, names, w=1100, h=740, spp=40):
+def shots(out, names, w=800, h=560, spp=32):
     """Judging renders of the saved asset with the finished materials."""
     core.reset(); col = core.load_asset("sea"); S.preview(list(col.all_objects)); S.court_light(sun=(.80, 0, -.75)); c = core.V(-36, 0, 38); P = lambda x, y, z: Vector(c) + Vector((x, y, z))
     views = {"wide": (P(9.5, -17.5, 4.3), P(0, -.4, 4.1), 42), "oxen": (P(5.2, -12.2, 3.1), P(.3, -6.2, 2.9), 40), "rim": (P(2.6, -9.6, 8.9), P(.2, -4.6, 7.9), 50), "top": (P(7, -12, 14), P(0, 0, 7.4), 45), "head": (P(1.9, -10.2, 3.9), P(.05, -7.7, 3.35), 50), "under": (P(5.2, -7.2, 2.0), P(1.6, -2.6, 3.0), 32)}
@@ -294,5 +294,9 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "ox":
     S.court_light(); views = {"side": ((11, -.6, 2.4), (0, -.6, 2.0), 50), "q": ((6.5, -8.5, 3.0), (0, -.6, 2.05), 50), "rear": ((5.5, 8.0, 3.2), (0, .3, 1.9), 50), "front": ((1.2, -11, 2.2), (0, 0, 2.05), 50), "head": ((2.6, -6.4, 3.6), (0, -2.55, 3.2), 60)}
     for k in (sys.argv[5] if len(sys.argv) > 5 else "side,q").split(","): S.eye(*views[k]); core.render(out / f"ox_{k}.png", 900, 700, 32)
 
-elif __name__ == "__main__" and "shot" in sys.argv: i = sys.argv.index("shot"); shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
-elif __name__ == "__main__": build(web="noweb" not in sys.argv)
+elif __name__ == "__main__" and "shot" in sys.argv:
+    i = sys.argv.index("shot")
+    with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+elif __name__ == "__main__" and "noweb" in sys.argv: build(web=False)
+elif __name__ == "__main__":
+    with S.held("web copy"): build()

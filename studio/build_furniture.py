@@ -1,7 +1,7 @@
 """Gold furniture of both houses: ark chest and mercy seat, tables, lampstands, incense altars.
 
   python build_furniture.py                 writes furniture_tab and furniture_tmp (.blend, .json, .glb)
-  python build_furniture.py shot <piece>    test render: ark | table | lampstand | incense, optional view number
+  python build_furniture.py shot all        test renders; or name views: ark0 table1 lampstand2 incense0
 
 Each piece is modelled once at the origin, standing on z = 0 with its front (model +Z) towards -Y, then placed.
 Sizes come from Exodus 25:10-40, 30:1-5 and the layout of src/model/furniture.js.
@@ -305,18 +305,23 @@ def interior(light="lamp"):
     for i in range(7): lampl(-3.6, -2.6 + i * .45, 3.1, 14, .035, 1900)
     a = bpy.data.lights.new("door", "AREA"); a.size = 3; a.size_y = 5; a.shape = "RECTANGLE"; a.energy = 60; a.color = (.75, .85, 1.); o = P.link(bpy.data.objects.new("door", a)); o.location = (2.5, -5.6, 4); o.rotation_euler = (pi / 2, 0, .25); s.view_settings.exposure = 1.1; s.view_settings.use_white_balance = True; s.view_settings.white_balance_temperature = 3000
 
-def shot(piece, views=None, spp=32):
+AT = {"ark": (-3.0, 1.6), "lampstand": (.45, 2.2), "table": (3.3, 1.2), "incense": (.5, -1.0)}  # all four share one room, so one scene serves every view
+def shot(names, spp=32, w=800, h=540):
+    """names: "all", or views such as ark0 table1."""
     import materials as M
-    core.reset(); P.Q = 1.; objs = place(build(piece), piece, [(0, 0, 0, 0)])
+    core.reset(); P.Q = 1.; objs = []; k = 0; views = [(a, i) for i in range(3) for a in AT] if names == ["all"] else [(n[:-1], int(n[-1])) for n in names]
+    for a in {v[0] for v in views} if "wide0" not in names else AT: objs += place(build(a), a, [(*AT[a], 0, 0)])
     for o in objs:
         for sl in o.material_slots:
             if sl.material.get("shared"): sl.material = M.get(sl.material.name.split(".")[0])
-    print(piece, sum(P.tris(o) for o in {o.data.name: o for o in objs}.values()), "unique triangles"); interior()
-    for i in views or range(3):
-        p, t, lens = VIEWS[piece][i]; core.camera(p, t, lens); core.render(core.SHOTS / f"furn_{piece}_{i}.png", 880, 590, spp)
+    interior()
+    for a, i in views:
+        if a == "wide": core.camera((0, 2.9, 7.2 + 5.5), (0, 1.35, -1), 38)
+        else: (x, y), (p, t, lens) = AT[a], VIEWS[a][i]; core.camera((p[0] + x, p[1], p[2] - y), (t[0] + x, t[1], t[2] - y), lens)
+        core.render(core.SHOTS / f"furn_{a}_{i}.png", w, h, spp)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "shot": shot(sys.argv[2], [int(x) for x in sys.argv[3:]] or None)
+    if len(sys.argv) > 1 and sys.argv[1] == "shot": shot(sys.argv[2:])
     else:
         for a in sys.argv[1:] or PLACE: make(a)
