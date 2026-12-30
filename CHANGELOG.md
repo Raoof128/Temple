@@ -8,3 +8,4 @@
 - Raouf: Added search by item or verse, a guided walk, evidence marks, an MCP server and WebMCP tools.
 - Raouf: Replaced the first flat look with scanned materials, woven cloth, sculpted parts, photographed skies and path-traced viewpoints.
 - Raouf: Added a game with nine people, set on the day the Tabernacle went up and in the days before the Temple's dedication.
+- Raouf: Reviewed how people use AI for realistic terrain and assets in 2026 (`docs/RESEARCH.md`), and added a check for wrong sizes and floating parts, `studio/check_assets.py`.

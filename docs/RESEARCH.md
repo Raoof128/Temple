@@ -36,6 +36,34 @@ What this project does about it: sizes are parameters, tests measure the finishe
 
 **Why fixed viewpoints.** The rooms are lined with gold, so most of what you see is reflection. Reflections cannot be baked for a free camera, and no browser traces them at this quality on a phone. So each standing point is path-traced in Blender Cycles as a full panorama. The page projects it back onto the measured model from the exact point where it was rendered. Standing still, you see the render itself. Moving between points, the model supplies the depth.
 
+## How people build realistic terrain and assets with AI in 2026
+
+| Method | What it gives | What we checked | Used here? |
+|---|---|---|---|
+| Measured elevation (SRTM and similar) plus erosion | The true skyline of a real place | World Creator 2026.3 added import of real elevation files. Read | **Yes.** Both skylines are measured. Erosion only fills in below the 30 m posts |
+| AI terrain: *InfiniteDiffusion* / Terrain Diffusion (SIGGRAPH 2026) | Endless invented land, MIT licence | The paper works at 90 m per pixel, and the author also publishes a 30 m model. Neither is finer than SRTM. Paper read in part, model page read | No. It invents land. Jerusalem's hills are known, and for Sinai we use the traditional place, labelled as such |
+| Agent-driven terrain apps: World Creator 4 | An MCP server lets Claude or ChatGPT drive it | Early access, November 2026. Windows first, macOS now, Linux to come. Read | No Linux version yet |
+| Image to 3D: TRELLIS.2 | Mesh with PBR materials, MIT licence | Its README asks for an NVIDIA GPU with at least 24 GB. Read | No GPU here |
+| Image to 3D: Meshy, Tripo, Rodin, Hunyuan3D | Fast props | Compared by a vendor in the same market, October 2026. Read. Licences not checked with each vendor | No. Sizes and counts from the text cannot be promised |
+| AI texturing in Blender: StableGen 0.4.0 | Paints a mesh from several views through ComfyUI | About 8 GB of video memory at least. Some of its models are non-commercial. Read | No GPU here |
+| Photo to PBR material: Ubisoft CHORD | Full material maps from one picture | Licence is research-only and copyleft. Read | No, because of the licence |
+| Scanned CC0 materials | Real surfaces with no lighting baked in | Licences logged in `studio/CREDITS.json` | **Yes** |
+| World models: Marble, HY-World 2.0 | A whole scene as Gaussian splats, sometimes a mesh | Marble exports need a paid plan. HY-World's licence excludes the EU, the UK and South Korea. Read | No. Geometry is "plausible, not measured" |
+| Splats baked from a finished 3D model | Path-traced light with true sizes, free movement | Described by a splat studio, September 2026. Read | Not yet. Training needs a GPU. Our panoramas use the same idea from fixed points |
+| Code-writing agents in Blender | Exact, editable, repeatable parts | 3DCodeBench. Read in part | **Yes.** This is our main method |
+
+### What makes AI assets look fake, and our answer
+
+| Giveaway | Source | Answer |
+|---|---|---|
+| Light and shadow painted into the colour, so the object is lit twice | Liz Edwards in *Game Developer*, November 2024. Read | Scanned colour maps without light, and all light from the renderer |
+| "Dense automesh", jumbled UVs, 50,000 triangles for a crate | Same | Parts are modelled in code, with a smaller copy for the web |
+| Details that melt together | Same | Parts are built and named one by one, then checked in close-up |
+| Parts that float or do not connect | 3DCodeBench, May 2026: successful renders "still suffer from disconnected or floating 3D geometric components" | `studio/check_assets.py` follows every piece back to the ground and compares sizes with the measured model. `--self-test` lifts one part to prove that the check can fail |
+| One attempt, never revised | 3DCodeBench: multi-turn refinement improves results | Every part is rendered, looked at, corrected and rendered again |
+
+**Why no AI "enhance" pass on the finished pictures.** Image models can add convincing grain, but they also redraw what they see. A lampstand could gain a branch. The picture must keep the numbers in the text.
+
 ## The buildings
 
 Sources for every part are in `src/data/`, with a note on how much of each was read. The main ones:
