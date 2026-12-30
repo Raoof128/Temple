@@ -36,17 +36,17 @@ def block_mesh(size, seed, finish="saw", res=.075, wear=None, open_back=False):
     p = np.concatenate(pts); f = np.concatenate(faces); _, first, inv = np.unique(np.round(p * 1e5).astype(np.int64), axis=0, return_index=True, return_inverse=True); p, f = p[first], inv.ravel()[f]
     d = h - np.abs(p); srt = np.sort(d, 1); edge = srt[:, 1]  # distance to the nearest arris along the face
     # arrises: tight where sheltered, rounded where knocked, a few real spalls
-    r = {"saw": .010, "boss": .014, "slab": .020, "plain": .012}[finish] * (1 + .9 * np.clip(noise3(p, 1.9, seed) * 1.6, -.6, 1.5)); r += .010 * np.clip(noise3(p, 9, seed + 3), 0, 1)
-    for _ in range(g.integers(2, 6)):  # spalls sit on an edge or corner
-        c = g.uniform(-1, 1, 3) * h; k = g.permutation(3)[:2]; c[k] = np.sign(c[k]) * h[k]; R = g.uniform(.05, .20) * (1.5 if finish in ("slab", "boss") else 1); dd = np.linalg.norm((p - c) * g.uniform(.7, 1.4, 3), axis=1) / R; r = np.maximum(r, R * .42 * smooth(1.15, .25, dd + noise3(p, 7, seed + 9) * .35))
+    r = {"saw": .019, "boss": .024, "slab": .024, "plain": .012}[finish] * (1 + .9 * np.clip(noise3(p, 1.9, seed) * 1.6, -.6, 1.5)); r += (.004 if finish == 'plain' else .022) * np.clip(noise3(p, 6, seed + 3) - .05, 0, 1)
+    for _ in range(g.integers(2, 5) if finish == 'plain' else g.integers(5, 13)):  # spalls sit on an edge or corner
+        c = g.uniform(-1, 1, 3) * h; k = g.permutation(3)[:2]; c[k] = np.sign(c[k]) * h[k]; R = .05 + .24 * g.random() ** 2.2; R = R * (1.4 if finish in ("slab", "boss") else 1); dd = np.linalg.norm((p - c) * g.uniform(.7, 1.4, 3), axis=1) / R; r = np.maximum(r, R * .42 * smooth(1.15, .25, dd + noise3(p, 7, seed + 9) * .35))
     r = np.minimum(r, h.min() * .8)[:, None]; core_ = np.clip(p, -(h - r), h - r); o = p - core_; L = np.linalg.norm(o, axis=1, keepdims=True); q = core_ + o / np.maximum(L, 1e-9) * np.minimum(L, r); chip = np.linalg.norm(q - p, axis=1)
     n = np.zeros_like(p); k = d.argmin(1); n[np.arange(len(p)), k] = np.sign(p[np.arange(len(p)), k]); flat = smooth(.0, .06, edge)
     m = {"saw": .13, "boss": .17, "slab": 9, "plain": 9}[finish] * (1 + .12 * noise3(p, .9, seed + 11)); inb = smooth(m - .012, m + .012, edge) * (k != 2)
-    if finish == "saw": rel = inb * (.004 + .005 * g.random()) + noise3(p, .8, seed + 1) * .006 + noise3(p, 5, seed + 2) * .0022
+    if finish == "saw": rel = inb * (.004 + .010 * g.random()) + noise3(p, .55, seed + 1) * .016 + noise3(p, 2.1, seed + 6) * .007 + noise3(p, 6, seed + 2) * .003
     elif finish == "boss": rough = noise3(p, 1.5, seed + 1) * .5 + noise3(p, 3.7, seed + 2) * .32 + noise3(p, 9, seed + 4) * .16; rel = inb * (.030 + .020 * g.random() + rough * .040) * smooth(m, m + .16, edge) + noise3(p, 5, seed + 2) * .002
     elif finish == "slab": rel = noise3(p, .7, seed + 1) * .010 + noise3(p, 3.2, seed + 2) * .004; rel -= .018 * smooth(.35, 0, edge) * (k == 2) * (.4 + .6 * g.random())
     else: rel = noise3(p, .8, seed + 1) * .006 + noise3(p, 5, seed + 2) * .003
-    for _ in range(g.integers(0, 4) if finish != "plain" else 0):  # shallow scars on the face
+    for _ in range(g.integers(1, 7) if finish != "plain" else 0):  # shallow scars on the face
         c = g.uniform(-.85, .85, 3) * h; dd = np.linalg.norm((p - c) * [1, .0, 1.3] if finish != "slab" else (p - c) * [1, 1.2, 0], axis=1); R = g.uniform(.05, .16); rel = rel - .012 * smooth(R, R * .3, dd + noise3(p, 6, seed + 13) * R * .5)
     q = q + n * (rel * flat)[:, None]
     if wear is not None: q = wear(q, n, flat)
@@ -130,7 +130,7 @@ def run(yard, key, axis, a0, a1, p, q, courses, openings=(), finish="saw", leaf=
 def beds(*parts):
     """Bed heights: parts are (top, number of courses); heights within a part vary a little and sum exactly."""
     out = [0.0]
-    for top, n in parts: k = 1 + rng.uniform(-.07, .07, n); out += list(out[-1] + np.cumsum(k / k.sum()) * (top - out[-1])); out[-1] = top
+    for top, n in parts: k = 1 + rng.uniform(-.13, .13, n); out += list(out[-1] + np.cumsum(k / k.sum()) * (top - out[-1])); out[-1] = top
     return out
 
 
@@ -138,7 +138,7 @@ def beds(*parts):
 def ashlar(kind):
     """Meleke limestone for separate blocks: tone, bedding and tool direction change from stone to stone (one random number each)."""
     import materials as M
-    pave = kind == "slab"; g = M.G(f"temple_{kind}"); rnd = g.rnd(); R3 = lambda k: g.white3(rnd * 913.7, k); R = lambda k: g.white(rnd * 713.3, k); w = g.pos(); ob = g.node("TexCoord", (), "Object"); x, y, z = g.sep(ob); nx, ny, nz = g.sep(g.node("NewGeometry", (), "True Normal")); wx, wy, wz = g.sep(w)
+    pave = kind == "slab"; g = M.G(f"temple_{kind}"); rnd = g.m("FRACT", g.rnd() + g.attr("stone", 2) * 7.13); R3 = lambda k: g.white3(rnd * 913.7, k); R = lambda k: g.white(rnd * 713.3, k); w = g.pos(); ob = g.node("TexCoord", (), "Object"); x, y, z = g.sep(ob); nx, ny, nz = g.sep(g.node("NewGeometry", (), "True Normal")); wx, wy, wz = g.sep(w)
     edge, chip, boss = g.attr("edge", 2), g.attr("chip", 2), g.attr("boss", 2); ln = g.node("VectorTransform", {"Vector": g.node("NewGeometry", (), "Normal")}, vector_type="NORMAL", convert_from="WORLD", convert_to="OBJECT"); ax, ay, az = (g.m("ABSOLUTE", v) for v in g.sep(ln))
     top = g.m("GREATER_THAN", az, .7); side = g.m("GREATER_THAN", ax, .7); uv = g.mixv(g.mixv(g.xyz(x, z), g.xyz(y, z), side), g.xyz(x, y), top); off = R3(1.)
     def lay(id): return g.v("ADD", g.v("SCALE", uv, scale=1 / M.S2C[id]), off)
@@ -155,13 +155,16 @@ def ashlar(kind):
     joint = g.step(edge, .035, .0)
     if pave:  # dust in the joints, a polished way from gate to steps, water by the Sea and stands, soot by the altar
         dirt = g.step(edge + (g.noise(w, 2.2, 5., .65) - .5) * .5, .16, .0); col = g.mix(col, (.335, .245, .15), g.m("ADD", dirt * .85, g.step(g.noise(w, .16, 6., .62), .46, .66) * .42, clamp=True))
-        way = g.step(g.m("ABSOLUTE", wx + (g.noise(w, .12, 2.) - .5) * 5.), 8., 2.5) * g.step(wy, -30., -34.); rough = .84 - way * .26 - worn * .10
+        way = g.step(g.m("ABSOLUTE", wx + (g.noise(w, .12, 2.) - .5) * 5.), 8., 2.5) * g.step(wy, -30., -34.); ramp_ = g.step(g.m("ABSOLUTE", wy + 62. + (g.noise(w, .5, 3.) - .5) * 1.2), 1.9, .5) * g.m("GREATER_THAN", wz, .06) * g.m("LESS_THAN", wx, -8.); way = g.m("MAXIMUM", way, ramp_); col = g.mix(col, g.v("SCALE", col, scale=1.13), way * .8); rough = .84 - way * .26 - worn * .10
         ragged = (g.noise(w, .55, 6., .68) - .5); sea = g.v("LENGTH", g.v("SUBTRACT", g.xyz(wx, wy), (-36., -38., 0.))) + ragged * 5.; wet = g.step(sea, 9.5, 6.4); tide = g.step(g.m("ABSOLUTE", sea - 9.8), .7, .0) * .5 + g.step(g.m("ABSOLUTE", sea - 12.4), .5, .0) * .3
         for zc in (10., 1., -8., -17., -26.): sd = g.v("LENGTH", g.v("SUBTRACT", g.xyz(g.m("ABSOLUTE", wx), wy), (36., -zc, 0.))) + ragged * 3.2; wet = g.m("MAXIMUM", wet, g.step(sd, 3.5, 2.2) * .85); tide = g.m("MAXIMUM", tide, g.step(g.m("ABSOLUTE", sd - 4.), .35, .0) * .5)
         col = g.mix(g.v("SCALE", col, scale=1 - wet * .48), (.66, .60, .48), tide * .45); rough = g.mixf(rough, .28 + g.noise(w, 3., 4.) * .3, wet)
         bx = g.m("MAXIMUM", g.m("ABSOLUTE", wx) - 10., 0.); by = g.m("MAXIMUM", g.m("ABSOLUTE", wy + 62.) - 10., 0.); al = g.m("SQRT", bx * bx + by * by) + ragged * 9.; soot = g.step(al, 13., 0.) * (.35 + g.step(g.noise(w, .9, 6., .7), .4, .62) * .65); col = g.mix(col, (.045, .038, .032), soot * .72); ash = g.step(g.noise(w, 1.7, 5., .7), .56, .68) * g.step(al, 15., 2.); col = g.mix(col, (.42, .40, .37), ash * .45)
     else:
-        streak = g.step(g.noise(g.v("MULTIPLY", w, (1.9, 1.9, .16)), 1., 6., .62), .52, .74); foot = g.step(wz + (g.noise(w, .8, 4.) - .5) * 1.6, 2.2, .1); shade = joint * .55 + g.step(edge, .10, 0.) * .15 + pits * .35 + streak * .26; col = g.mix(col, (.16, .115, .07), g.m("MINIMUM", shade, .85) * .75); col = g.mix(col, (.36, .265, .165), g.m("MAXIMUM", foot * .55, top * .45 * g.noise(w, 1.2, 4.))); lich = g.step(g.noise(w, 2.8, 5., .7), .66, .72) * g.step(g.noise(w, .23, 3.), .5, .62); col = g.mix(col, (.23, .215, .185), lich * .5); rough = .87 - worn * .08
+        streak = g.step(g.noise(g.v("MULTIPLY", w, (1.9, 1.9, .16)), 1., 6., .62), .52, .74); inside = g.m("MULTIPLY", g.step(g.m("ABSOLUTE", wx), 28.2, 28.1), g.step(wy, -8.2, -8.1)); floor = inside * 3.; hgt = wz - floor; foot = g.step(hgt + (g.noise(w, .8, 4.) - .5) * 1.8, 2.6, .0); splash = g.step(hgt + (g.noise(g.v("MULTIPLY", w, (1., 1., .5)), 2.6, 5., .7) - .5) * 1.5, 1.1, .1)
+        run = g.noise(g.v("MULTIPLY", w, (2.6, 2.6, .05)), 1., 5., .66); fine = g.noise(g.v("MULTIPLY", w, (9., 9., .10)), 1., 4., .6); drip = 0.
+        for zt, reach in ((33.2, 7.), (18., 4.5), (4.8, 2.2)): drip = g.m("MAXIMUM", drip, g.step(wz, zt - reach, zt - .1) * g.m("LESS_THAN", wz, zt + .02))
+        drip = drip * g.step(run, .47, .66) * (.45 + fine * .9) * g.m("LESS_THAN", az, .5); shade = joint * .55 + g.step(edge, .10, 0.) * .15 + pits * .35 + streak * .26; col = g.mix(col, (.16, .115, .07), g.m("MINIMUM", shade, .85) * .75); col = g.mix(col, (.36, .265, .165), g.m("MAXIMUM", foot * .42, top * .45 * g.noise(w, 1.2, 4.))); col = g.mix(col, (.27, .19, .115), splash * .34); col = g.mix(col, (.205, .155, .105), g.m("MINIMUM", drip * .62, .5)); col = g.mix(col, (.80, .73, .61), g.m("MULTIPLY", drip, g.step(fine, .62, .72)) * .35); lich = g.step(g.noise(w, 2.8, 5., .7), .66, .72) * g.step(g.noise(w, .23, 3.), .5, .62); col = g.mix(col, (.23, .215, .185), lich * .5); rough = .87 - worn * .08
     return g.done(g.bsdf(Base_Color=col, Roughness=rough, Specular_IOR_Level=.36, Normal=g.bump(h)))
 
 
@@ -190,7 +193,7 @@ def merge(name, meshes):
     mats = []; bm = bmesh.new()
     for me, mat in meshes:
         if mat not in mats: mats.append(mat)
-        me.polygons.foreach_set("material_index", np.full(len(me.polygons), mats.index(mat), np.int32)); bm.from_mesh(me)
+        me.polygons.foreach_set("material_index", np.full(len(me.polygons), mats.index(mat), np.int32)); q = me.attributes.get("stone") or me.attributes.new("stone", "FLOAT", "POINT"); q.data.foreach_set("value", np.full(len(me.vertices), rng.random(), np.float32)); bm.from_mesh(me)
     out = bpy.data.meshes.new(name); bm.to_mesh(out); bm.free()
     for m in mats: out.materials.append(m)
     return out
@@ -293,6 +296,7 @@ def lay_all(Y, mats, cedar, bronze, bronze_dark):
             for k in range(3):
                 g, d0 = .22 * k, .2 + k * .28; f0, f1 = (13 - d0, 13 - d0 + .25); boxes = [(-.9 - .25 + g - .02, -.9 + g, 0, 5), (.9 - g, .9 + .27 - g, 0, 5), (-.9 + g, .9 - g, 5 - .25 - g, 5 - g), (-.9 + g, .9 - g, g * .6, .25 + g * .6)]
                 for j, (a, b, z0, z1) in enumerate(boxes): Y.one(("tmp.windows", "frame"), placed(block_mesh((b - a, .25, z1 - z0), 1200 + (k * 4 + j) + int(abs(zc)) * 13 + (s > 0) * 7, "plain", res=.12), (s * (f0 + f1) / 2, -zc + s * (a + b) / 2, P + 18 + (z0 + z1) / 2), (0, 0, s * math.pi / 2)), mats["sawu"])
+            for j, (a, b, z0, z1) in enumerate(((-.92, -.63, 0, 5), (.63, .92, 0, 5), (-.64, .64, 0, .22), (-.64, .64, 4.78, 5))): Y.one(("tmp.windows", "frame"), placed(block_mesh((b - a, .34, z1 - z0), 1700 + j + int(abs(zc)) * 13 + (s > 0) * 7, "plain", res=.12), (s * 11.4, -zc + s * (a + b) / 2, P + 18 + (z0 + z1) / 2), (0, 0, s * math.pi / 2)), mats["sawu"])  # the rebate that holds the lattice
             for a in (-.45, -.15, .15, .45): Y.one(("tmp.windows", "lattice"), slat((s * 11.4, -zc + a, P + 18.2), 4.6, "z", s), cedar)
             for i in range(11): Y.one(("tmp.windows", "lattice"), slat((s * 11.4 + .028 * s, -zc - .65, P + 18.4 + i * .42 - .035), 1.3, "y", s), cedar)
     # gate leaves: bronze plate nailed in bands over timber
@@ -338,20 +342,20 @@ def flags(Y, key, x0, x1, y0, y1, top, keep, thick=.32):
         while y < y1:
             L = rng.uniform(1.5, 3.9); a, b = max(y, y0), min(y + L, y1)
             if y1 - b < .7: b = y1
-            if b - a > .25 and keep(x + w / 2, (a + b) / 2): Y.add(key, (x + w / 2, (a + b) / 2, top - thick / 2 - .010 - min(abs(rng.normal(0, .010)), .024)), (b - a, w, thick), "slab", (rng.normal(0, .0035), rng.normal(0, .0035), math.pi / 2 + rng.normal(0, .002)))
+            if b - a > .25 and any(keep(i, j) for i in (x, x + w) for j in (a, b)): Y.add(key, (x + w / 2, (a + b) / 2, top - thick / 2 - .010 - min(abs(rng.normal(0, .010)), .024)), (b - a, w, thick), "slab", (rng.normal(0, .0035), rng.normal(0, .0035), math.pi / 2 + rng.normal(0, .002)))
             y = max(y + L, b)
         x += w
 
 
 def floor_(me):
-    p = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", p); p[2::3] = np.maximum(p[2::3], -.02); me.vertices.foreach_set("co", p); me.update()
+    p = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", p); p[2::3] = np.maximum(p[2::3], -.005); p[0::3] = np.minimum(p[0::3], -8.195); me.vertices.foreach_set("co", p); me.update()
 
 
 def ramp(Y, mats):
     """Wedge from (x -34, height 0) to (x -8.2, height 9.9), six cubits wide, centred on y = -62."""
     K = ("tmp.ramp", "ramp"); x0, x1, H = -34.0, -8.2, 9.9; sl = H / (x1 - x0); ang = math.atan(sl); hz = lambda x: (x - x0) * sl; zs = np.linspace(0, 9.9, 9); kerb = .62; n = 0
     for f in (-1, 1):
-        yc = -62 + f * (3 - .7)
+        yc = -62 + f * (3 - .74)
         for i, (z0, z1) in enumerate(zip(zs[:-1], zs[1:])):
             a = x0 + (z0 + .30) / sl if z0 > 0 else x0 + 1.0; c = joints_for(a, x1 - (1.4 if i % 2 else 0), 1.8, 3.4, [])
             for u, v in zip(c[:-1], c[1:]):
@@ -364,15 +368,24 @@ def ramp(Y, mats):
     s0 = .9
     for f in (-1, 1):  # sloping kerbs
         c = joints_for(s0, L - .02, 2.2, 4.0, [])
-        for j, (u, v) in enumerate(zip(c[:-1], c[1:])): Y.one(K, placed(block_mesh((v - u - JOINT, .95, kerb), 2300 + j + (f > 0) * 40, "saw", res=.10), org + along * (u + v) / 2 + nrm * (-kerb / 2) + [0, f * 2.525, 0], (0, -ang, 0)), mats["bossu"]); floor_(Y.unique[K][-1][0])
+        for j, (u, v) in enumerate(zip(c[:-1], c[1:])): Y.one(K, placed(block_mesh((v - u - JOINT, .95, kerb), 2300 + j + (f > 0) * 40, "saw", res=.10), org + along * (u + v) / 2 + nrm * (-kerb / 2) + [0, f * 2.51, 0], (0, -ang, 0)), mats["bossu"]); floor_(Y.unique[K][-1][0])
     s = s0
     while s < L - .02:
         w = rng.uniform(1.3, 2.1); w = L - .02 - s if L - .02 - s - w < 1.0 else w; c = joints_for(-2.05, 2.05, 1.0, 2.3, [])
-        for u, v in zip(c[:-1], c[1:]): Y.one(K, placed(block_mesh((w - JOINT, v - u - JOINT, .34), 2400 + n, "slab", res=.10), org + along * (s + w / 2) + nrm * (-.17 - .004 - abs(rng.normal(0, .008))) + [0, (u + v) / 2, 0], (0, -ang, 0)), mats["slabu"]); floor_(Y.unique[K][-1][0]); n += 1
+        for u, v in zip(c[:-1], c[1:]):
+            def wear(q, nn, flat, mid=(u + v) / 2): q = q.copy(); q[:, 2] -= .034 * np.exp(-((q[:, 1] + mid) / 1.0) ** 2) * (q[:, 2] > 0) * (1 + .5 * tl.smooth(-.2, -.7, q[:, 0])); return q
+            Y.one(K, placed(block_mesh((w - JOINT, v - u - JOINT, .34), 2400 + n, "slab", res=.10, wear=wear), org + along * (s + w / 2) + nrm * (-.17 - .004 - abs(rng.normal(0, .008))) + [0, (u + v) / 2, 0], (0, -ang, 0)), mats["slabu"]); floor_(Y.unique[K][-1][0]); n += 1
         s += w
     for j, (u, v) in enumerate(((-3, -1.1), (-1.1, 1.0), (1.0, 3))):  # toe stones, feathered to the ground
         me = block_mesh((1.35, v - u - JOINT, .52), 2700 + j, "slab", res=.08); p = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", p); p = p.reshape(-1, 3) + [x0 + .665, -62 + (u + v) / 2, .1]; p[:, 2] = np.minimum(p[:, 2], np.maximum(hz(p[:, 0]) - .004 + (p[:, 2] - .36) * .2, .0)); me.vertices.foreach_set("co", p.astype(np.float32).ravel()); floor_(me); Y.one(K, me, mats["slabu"])
     me = tl.poly_mesh("heart", np.array([(x0 + 1.2, -64.7, 0), (x1 - .3, -64.7, 0), (x1 - .3, -64.7, H - .45), (x0 + 1.2, -59.3, 0), (x1 - .3, -59.3, 0), (x1 - .3, -59.3, H - .45)], float), np.array([(0, 1, 2), (3, 5, 4), (0, 2, 5), (0, 5, 3), (1, 4, 5), (1, 5, 2), (0, 3, 4), (0, 4, 1)]), smooth_=False); Y.one(K, me, mats["bossu"])
+
+
+def side(key, c, ax):
+    """Which way a face looks: +1 where the outside lies on the positive side of this axis. Lining faces keep to their plane."""
+    if key[0] == "tmp.court": m = [0.0, -4.0][ax] if key[1] != "gateTower" else -105.5 if ax else math.copysign(8.5, c[0]); return 1.0 if c[ax] > m else -1.0
+    if abs(c[0]) < 11.5 and ax == 0: return 0.0  # the leaf that carries the panelling
+    return 1.0 if c[ax] > [0.0, 30.0][ax] else -1.0
 
 
 # ---- assembling ----------------------------------------------------------------------------
@@ -396,7 +409,9 @@ def build():
         if items:
             src, idx, loc, rot, scl, pk = {}, {}, [], [], [], []
             for c, size, fin, r in items:
-                k, nom = pick(fin, size, Y.sources, mats); idx.setdefault(k, len(idx)); flip = rng.integers(2); s = (size - (JOINT, 0 if fin != "slab" else JOINT, JOINT if fin != "slab" else 0)) / nom; r = np.array(r, float); r[2] += math.pi * flip; loc.append(c); rot.append(r); scl.append(s); pk.append(idx[k])
+                k, nom = pick(fin, size, Y.sources, mats); idx.setdefault(k, len(idx)); flip = rng.integers(2); s = (size - (JOINT, 0 if fin != "slab" else JOINT, JOINT if fin != "slab" else 0)) / nom; r = np.array(r, float); c = np.array(c, float)
+                if fin != "slab": d_ = np.clip(rng.normal(0, .013), -.030, .024) + (rng.random() < .05) * -.03; ax_ = 0 if abs(math.sin(r[2])) > .5 else 1; c[ax_] += d_ * side(key, c, ax_); r += rng.normal(0, .0016, 3); s = s * (1 - np.array([rng.uniform(0, .010), 0, rng.uniform(0, .008)]) / size)
+                r[2] += math.pi * flip; loc.append(c); rot.append(r); scl.append(s); pk.append(idx[k])
             sources = []
             for k in idx: o = bpy.data.objects.new("block", Y.sources[k]); sources.append(o)
             o = tl.scatter(nm, loc, rot, scl, pk, sources, base=solid); stats[nm] = len(items)
@@ -438,6 +453,8 @@ def web():
     hidden = lambda p: bool(((lo < p) & (hi > p)).all(1).any()); g = tl.GLB(); tex = core.WORK / "ashlar_web.webp"; web_map(tex); T = g.image(tex); mats = {k: g.material(v, rough=.9, map=T, own=True) for k, v in (("saw", "stone"), ("boss", "stoneDark"), ("slab", "paving"))}; own = {"cedar": g.material("cedar", (.36, .2, .1), .7), "bronze": g.material("bronze", (.75, .5, .28), .4, 1.0), "bronzeDark": g.material("bronzeDark", (.45, .3, .18), .5, 1.0)}
     tones = {"saw": ((.62, .505, .345), (.555, .41, .24), (.70, .61, .475)), "boss": ((.51, .41, .275), (.45, .335, .20), (.60, .51, .375)), "slab": ((.47, .385, .27), (.40, .305, .19), (.56, .485, .365))}; R_ = np.random.default_rng(15)
     def tone(fin): t = [np.array(v) for v in tones[fin]]; c = t[0] + (t[1] - t[0]) * max(0, R_.random() * 1.5 - .6); return (c + (t[2] - c) * max(0, R_.random() * 1.8 - .95)) * R_.uniform(.88, 1.1)
+    EDGES = [(0, 0, 28), (0, 1, -28), (1, 0, 78), (1, 1, -8), (0, 0, 16), (0, 1, -16), (1, 1, -26)]  # outline of the podium: axis, side, position
+    beds_ = {("tmp.court", "paving"): [(-62, 62, -104, 96, -.045)], ("tmp.podium", "platform"): [(-27.95, 27.95, -7.95, 77.95, 2.94), (-15.95, 15.95, -25.95, -7.95, 2.94)]}  # soil seen in the joints
     total = 0
     for key in dict.fromkeys(list(Y.items) + list(Y.unique)):
         bag = {}
@@ -447,19 +464,25 @@ def web():
             for k in range(3):
                 u, w = (k + 1) % 3, (k + 2) % 3
                 for sg in (-1, 1):
-                    if fin == "slab" and not (k == 2 and sg > 0): continue
+                    edge_ = key[1] == "platform" and fin == "slab" and k < 2
+                    if fin == "slab" and not (k == 2 and sg > 0) and not edge_: continue
                     probe = []
                     for a, d in ((0, 0), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)): q = np.array(c, float); q[k] += sg * (h[k] + .06); q[u] += a * h[u]; q[w] += d * h[w]; probe.append(q)
                     if k == 2 and sg < 0 and probe[0][2] < .1: continue
                     if all(hidden(q) for q in probe): continue
-                    inner = houses(probe[0]); b = 0 if inner or fin == "slab" or (k == 2 and c[2] > 12) else (.045 if fin == "boss" else .026)
-                    def pt(a, d, dep, ins): q = np.array(c, float); q[k] += sg * (h[k] - dep); q[u] += a * (h[u] - ins); q[w] += d * (h[w] - ins); return q
+                    inner = houses(probe[0])
+                    if edge_ and not any(abs(c[i] + (-1) ** j * h[i] - v) < .03 for i, j, v in EDGES if i == k and (sg > 0) == (j == 0)): continue
+                    b = 0 if inner or fin == "slab" or (k == 2 and c[2] > 12) else (.045 if fin == "boss" else .026)
+                    gap = .004 if b else -.006 if fin != "slab" else .006
+                    def pt(a, d, dep, ins):
+                        ins = ins if b else gap; q = np.array(c, float); q[k] += sg * (h[k] - dep); q[u] += a * (h[u] - ins); q[w] += d * (h[w] - ins); return q
                     cs = ((-1, -1), (1, -1), (1, 1), (-1, 1)) if sg > 0 else ((-1, 1), (1, 1), (1, -1), (-1, -1)); top = [pt(a, d, 0, b) for a, d in cs]; nn = np.zeros(3); nn[k] = sg; uvw = lambda q: (q[1 if k == 0 else 0] + off[0], (q[1] if k == 2 else q[2]) + off[1]); soil = lambda q: col * (1 - .28 * smooth(1.5, 0, q[2])) if fin != "slab" else col; put = lambda qs, ns, cc: emit(fin, [qs[i] for i in (0, 1, 2, 0, 2, 3)], [ns[i] for i in (0, 1, 2, 0, 2, 3)], [uvw(qs[i]) for i in (0, 1, 2, 0, 2, 3)], [cc[i] for i in (0, 1, 2, 0, 2, 3)]); put(top, [nn] * 4, [soil(q) for q in top])
                     if b:
                         low = [pt(a, d, b * 1.3, -.004) for a, d in cs]
                         for i in range(4):
                             j = (i + 1) % 4; e = np.zeros(3); a, d = np.array(cs[i]) + np.array(cs[j]); e[u], e[w] = np.sign(a), np.sign(d); tl_n = (nn + e) / 1.414
                             put([top[i], low[i], low[j], top[j]], [nn, tl_n, tl_n, nn], [soil(top[i]), col * .28, col * .28, soil(top[j])])
+        for x0, x1, y0, y1, z in beds_.get(key, []): q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; i6 = (0, 1, 2, 0, 2, 3); emit("slab", [q[i] for i in i6], [(0, 0, 1)] * 6, [q[i][:2] for i in i6], [(.15, .11, .07)] * 6)
         for me, mat in Y.unique.get(key, []):
             o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); p, n, uv, _ = tl.arrays(o); bpy.data.objects.remove(o); name = mat.name.split(".")[0]
             if name in ("sawu", "bossu", "slabu"): f = name[:-1]; ax = np.abs(n).argmax(1); uv = np.where((ax == 0)[:, None], p[:, 1:], np.where((ax == 1)[:, None], p[:, [0, 2]], p[:, :2])) + R_.integers(0, 40, 2) * .37; emit(f, p, n, uv, np.repeat(tone(f)[None], len(p), 0))
@@ -511,7 +534,6 @@ def shots(names, w=800, h=500, spp=32, env=True, out=None):
 if __name__ == "__main__":
     a = sys.argv[1:] or ["build", "web"]
     if "build" in a: build()
-    if "web" in a:
-        with tl.turn(): web()
+    if "web" in a: web()
     if "shots" in a:
         with tl.turn(): shots(a[a.index("shots") + 1].split(","))

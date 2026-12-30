@@ -9,7 +9,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
-import contextlib
 import core
 
 F = np.float32
@@ -455,24 +454,51 @@ def tint(w, metal="bronze"):
     return np.clip(c, .04, 1)
 
 
-def bake_normal(high, low, size=1024, cage=0.03, name=None, blend=None):
-    """Tangent normal map of `high` on `low` (mesh datablocks sharing one space). Unwraps low and returns an image."""
-    s = bpy.context.scene; keep = [o for o in s.objects if not o.hide_render]
-    for o in keep: o.hide_render = True
-    h = obj("bake.high", high); l = obj("bake.low", low); bpy.context.view_layer.update(); vl = bpy.context.view_layer
-    for o in s.objects: o.select_set(False)
-    l.select_set(True); vl.objects.active = l
+def bake_normal(high, low, size=1024, cage=0.03, name=None, first=None, paint=None):
+    """Tangent normal map of `high` on `low` (mesh datablocks sharing one space), traced on one thread so it needs no turn at the renderer.
+    The frame is the one a viewer derives from texture gradients, since the web copy ships no tangents. Returns an image array, top row first.
+    first: keep the present layout and trace only that many leading polygons, for tiles that repeat. paint: colours of the high vertices, traced to a second image."""
+    if first is None: _unwrap(low)
+    hv, hf = arrays(high); hn = np.empty(len(high.vertices) * 3, F); high.vertex_normals.foreach_get("vector", hn); hn = hn.reshape(-1, 3); tree = BVHTree.FromPolygons(hv.tolist(), hf.tolist()); ray = tree.ray_cast
+    low.calc_loop_triangles(); m = len(low.loop_triangles); lt = np.empty(m * 3, np.int32); low.loop_triangles.foreach_get("loops", lt); lt = lt.reshape(-1, 3); pi_ = np.empty(m, np.int32); low.loop_triangles.foreach_get("polygon_index", pi_); lt = lt if first is None else lt[pi_ < first]; vi = np.empty(len(low.loops), np.int32); low.loops.foreach_get("vertex_index", vi); co = np.empty(len(low.vertices) * 3, F); low.vertices.foreach_get("co", co); co = co.reshape(-1, 3); cn = np.empty(len(low.loops) * 3, F); low.corner_normals.foreach_get("vector", cn); cn = cn.reshape(-1, 3); uv = np.empty(len(low.loops) * 2, F); low.uv_layers["bake"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2) * size - .5
+    ix, iy, org, nor, gu, gv = [], [], [], [], [], []
+    for t in lt:
+        a, b, c = uv[t]; e1, e2 = b - a, c - a; det = e1[0] * e2[1] - e1[1] * e2[0]
+        if abs(det) < 1e-9: continue
+        lo = np.maximum(np.floor(np.minimum(np.minimum(a, b), c)).astype(int), 0); hi = np.minimum(np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1, size); X, Y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1])); x, y = X.ravel() - a[0], Y.ravel() - a[1]; u = (x * e2[1] - y * e2[0]) / det; v = (y * e1[0] - x * e1[1]) / det; k = (u > -.02) & (v > -.02) & (u + v < 1.02)
+        if not k.any(): continue
+        u, v = u[k][:, None], v[k][:, None]; P, N = co[vi[t]], cn[t]; d1, d2 = P[1] - P[0], P[2] - P[0]; ix.append(X.ravel()[k]); iy.append(Y.ravel()[k]); org.append(P[0] + u * d1 + v * d2); nor.append(N[0] * (1 - u - v) + N[1] * u + N[2] * v); g = lambda q: np.repeat(q[None], len(u), 0); gu.append(g((d1 * e2[1] - d2 * e1[1]) / det)); gv.append(g((d2 * e1[0] - d1 * e2[0]) / det))
+    ix, iy, org, nor, gu, gv = (np.concatenate(q) for q in (ix, iy, org, nor, gu, gv)); nor /= np.linalg.norm(nor, axis=1, keepdims=True) + 1e-9; O = (org + nor * cage).tolist(); D = (-nor).tolist(); hit = np.full(len(O), -1); loc = org.copy(); far = cage * 2.5
+    for i in range(len(O)):
+        h = ray(O[i], D[i], far)
+        if h[2] is not None: hit[i] = h[2]; loc[i] = h[0]
+    ok = hit >= 0; T3 = hf[hit[ok]]; A, B, C = hv[T3[:, 0]], hv[T3[:, 1]], hv[T3[:, 2]]; q = loc[ok] - A; e1, e2 = B - A, C - A; d00, d01, d11 = (e1 * e1).sum(1), (e1 * e2).sum(1), (e2 * e2).sum(1); d20, d21 = (q * e1).sum(1), (q * e2).sum(1); den = d00 * d11 - d01 * d01 + 1e-20; b1 = np.clip((d11 * d20 - d01 * d21) / den, 0, 1)[:, None]; b2 = np.clip((d00 * d21 - d01 * d20) / den, 0, 1)[:, None]
+    n = nor.copy(); n[ok] = hn[T3[:, 0]] * (1 - b1 - b2) + hn[T3[:, 1]] * b1 + hn[T3[:, 2]] * b2; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; n = np.where((n * nor).sum(1, keepdims=True) < .05, nor, n); pl = lambda g: (lambda t: t / (np.linalg.norm(t, axis=1, keepdims=True) + 1e-12))(g - nor * (g * nor).sum(1, keepdims=True)); tx, ty = pl(gu), pl(gv); out = np.stack([(n * tx).sum(1), (n * ty).sum(1), np.maximum((n * nor).sum(1), .05)], 1); out /= np.linalg.norm(out, axis=1, keepdims=True)
+    tone = np.ones((size, size, 3), F)
+    if paint is not None: k = np.ones((len(ok), 3), F); k[ok] = paint[T3[:, 0]] * (1 - b1 - b2) + paint[T3[:, 1]] * b1 + paint[T3[:, 2]] * b2; tone[iy, ix] = k
+    img = np.zeros((size, size, 3), F); wt = np.zeros((size, size), F); img[iy, ix] = out; wt[iy, ix] = 1
+    for _ in range(6):                                   # bleed past the island edges
+        s_ = sum(np.roll(img * wt[..., None], r, ax) for ax in (0, 1) for r in (-1, 1)); c = sum(np.roll(wt, r, ax) for ax in (0, 1) for r in (-1, 1)); e = (wt == 0) & (c > 0); img[e] = s_[e] / c[e][:, None]; wt[e] = 1
+    img[wt == 0] = (0, 0, 1); print(f"[bake] {name or low.name} {size} px, {ok.mean():.0%} hit", flush=True); res = (img / (np.linalg.norm(img, axis=-1, keepdims=True) + 1e-9) * .5 + .5)[::-1].astype(F); return res if paint is None else (res, tone[::-1])
+
+
+def _unwrap(low):
+    l = obj("bake.low", low); bpy.context.view_layer.update()
+    for o in bpy.context.scene.objects: o.select_set(False)
+    l.select_set(True); bpy.context.view_layer.objects.active = l
     if not low.uv_layers.get("bake"): low.uv_layers.new(name="bake")
-    low.uv_layers.active = low.uv_layers["bake"]; low.uv_layers["bake"].active_render = True
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004); bpy.ops.uv.pack_islands(margin=0.004); bpy.ops.object.mode_set(mode="OBJECT")
-    img = bpy.data.images.new(name or low.name + ".nor", size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = "Non-Color"; m = bpy.data.materials.new("bake"); m.use_nodes = True; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t
-    old = list(low.materials); low.materials.clear(); low.materials.append(m); h.select_set(True); s.render.engine = "CYCLES"; s.cycles.samples = 4; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = cage; b.max_ray_distance = cage * 2.5; b.margin = 6
-    with core.cpu_lock("bake"): bpy.ops.object.bake(type="NORMAL")
-    low.materials.clear()
-    for x in old: low.materials.append(x)
-    bpy.data.objects.remove(h); bpy.data.objects.remove(l); bpy.data.materials.remove(m); img.pack()
-    for o in keep: o.hide_render = False
-    return img
+    low.uv_layers.active = low.uv_layers["bake"]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004); bpy.ops.uv.pack_islands(margin=0.004); bpy.ops.object.mode_set(mode="OBJECT"); bpy.data.objects.remove(l)
+
+
+def thin(P, tol):
+    """Indices of the points of a line that keep it within tol."""
+    keep = {0, len(P) - 1}; todo = [(0, len(P) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        d = P[b] - P[a]; q = P[a + 1:b] - P[a]; t = np.clip(q @ d / (d @ d + 1e-12), 0, 1); e = np.linalg.norm(q - t[:, None] * d, axis=1); k = int(e.argmax())
+        if e[k] > tol: k += a + 1; keep.add(k); todo += [(a, k), (k, b)]
+    return sorted(keep)
 
 
 WEB_MAT = {"bronze": ((.50, .29, .125), .36, 1), "bronzeDark": ((.27, .155, .075), .46, 1), "goldRelief": ((.93, .64, .25), .32, 1), "gold": ((.95, .66, .26), .24, 1), "water": ((.05, .12, .12), .04, 0), "stoneDark": ((.5, .4, .27), .85, 0)}
@@ -690,13 +716,3 @@ def cast_marks(A, h, R0, lo, hi, joints=(), seams=4, plugs=20, seed=1):
         a0, z0, w, hh, sk = rng.uniform(0, 2 * np.pi), rng.uniform(lo + min(.2, (hi - lo) * .3), hi - min(.2, (hi - lo) * .3)), rng.uniform(.045, .09), rng.uniform(.04, .08), rng.uniform(-.25, .25); da = ((A - a0 + np.pi) % (2 * np.pi) - np.pi) * R0; dz = h - z0; e = np.maximum(np.abs(da + sk * dz) / w, np.abs(dz - sk * da) / hh); near = np.exp(-((e - 1) / .10) ** 2); d += -.005 * near + .002 * (e < 1); m += near * .8
     return d, np.clip(m, 0, 1)
 
-
-# ---------------------------------------------------------------- sharing the machine
-@contextlib.contextmanager
-def held(why=""):
-    """Take the render lock before loading anything, keep it for every view in this process, then let it go."""
-    real = core.cpu_lock
-    with real(why):
-        core.cpu_lock = lambda why="": contextlib.nullcontext()
-        try: yield
-        finally: core.cpu_lock = real

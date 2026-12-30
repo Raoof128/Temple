@@ -27,7 +27,7 @@ CACHE = core.WORK / "sky"; CACHE.mkdir(exist_ok=True)
 SUN_ANGLE = math.radians(0.53)
 # src: sky image; dir: towards the light, MODEL axes, as TIMES in src/app/world.js; col: light colour, None = as photographed
 TIMES = {
-    "day": dict(src="kloofendal_43d_clear_puresky", dir=(-62, 96, 74), bend=(), physical=dict(altitude=1550, air_density=1.0, aerosol_density=0.7, ozone_density=1.0), sky=1.0, col=(1.0, .945, .865), normal=4.9, aureole=10.0, gain=1.0, exposure=-0.45),
+    "day": dict(src="kloofendal_48d_partly_cloudy_puresky", dir=(-62, 96, 74), bend=(), sky=1.25, col=(1.0, .945, .865), normal=4.9, aureole=4.0, cap=14, haze=(.95, .90, .80), gain=1.0, exposure=-0.45),
     "dusk": dict(src="qwantani_sunset_puresky", dir=(-48, 26, -96), bend=((40, 34),), physical=dict(altitude=1000, air_density=1.0, aerosol_density=2.6, ozone_density=1.6), sky=.62, col=(1.0, .60, .30), normal=2.6, gain=1.0, exposure=0.55),
     "night": dict(src="qwantani_moon_noon_puresky", stars="kloppenheim_02_puresky", dir=(58, 92, 40), bend=(), col=(.80, .88, 1.0), normal=None, fall=.8, cap=8, gain=0.02, dim=.55, exposure=2.1),
 }
@@ -65,6 +65,8 @@ def _bake(time, w=4096):
     el = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None]; az = np.radians((np.arange(w) + .5) / w * 360 - 180)[None]
     se, sa = math.radians(el_out), math.radians(az_out); ang = np.degrees(np.arccos(np.clip(np.sin(el) * math.sin(se) + np.cos(el) * math.cos(se) * np.cos(az - sa), -1, 1)))
     om = np.cos(el) * (math.pi / h) * (2 * math.pi / w)
+    if "sky" in T and not T.get("physical"): d_ = ang < 6; e_ = (a @ np.array([.2126, .7152, .0722], np.float32) * om * np.sin(el) * ~d_)[: h // 2].sum(); print("photographed sky on level ground %.3f, set to %.2f" % (e_, T["sky"])); a = a * (T["sky"] / e_)
+    if "haze" in T: q = tl.smooth(13, 0, np.degrees(el))[..., None] * .62; a = a * (1 - q) + np.array(T["haze"], np.float32) * (.75 + .25 * a / .6) * q  # dry-season dust low down
     # the light itself: swap lens glare for a plain aureole that joins the photographed sky, and measure what was taken out
     R = .5 if T.get("physical") else T.get("aureole", 9.0); near = ang < R; rim = np.median(a[(ang > R) & (ang < R + 1)], 0); g = np.minimum((R / np.maximum(ang[near], .3)) ** T.get("fall", 1.15), T.get("cap", 26))[:, None]
     k = tl.smooth(R, R * .55, ang[near])[:, None]; before = (a * om[..., None])[near].sum(0); a[near] = a[near] * (1 - k) + rim * g * k; light = before - (a * om[..., None])[near].sum(0)
@@ -184,8 +186,8 @@ def lamps(structure, lamp_watts=None, fire_watts=None):
 
 
 if __name__ == "__main__":
-    core.reset(); info = {}
-    for time in TIMES:
+    core.reset(); f = tl.PUBLIC / "sky.json"; info = json.loads(f.read_text()) if f.exists() else {}
+    for time in [t for t in sys.argv[1:] if t in TIMES] or TIMES:
         a, meta = _bake(time); ex = {"day": .62, "dusk": .62, "night": .62 / .02 * .45}[time]
         d = a * ex; d = d * (1 + d / 9) / (1 + d)  # soft shoulder, white at 3x
         out = np.clip(tl.srgb(d), 0, 1)

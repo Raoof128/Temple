@@ -98,15 +98,15 @@ def ox_field(pose, vox=0.02):
         F.ball(H(s * .60, -.27, -.385), (.215, .22, .115), tuple(e), k=0, mode="sub")          # trim the scan's paper-thin ear
         # eye: brow, socket, ball, lids and tear duct
         F.ball(H(s * .275, .150, -.330), (.07, .10, .055), (pose["pitch"] - 32, 0, pose["yaw"] - s * 10), k=.05); F.ball(H(s * .305, .185, -.415), (.060, .085, .055), (pose["pitch"] - 28, 0, pose["yaw"] - s * 14), k=.03, mode="sub")
-        F.ball(H(s * .258, .180, -.408), .076, k=.008); F.ball(H(s * .338, .200, -.402), .021, k=.006, mode="sub")
+        F.ball(H(s * .258, .180, -.405), .079, k=.004); F.ball(H(s * .338, .200, -.402), .021, k=.006, mode="sub")
         up = [(.275, .275, -.440, .012), (.328, .240, -.372, .014), (.345, .180, -.345, .016), (.322, .115, -.362, .014), (.285, .085, -.402, .010)]; lo = [(.275, .275, -.440, .010), (.318, .242, -.458, .010), (.328, .180, -.466, .011), (.312, .118, -.444, .010), (.285, .085, -.402, .009)]
-        for c in (up, lo): F.chain([(*H(s * q[0], q[1], q[2]), q[3]) for q in c], k=.014)
+        for c in (up, lo): F.chain([(*H(s * q[0] * .992, q[1], q[2] + (.010 if c is up else -.010)), q[3] * 1.3) for q in c], k=.010)
         F.chain([(*H(s * .30, .05, -.40), .012), (*H(s * .33, .16, -.505), .016), (*H(s * .285, .30, -.50), .010)], k=.03, mode="sub")
         # ear: a leaf-shaped cup, a little droop, thick rim
         b, t = np.array([s * .36, -.13, -.37]), np.array([s * .78, -.24, -.50 + .03 * s])
         def ear(X, Y, Z, s=s, b=b, t=t):
             q = (np.stack(np.broadcast_arrays(X, Y, Z), -1) - P) @ R - b; ax = (t - b) / np.linalg.norm(t - b); L = np.linalg.norm(t - b); u = q @ ax / L; side = np.cross([0, .85, .35], ax); side /= np.linalg.norm(side); up_ = np.cross(ax, side) * s; v = q @ side; h = q @ up_ * s
-            w = .135 * np.sqrt(np.clip(np.clip(u + .12, 0, 1) * (1 - np.clip(u, 0, 1)) * 3.4, 1e-4, 1)); cup = h + .085 * (1 - (v / .135) ** 2) - .05 * u; return np.maximum(np.maximum(np.abs(v) - w, np.abs(cup) - (.020 + .012 * (np.abs(v) / w) ** 4)), np.maximum(-u - .1, u - 1) * L)
+            w = .135 * np.sqrt(np.clip(np.clip(u + .12, 0, 1) * (1 - np.clip(u, 0, 1)) * 3.4, 1e-4, 1)); cup = h + .085 * (1 - (v / .135) ** 2) - .05 * u; a1 = np.maximum(np.abs(v) - w + .024, np.maximum(-u - .1, u - 1) * L + .024); b1 = np.abs(cup) - .004; return np.hypot(np.maximum(a1, 0), np.maximum(b1, 0)) + np.minimum(np.maximum(a1, b1), 0) - .024
         c = H(*((b + t) / 2)); F.fn(np.array(c) - .36, np.array(c) + .36, ear, k=.030); F.ball(H(s * .37, -.12, -.37), (.085, .09, .085), k=.06)
     F.head = (R, P); return F
 
@@ -145,10 +145,13 @@ def ox_skin(v, n, pose, seed):
     ribs = side * S.smoothstep(-1.0, -.55, y) * S.smoothstep(.62, .15, y) * S.smoothstep(1.65, 2.0, z) * S.smoothstep(3.15, 2.8, z); d += ribs * .009 * np.sin((y + (z - 2.4) * -.22 + .02 * S.vnoise(v, .4, seed)) * 2 * math.pi / .215) * (.6 + .7 * S.vnoise(v, .45, seed))
     def folds(a, b, width, length, sd, sharp=2.0):          # creases running along b, spaced irregularly across a
         q = np.stack([a / width + .55 * S.vnoise(np.stack([a, b], 1), .5, sd), b / length, x * 0 + sd], 1); r = 1 - np.abs(S.vnoise(q, 1.0, sd + 3)) * 1.7; return np.clip(r, 0, 1) ** sharp
-    fold = S.smoothstep(1.2, 1.5, y) * S.smoothstep(2.5, 2.1, y) * S.smoothstep(3.3, 2.9, z) * S.smoothstep(.10, .22, np.abs(x)); d -= fold * .016 * folds(y + (z - 2.6) * .55, z - y * .5, .17, 1.1, seed + 11)
-    dl = S.smoothstep(2.35, 1.95, z) * S.smoothstep(.95, 1.25, y) * S.smoothstep(.40, .22, np.abs(x)); a = y * .9 - (z - 1.8) * .5; d += dl * (.020 * S.fbm(np.stack([a / .15, (z + y) / .9, np.sign(x) * 3], 1), 1.0, 2, .4, seed + 1) - .012 * folds(a, z + y, .15, 1.0, seed + 17))
-    fl = S.smoothstep(-1.25, -1.0, y) * S.smoothstep(-.45, -.7, y) * S.smoothstep(2.5, 2.2, z) * S.smoothstep(1.7, 1.95, z) * side; d -= fl * .013 * folds(y * .8 + z * .75, z - y, .15, .8, seed + 23)
-    return v + n * (d + .0035 * S.fbm(v, .16, 3, .55, seed + 5) * S.smoothstep(.5, 1.0, z))[:, None]
+    fold = S.smoothstep(1.2, 1.5, y) * S.smoothstep(2.5, 2.1, y) * S.smoothstep(3.3, 2.9, z) * S.smoothstep(.10, .22, np.abs(x)); d -= fold * .034 * folds(y + (z - 2.6) * .55, z - y * .5, .17, 1.1, seed + 11, 1.5)
+    dl = S.smoothstep(2.35, 1.95, z) * S.smoothstep(.95, 1.25, y) * S.smoothstep(.40, .22, np.abs(x)); a = y * .9 - (z - 1.8) * .5; d += dl * (.020 * S.fbm(np.stack([a / .15, (z + y) / .9, np.sign(x) * 3], 1), 1.0, 2, .4, seed + 1) - .026 * folds(a, z + y, .15, 1.0, seed + 17, 1.5))
+    fl = S.smoothstep(-1.25, -1.0, y) * S.smoothstep(-.45, -.7, y) * S.smoothstep(2.5, 2.2, z) * S.smoothstep(1.7, 1.95, z) * side; d -= fl * .028 * folds(y * .8 + z * .75, z - y, .15, .8, seed + 23, 1.5)
+    sh = S.smoothstep(.15, .40, y) * S.smoothstep(1.15, .85, y) * S.smoothstep(1.75, 2.0, z) * S.smoothstep(3.35, 3.0, z) * side; d -= sh * .024 * folds(y - (z - 2.4) * .30, z, .19, .9, seed + 29, 1.6)          # hide gathered over the shoulder
+    ha = S.smoothstep(-1.35, -1.6, y) * S.smoothstep(1.7, 2.0, z) * S.smoothstep(3.1, 2.7, z) * side; d -= ha * .016 * folds(y + z * .5, z, .24, 1.0, seed + 37, 1.6)
+    coat = np.clip(S.smoothstep(.95, 1.5, y) * S.smoothstep(2.4, 1.9, y) * S.smoothstep(2.7, 3.2, z) + S.smoothstep(2.3, 1.8, z) * S.smoothstep(1.0, 1.3, y) * .8 + S.smoothstep(3.55, 3.75, z) * S.smoothstep(1.9, 2.2, y) * .5, 0, 1); lock = np.stack([x / .065 + .5 * S.vnoise(v, .3, seed + 41), y / .070 + z / .30, z / .26], 1); d += coat * .0105 * (np.abs(S.fbm(lock, 1.0, 2, .5, seed + 43)) * 2.2 - .5)
+    return v + n * (d + .0055 * S.fbm(v, .16, 3, .55, seed + 5) * S.smoothstep(.5, 1.0, z))[:, None]
 
 
 def build_ox(pose, seed, vox=0.02):
@@ -180,13 +183,13 @@ def basin_mesh(seg=1848, rows=430):
         w = (.235 + .235 * np.sin(np.pi * np.clip(q / .84, 0, 1)) ** 1.2) * (1 - np.clip((q - .36) / .64, 0, 1) ** 2.3) + .012; return t, w, w - np.abs(t), rnd
     t1, w1, e1, r1 = rank(0, 4); t2, w2, e2, r2 = rank(.5, 6); pit = 2 * np.pi * R0 / PETALS
     def leaf(t, w, e, r):          # cross-section: rolled rim, dished blade, midrib, fan of veins
-        d = e * pit; s_ = np.clip(np.abs(t) / np.maximum(w, .02), 0, 1); vein = np.cos((t / np.maximum(w, .05)) * 21) * S.smoothstep(.02, .10, d) * S.smoothstep(.95, .2, q); return S.smoothstep(-.012, .024, d) * (.034 + .016 * np.exp(-((d - .024) / .017) ** 2) - .014 * S.smoothstep(.03, .15, d) * (1 - s_ ** 2) + (.016 * np.exp(-(t * pit / .022) ** 2)) * S.smoothstep(1, .3, q) + .0024 * vein), S.smoothstep(-.012, .020, d)
+        d = e * pit; s_ = np.clip(np.abs(t) / np.maximum(w, .02), 0, 1); fan = t / np.maximum(w, .05); vein = np.cos(fan * 24 + 1.6 * np.sin(q * 4) * np.sign(t)) * S.smoothstep(.02, .10, d) * S.smoothstep(1.0, .75, q) * S.smoothstep(.10, .22, np.abs(fan)); return S.smoothstep(-.022, .034, d) * (.040 + .017 * np.exp(-((d - .026) / .020) ** 2) - .034 * S.smoothstep(.03, .24, d) * (1 - .4 * s_ ** 2) + (.036 * np.exp(-(t * pit / .026) ** 2) - .008 * np.exp(-((np.abs(t) * pit - .055) / .020) ** 2)) * S.smoothstep(1.02, .55, q) + .0062 * vein), S.smoothstep(-.022, .030, d)
     b1, m1 = leaf(t1, w1, e1, r1); b2, m2 = leaf(t2, w2, e2, r2); groove = np.exp(-((e1 * pit + .018) / .016) ** 2) * m2 * .006; blade = np.where(m1 > .5, b1 + .004 + .018 * m2 * 0, b2 * .62 * (1 - m1) + b1) - groove; petal = on * blade * inner_
-    top = S.smoothstep(.74, 1.0, q); tip = np.maximum(np.clip(e1, 0, 1) * 0 + np.exp(-(t1 / .20) ** 2), np.exp(-(t2 / .15) ** 2) * .80); curl = top ** 1.6 * (1 - tip); zone = on; th = t1
-    R = R + petal - curl * .070; Z = Z - top * .105 * (1 - tip) * (1 + .12 * r1)
+    top = np.clip((q - .45) / .55, 0, 1) ** 2.6; tip = np.clip(np.exp(-(t1 / .26) ** 2) + .72 * np.exp(-(t2 / .24) ** 2), 0, 1); curl = top * (1 - tip); zone = on; th = t1
+    R = R + petal - curl * .050 + np.where(out, .030, .024) * top * tip; Z = Z - top * .052 * (1 - tip) * (1 + .3 * r1)
     # cord moulding under the gourds, twisted
-    c = np.exp(-((h - 3.335) / .036) ** 4) * out; R = R + c * .011 * np.sin(A * 260 + (h - 3.335) * 70)
-    c = np.exp(-((h - 3.88) / .036) ** 4) * out; R = R + c * .010 * np.sin(A * 260 - (h - 3.88) * 70)
+    c = np.exp(-((h - 3.335) / .036) ** 4) * out; R = R + c * .011 * np.sin(A * 252 + (h - 3.335) * 70)
+    c = np.exp(-((h - 3.88) / .036) ** 4) * out; R = R + c * .010 * np.sin(A * 252 - (h - 3.88) * 70)
     # loam casting: slightly out of round, joints of the outer mould chased down, square plugs over the chaplet holes, a repair or two
     body = out * S.smoothstep(.1, .35, h) * S.smoothstep(3.28, 3.16, h); d = np.zeros_like(R); rng = np.random.default_rng(11); marks = np.zeros_like(R)
     for k in range(8):
@@ -198,7 +201,7 @@ def basin_mesh(seg=1848, rows=430):
     R = R + d; oval = 1 + .0016 * np.cos(2 * A + .7) * S.smoothstep(4.9, 4.3, h) * S.smoothstep(0, 1, h); R = R * oval; v = S.polar(R, A, Z); n = S.normals(v, f)
     v = S.cast_skin(v, n, 3, 1.0, 1.4); n = S.normals(v, f)
     # keep the measured numbers exact: ten across the brim, five high
-    rr = np.hypot(v[:, 0], v[:, 1]); k = np.where(v[:, 2] > BASE + 4.8, 5.0 / rr.max(), 1.0); v[:, 0] *= k; v[:, 1] *= k
+    rr = np.hypot(v[:, 0], v[:, 1]); k = 1 + (5.0 / rr.max() - 1) * S.smoothstep(3.95, 4.95, h.ravel()); v[:, 0] *= k; v[:, 1] *= k
     H = h.ravel(); O = np.repeat(out, seg, 1).ravel(); a_, th_ = A.ravel(), th.ravel(); edge_ = np.maximum(np.exp(-((e1 * pit - .02) / .016) ** 2), np.exp(-((e2 * pit - .02) / .016) ** 2) * (e1 < 0)).ravel(); p2 = np.stack([a_ * R0, H], 1)
     ground = zone.ravel() * np.clip(1.1 - petal.ravel() / .020, 0, 1); warp = .22 * S.vnoise(np.stack([a_ * R0 / .5, H / .35], 1), 1.0, 31); drip = S.fbm(np.stack([a_ * R0 / .10 + warp, H / 2.6 + .7 * S.vnoise(np.stack([a_ * R0 / .07, H * 0], 1), 1.0, 33)], 1), 1.0, 4, .5, 5); blot = S.fbm(v, .9, 5, .6, 8); fine = S.fbm(v, .09, 3, .6, 9)
     runs = S.smoothstep(.05, .55, drip + .25 * np.cos((a_ * PETALS)) * .8) * S.smoothstep(.5, 3.4, H) * (H < 3.96)
@@ -228,7 +231,7 @@ def ox_wear(v, n, cf, cw, ao, seed):
     """Touched parts bright: muzzle, brow, horns, shoulder, knees. Drips from the brim down rump, back and flanks."""
     W = S.wear_from(v, n, cf, cw, ao, 0, seed); x, y, z = v.T; b = S.fbm(v, .6, 4, .55, seed + 70)
     hand = np.clip(S.smoothstep(2.35, 2.75, y) * .75 + S.smoothstep(3.75, 3.9, z) * S.smoothstep(2.0, 2.3, y) * .4 + .45 * S.smoothstep(.9, 1.4, y) * S.smoothstep(1.9, 2.5, z) * S.smoothstep(3.4, 2.9, z) * S.smoothstep(.35, .55, np.abs(x)) + .35 * S.smoothstep(.2, 1.0, n[:, 1]) * S.smoothstep(1.4, .8, z), 0, 1) * np.clip(1 - ao * 1.4, 0, 1) * np.clip(1 - np.clip(cf, 0, 1) * 4, 0, 1)
-    W[:, 0] = np.clip(W[:, 0] + hand * (.62 + .35 * b), 0, 1); run = S.smoothstep(.0, .5, S.fbm(np.stack([y / .10, z / 1.3, np.sign(x) * 5], 1), 1.0, 4, .6, seed + 80)); W[:, 2] = np.clip(W[:, 2] + S.smoothstep(.2, -.6, y) * run * S.smoothstep(1.3, 3.2, z) * .55 + S.smoothstep(.5, .95, n[:, 2]) * S.smoothstep(.0, -.8, y) * .35, 0, 1) * (1 - .8 * W[:, 0]); W[:, 1] = np.clip(W[:, 1] + S.smoothstep(.35, .0, z) * .30 * (1 + b), 0, 1); return W
+    W[:, 0] = np.clip(W[:, 0] + hand * (.50 + .45 * b), 0, 1); tarn = S.smoothstep(-.15, .45, S.fbm(v, .75, 5, .62, seed + 90)); run = S.smoothstep(.0, .5, S.fbm(np.stack([y / .10, z / 1.3, np.sign(x) * 5], 1), 1.0, 4, .6, seed + 80)); W[:, 2] = np.clip(W[:, 2] + S.smoothstep(.2, -.6, y) * run * S.smoothstep(1.3, 3.2, z) * .30 + S.smoothstep(.5, .95, n[:, 2]) * S.smoothstep(.0, -.8, y) * .22 * np.clip(.5 + 1.6 * S.fbm(v, .22, 4, .6, seed + 85), 0, 1), 0, 1) * (1 - .8 * W[:, 0]); W[:, 1] = np.clip(W[:, 1] * 1.55 + np.clip(cw, 0, 1) * 1.6 + tarn * .46 * (1 - hand) + .30 * S.smoothstep(-.1, -.8, n[:, 2]) + S.smoothstep(.55, .0, z) * .35 * (1 + b), 0, 1) * (1 - .55 * hand); return W
 
 
 def places():
@@ -241,14 +244,14 @@ def places():
 
 def build(vox=.0135, web=True):
     core.reset(); objs, low = [], []; C = Matrix.Translation(core.V(-36, 0, 38)); add = lambda n, me, m, part, dst: dst.append(S.obj(n, me, m, "tmp.sea", part))
-    v, f, w = basin_mesh(); me = S.box_uv(S.to_mesh("sea.basin", v, f, "bronze", w)); add("sea.basin", me, C, "basin", objs); print("basin", len(f) * 2, "tris", v.min(0).round(3), v.max(0).round(3), flush=True)
+    v, f, w = basin_mesh(); me = S.decimated(S.to_mesh("sea.basin", v, f, "bronze", w), 1150000, "sea.basin"); me.shade_smooth(); S.box_uv(me); add("sea.basin", me, C, "basin", objs); print("basin", len(f) * 2, "tris", v.min(0).round(3), v.max(0).round(3), flush=True)
     G = [S.box_uv(S.to_mesh(f"sea.gourd{i}", *a[:2], "bronze", a[2])) for i, a in enumerate(gourd_meshes())]; rng = np.random.default_rng(2); spots = []
     for row, z in enumerate((3.705, 3.50)):
         for i in range(GOURDS):
             a = (i + row * .5) / GOURDS * 2 * math.pi + rng.normal(0, .0005); r = R0 + .020; m = C @ Matrix.Translation((r * math.cos(a), r * math.sin(a), BASE + z + rng.normal(0, .002))) @ Matrix.Rotation(a + math.pi / 2, 4, "Z") @ Matrix.Rotation(-.10 + rng.normal(0, .03), 4, "X") @ Matrix.Rotation(rng.normal(0, .05), 4, "Y"); k = int(rng.integers(3)); spots.append((m, k)); add("sea.gourd", G[k], m, "gourd", objs)
     v, f = water_mesh(); add("sea.water", S.box_uv(S.to_mesh("sea.water", v, f, "water")), C, "water", objs); oxen = []
     for i, p in enumerate(POSES):
-        v, f, cf, cw = build_ox(p, i, vox); n = S.normals(v, f); t = S.to_mesh("ao", v, f); vv, tt = S.arrays(t); ao = S.occlusion(v[::1], n, [(S.BVHTree.FromPolygons(vv.tolist(), tt.tolist()), None)], 12, .55) if AO else np.zeros(len(v)); W = ox_wear(v, n, cf, cw, ao, i); me = S.to_mesh(f"sea.ox{i}", to_blender(v), f, "bronze", W); me = S.decimated(me, 380000, f"sea.ox{i}"); me.shade_smooth(); oxen.append(S.box_uv(me)); print("ox", i, len(S.arrays(me)[1]), "tris", v.min(0).round(3), v.max(0).round(3), flush=True)
+        v, f, cf, cw = build_ox(p, i, vox); n = S.normals(v, f); t = S.to_mesh("ao", v, f); vv, tt = S.arrays(t); ao = S.occlusion(v[::1], n, [(S.BVHTree.FromPolygons(vv.tolist(), tt.tolist()), None)], 12, .55) if AO else np.zeros(len(v)); W = ox_wear(v, n, cf, cw, ao, i); me = S.to_mesh(f"sea.ox{i}", to_blender(v), f, "bronze", W); me = S.decimated(me, 310000, f"sea.ox{i}"); me.shade_smooth(); oxen.append(S.box_uv(me)); print("ox", i, len(S.arrays(me)[1]), "tris", v.min(0).round(3), v.max(0).round(3), flush=True)
     for m, p in places(): add("sea.ox", oxen[p], m, "ox", objs)
     lo, hi = core.bounds(objs); print("sea bounds", lo.round(3), hi.round(3), flush=True)
     core.save_asset("sea", objs, [("tmp.sea", p) for p in ("basin", "gourd", "petal", "ox", "water")], "Brim 10.00 across, bowl 5.00 high above a foot ring 0.105 deep that rests on the twelve backs, line of 30 at the body, wall 1/6. Lily petals are part of the bowl casting. Two rows of 300 gourds.")
@@ -266,12 +269,26 @@ def shots(out, names, w=800, h=560, spp=32):
 AO = True
 
 
+def web_basin(seg=1848, rows=430, per=6):
+    """Reduced bowl in three pieces: plain body and inside with tinted vertices, and a brim whose map repeats with every petal."""
+    v, f, w = basin_mesh(seg, rows); nr = len(v) // seg; V = v.reshape(nr, seg, 3); W = w.reshape(nr, seg, 3); step = seg // (PETALS * per); prof = np.stack([np.hypot(V[..., 0], V[..., 1]).mean(1), V[..., 2].mean(1)], 1); start = int(np.argmin(np.abs(prof[:rows, 1] - BASE - 3.24))); cols = np.arange(0, seg, step); n = len(cols); out = []
+    def quads(r): i = np.arange(r * n).reshape(r, n); return i, np.roll(i, -1, 1)
+    for name, ids in (("body", S.thin(prof[:start + 1], .012)), ("inside", [rows - 1 + k for k in S.thin(prof[rows - 1:], .012)])):
+        i, j = quads(len(ids)); q = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); p = V[ids][:, cols].copy(); a = np.arctan2(p[..., 1], p[..., 0])
+        for k in (0, -1):                                     # meet the brim ring exactly
+            if ids[k] in (start, rows - 1): p[k] = np.stack([np.cos(a[k]) * prof[ids[k], 0], np.sin(a[k]) * prof[ids[k], 0], np.full(n, prof[ids[k], 1])], 1)
+        out.append(S.web_mesh(S.to_mesh("web.basin." + name, p.reshape(-1, 3), q, "bronze", W[ids][:, cols].reshape(-1, 3)), "bronze"))
+    ids = [start + k for k in S.thin(prof[start:rows], .010)]; r = len(ids); a = cols / seg * 2 * np.pi; p = np.stack([np.cos(a)[None] * prof[ids, :1], np.sin(a)[None] * prof[ids, :1], np.repeat(prof[ids, 1:], n, 1)], -1); i, j = quads(r); order = np.arange(n).reshape(PETALS, per); q = np.concatenate([np.stack([i[:-1][:, c], j[:-1][:, c], j[1:][:, c], i[1:][:, c]], -1).reshape(-1, 4) for c in order]); hs = np.r_[0, np.cumsum(np.linalg.norm(np.diff(prof[ids], axis=0), axis=1))]; hs = hs / hs[-1]
+    u0 = np.tile(np.arange(per) / per, r - 1); v0 = np.repeat(hs[:-1], per); v1 = np.repeat(hs[1:], per); uv = np.stack([np.stack([u0, v0], 1), np.stack([u0 + 1 / per, v0], 1), np.stack([u0 + 1 / per, v1], 1), np.stack([u0, v1], 1)], 1); me = S.to_mesh("web.basin.brim", p.reshape(-1, 3), q, "bronze"); me.uv_layers.new(name="bake").data.foreach_set("uv", np.tile(uv, (PETALS, 1, 1)).astype(S.F).ravel())
+    c = np.arange(-24, seg // PETALS + 25) % seg; hv = V[start - 6:rows][:, c]; g = np.arange(hv.shape[0] * len(c)).reshape(hv.shape[0], len(c)); hf = np.stack([g[:-1, :-1], g[:-1, 1:], g[1:, 1:], g[1:, :-1]], -1).reshape(-1, 4); hi = S.to_mesh("brim.high", hv.reshape(-1, 3), hf, "bronze"); nor, col = S.bake_normal(hi, me, 1024, .10, "brim", first=per * (r - 1), paint=S.tint(W[start - 6:rows][:, c].reshape(-1, 3))); col = col[::2, ::2].copy(); cut = int(len(col) * .60); col[cut:] = col[cut:].mean(1, keepdims=True); out.append(S.web_mesh(me, "bronze", nor, col)); return out
+
+
 def web_copy(objs, oxen, spots):
     C = Matrix.Translation(core.V(-36, 0, 38)); out = []; add = lambda n, me, m, part: out.append(S.obj(n, me, m, "tmp.sea", part))
-    v, f, w = basin_mesh(PETALS * 8, 46 * 1); me = S.web_mesh(S.decimated(S.to_mesh("web.basin", v, f, "bronze", w), 19000), "bronze"); add("basin", me, C, "basin")
-    for i, o in enumerate(oxen): l = S.decimated(o, 4600, f"web.ox{i}"); l.shade_smooth(); nm = S.bake_normal(o, l, 1024, .05, f"ox{i}.nor"); oxen[i] = S.web_mesh(l, "bronze", nm)
+    for me in web_basin(): add("basin", me, C, "basin")
+    for i, o in enumerate(oxen): l = S.decimated(o, 4700, f"web.ox{i}"); l.shade_smooth(); nm = S.bake_normal(o, l, 1024, .05, f"ox{i}.nor"); oxen[i] = S.web_mesh(l, "bronze", nm)
     for m, p in places(): add("ox", oxen[p], m, "ox")
-    P, _ = S.profile([(.001, -.0615), (.030, -.045), (.041, -.012), (.030, .035), (.010, .052), (.001, .0625)], 5); R, A, Z, f = S.lathe(P, 6); g = S.web_mesh(S.to_mesh("web.gourd", S.polar(R, A, Z), f, "bronze"), "bronze")
+    P, _ = S.profile([(.001, -.0615), (.034, -.036), (.036, .020), (.001, .0625)], 4); R, A, Z, f = S.lathe(P, 5); g = S.web_mesh(S.to_mesh("web.gourd", S.polar(R, A, Z), f, "bronze"), "bronze")
     for m, k in spots: add("gourd", g, m, "gourd")
     r = np.array([.01, 1.5, 3, R0 - HB + .02]); R, A, Z, f = S.lathe(np.stack([r, np.zeros_like(r) + WATER], 1), 48); add("water", S.web_mesh(S.to_mesh("web.water", S.polar(R, A, Z), f, "water"), "water"), C, "water"); S.save_glb("sea", out, 90000)
 
@@ -281,10 +298,10 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "ox":
     core.reset(); vox = float(sys.argv[3]) if len(sys.argv) > 3 else .022; out = pathlib.Path(sys.argv[2])
     for i in map(int, (sys.argv[4] if len(sys.argv) > 4 else "0").split(",")):
         t = time.time(); v, f, cf, cw = build_ox(POSES[i], i, vox); n = S.normals(v, f); print("ox", i, len(v), v.min(0), v.max(0), round(time.time() - t, 1), flush=True)
-        w = S.wear_from(v, n, cf, cw, None, 0, i); me = S.to_mesh(f"ox{i}", to_blender(v), f, "bronze", w); o = S.obj("ox", me, Matrix.Translation((i * 3.4, 0, 0)))
+        w = ox_wear(v, n, cf, cw, np.zeros(len(v)), i); me = S.to_mesh(f"ox{i}", to_blender(v), f, "bronze", w); o = S.obj("ox", me, Matrix.Translation((i * 3.4, 0, 0)))
     if "quick" in sys.argv:
         it = [(S.arrays(o.data)[0] + np.array(o.location), S.arrays(o.data)[1], S.get_wear(o.data)) for o in bpy.data.objects if o.name.startswith("ox")]
-        S.quick(out / "quick.png", it, [(90, 4), (35, 12), (75, 5, (0, -2.6, 3.2), 1.9), (145, 15), (12, 8, (0, -2.6, 3.2), 2.0), (60, 12, (0, -1.0, .45), 2.0)]); sys.exit()
+        S.quick(out / "quick.png", it, [(90, 4), (35, 12), (75, 5, (0, -2.6, 3.2), 1.0), (35, 8, (0, -2.6, 3.2), 1.4)]); sys.exit()
     clay = "clay" in sys.argv
     if clay:
         m = bpy.data.materials.new("clay"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.36, .33, .30, 1); m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .55
@@ -296,7 +313,6 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "ox":
 
 elif __name__ == "__main__" and "shot" in sys.argv:
     i = sys.argv.index("shot")
-    with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+    shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
 elif __name__ == "__main__" and "noweb" in sys.argv: build(web=False)
-elif __name__ == "__main__":
-    with S.held("web copy"): build()
+elif __name__ == "__main__": build()

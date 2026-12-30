@@ -2,7 +2,7 @@
 
 Blender space throughout: x = north, y = west, z = up, in cubits (see core.py).
 """
-import gzip, json, math, pathlib, struct, sys
+import gzip, json, math, pathlib, struct, subprocess, sys
 import bpy, numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import core
@@ -146,6 +146,31 @@ class Patch:
     @staticmethod
     def coords(half, n): t = np.linspace(half, -half, n); return np.meshgrid(t, t, indexing="ij")  # row 0 north, column 0 west
     def __call__(self, x, y): return bicubic(self.z, (self.half - x) / self.cell, (self.half - y) / self.cell)
+
+
+def utm(lat, lon, zone):
+    """Transverse Mercator on WGS84: easting, northing in metres."""
+    a, f, k0 = 6378137.0, 1 / 298.257223563, .9996; e2 = f * (2 - f); ep = e2 / (1 - e2); p, l = np.radians(lat), np.radians(lon - (zone * 6 - 183)); N = a / np.sqrt(1 - e2 * np.sin(p) ** 2); T, C, A = np.tan(p) ** 2, ep * np.cos(p) ** 2, l * np.cos(p)
+    m = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32) * np.sin(2 * p) + 15 * e2 ** 2 / 256 * np.sin(4 * p)); return 5e5 + k0 * N * (A + (1 - T + C) * A ** 3 / 6), k0 * (m + N * np.tan(p) * (A ** 2 / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24))
+
+
+def observed_colour(scene, relief, lat, lon, half, n, cache):
+    """Ground colour seen by Landsat 8 round the site, 15 m sharpened, with haze and the shading of the slopes taken out.
+    Returns three Patches (red, green, blue reflectance)."""
+    if not cache.exists():
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = None; d = WORK / "landsat"; d.mkdir(exist_ok=True); q = scene.split("_")
+        for f in [f"{scene}_{k}" for k in ("MTL.txt", "B2.TIF", "B3.TIF", "B4.TIF", "B8.TIF")]:
+            if not (d / f).exists(): subprocess.run(["curl", "-sS", "-f", "-A", "studio-fetch/1.0", "-o", str(d / f), f"https://storage.googleapis.com/gcp-public-data-landsat/LC08/01/{q[2][:3]}/{q[2][3:]}/{scene}/{f}"], check=True)
+        mt = {k.strip(): v.strip() for k, v in (q.split("=") for q in (d / f"{scene}_MTL.txt").read_text().splitlines() if "=" in q)}; X, Y = Patch.coords(half, n); x0, y0 = float(mt["CORNER_UL_PROJECTION_X_PRODUCT"]), float(mt["CORNER_UL_PROJECTION_Y_PRODUCT"]); la, lo = lat + X * CUBIT / relief.mlat, lon - Y * CUBIT / relief.mlon; E, N = utm(la, lo, int(mt["UTM_ZONE"]))
+        def band(b, cell):
+            r, c = (y0 - N) / cell, (E - x0) / cell; r0, r1, c0, c1 = int(r.min()) - 3, int(r.max()) + 4, int(c.min()) - 3, int(c.max()) + 4; a = np.asarray(Image.open(d / f"{scene}_B{b}.TIF").crop((c0, r0, c1, r1))).astype(np.float32); v = bilinear(a, r - r0, c - c0) * 2e-5 - .1; return v / math.sin(math.radians(float(mt["SUN_ELEVATION"])))
+        rgb = np.stack([band(b, 30.0) for b in (4, 3, 2)], -1); pan = band(8, 15.0); ok = blur((rgb.min(-1) < .01).astype(np.float32), 6) < 1e-3; rgb *= np.clip(pan / np.maximum(blur(pan, 1.5), .01), .6, 1.6)[..., None]; dark = np.quantile(rgb[ok], .0005, axis=0); print("haze", dark); rgb = np.clip(rgb - dark + .012, .01, 1)
+        z = relief(X, Y); cell = 2 * half / (n - 1); gx, gy = -np.gradient(z, cell, axis=0), -np.gradient(z, cell, axis=1); el, az = math.radians(float(mt["SUN_ELEVATION"])), math.radians(float(mt["SUN_AZIMUTH"])); s = (math.cos(el) * math.cos(az), -math.cos(el) * math.sin(az), math.sin(el)); ci = (-gx * s[0] - gy * s[1] + s[2]) / np.sqrt(1 + gx * gx + gy * gy); ci = np.clip(ci, .05, 1); steep = (np.hypot(gx, gy) > .25) & ok
+        for i in range(3): k, b = np.polyfit(ci[steep], rgb[..., i][steep], 1); c = max(b / max(k, 1e-3), .3); print("band", i, "slope", k, "c", c); rgb[..., i] *= np.clip((s[2] + c) / (ci + c), .75, 1.45)
+        k = ok.astype(np.float32); fill = np.stack([blur(rgb[..., i] * k, 60) for i in range(3)], -1); w = blur(k, 60)[..., None]; mean = rgb[ok].mean(0); fill = np.where(w > .02, fill / np.maximum(w, .02), mean); rgb = np.where(ok[..., None], rgb, fill)  # past the edge of the picture
+        np.savez_compressed(cache, rgb=rgb.astype(np.float16))
+    a = np.load(cache)["rgb"].astype(np.float32); return [Patch(a[..., i], half) for i in range(3)]
 
 
 def polar_radii(height, r0, r1, n, eyes=(4, 40), flat=0.5):
@@ -403,8 +428,8 @@ def ring_mesh(rings):
     for (_, n), (_, m), s, t in zip(rings[:-1], rings[1:], start[:-1], start[1:]):
         i = j = 0
         while i < n or j < m:  # walk both circles by angle; clockwise from north, so this winding faces up
-            if j >= m or (i < n and (i + 1) / n <= (j + 1) / m): T.append((s + i % n, t + j % m, s + (i + 1) % n)); i += 1
-            else: T.append((s + i % n, t + j % m, t + (j + 1) % m)); j += 1
+            if j >= m or (i < n and (i + 1) / n <= (j + 1) / m): T.append((s + i % n, s + (i + 1) % n, t + j % m)); i += 1
+            else: T.append((s + i % n, t + (j + 1) % m, t + j % m)); j += 1
     return np.concatenate(X), np.concatenate(Y), np.array(T, np.int64)
 
 
@@ -440,7 +465,7 @@ _scans = {}
 def relief_shade(z, x, y, blur_px=9, sun=(-.44, -.53, .72)):
     """Light and hollow of relief finer than the browser mesh, as a factor round 1. Half comes from the sun side, half from openness."""
     def nrm(q): du = [np.gradient(v, axis=1) for v in (x, y, q)]; dv = [np.gradient(v, axis=0) for v in (x, y, q)]; n = np.stack([du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]], -1); n *= np.sign(n[..., 2:3]); return n / (np.linalg.norm(n, axis=-1, keepdims=True) + 1e-12)
-    zc = blur(z, blur_px); a, b = nrm(z), nrm(zc); f = lambda n: .35 + .65 * np.clip(n @ np.array(sun, np.float32), 0, 1) + .25 * n[..., 2]; r = np.hypot(x, y); hol = np.clip((z - zc) / (r * .006), -1, 1); return np.clip(f(a) / f(b), .45, 1.7) * (1 + .22 * hol)
+    zc = blur(z, blur_px); a, b = nrm(z), nrm(zc); f = lambda n: .35 + .65 * np.clip(n @ np.array(sun, np.float32), 0, 1) + .25 * n[..., 2]; r = np.hypot(x, y); hol = np.clip((z - zc) / (r * .006), -1, 1); k = .35 + .65 * smooth(60, 300, r); return 1 + k * (np.clip(f(a) / f(b), .45, 1.7) * (1 + .22 * hol) - 1)
 
 
 def card(objs, path, px=512, sat=1.0, tint=(1, 1, 1)):
@@ -449,7 +474,10 @@ def card(objs, path, px=512, sat=1.0, tint=(1, 1, 1)):
     s = bpy.context.scene; old = s.world; w = bpy.data.worlds.new("card"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); s.world = w; s.render.film_transparent = True; s.view_settings.view_transform = "Standard"; s.view_settings.exposure = 0; s.view_settings.look = "None"; tiles = []
     c = bpy.data.cameras.new("card"); c.type = "ORTHO"; c.ortho_scale = 1.0; co = bpy.data.objects.new("card", c); s.collection.objects.link(co); s.camera = co
     for i, o in enumerate(objs):
-        s.collection.objects.link(o); co.location = (0, -5, .48); co.rotation_euler = (math.pi / 2, 0, 0); f = WORK / f"card_{i}.png"; s.render.image_settings.color_mode = "RGBA"; core.render(f, px, px, 24); s.collection.objects.unlink(o); from PIL import Image
+        s.collection.objects.link(o); co.location = (0, -5, .48); co.rotation_euler = (math.pi / 2, 0, 0); f = WORK / f"{pathlib.Path(path).stem}_{i}.png"; s.render.image_settings.color_mode = "RGBA"; from PIL import Image
+        if "draft" not in sys.argv: core.render(f, px, px, 24)  # `web draft` tries a layout without waiting for a render
+        elif not f.exists(): Image.new("RGBA", (px, px), (110, 105, 70, 255)).save(f)
+        s.collection.objects.unlink(o)
         a = np.asarray(Image.open(f).convert("RGBA")).astype(np.float32) / 255; rgb = linear(a[..., :3]); al = a[..., 3]; g = rgb @ np.array([.2126, .7152, .0722], np.float32); rgb = (g[..., None] + (rgb - g[..., None]) * sat) * np.array(tint, np.float32); k = al[..., None]; f0, k0 = rgb * k, k
         for _ in range(12): f0 = f0 + np.roll(f0, 1, 0) * .25 + np.roll(f0, -1, 0) * .25 + np.roll(f0, 1, 1) * .25 + np.roll(f0, -1, 1) * .25; k0 = k0 + np.roll(k0, 1, 0) * .25 + np.roll(k0, -1, 0) * .25 + np.roll(k0, 1, 1) * .25 + np.roll(k0, -1, 1) * .25
         fill = f0 / np.maximum(k0, 1e-6); rgb = np.where(k > .98, rgb, fill); tiles.append(np.concatenate([srgb(rgb), al[..., None]], -1))
@@ -463,13 +491,19 @@ def card_mesh(i, n, planes=3):
     N = np.array(N, np.float32); return np.array(P, np.float32), N / np.linalg.norm(N, axis=1, keepdims=True), np.array(U, np.float32), np.array(T, np.uint32)
 
 
+def close_seams(o):
+    """Scans arrive split along their texture seams; join the skin so that thinning it opens no cracks."""
+    import bmesh
+    b = bmesh.new(); b.from_mesh(o.data); lo = min((q.calc_length() for q in b.edges), default=0); b.verts.ensure_lookup_table(); size = max(o.dimensions) or 1; bmesh.ops.remove_doubles(b, verts=b.verts, dist=max(size * 1e-5, lo * .2)); b.to_mesh(o.data); b.free(); return o
+
+
 def lite_stone(o, faces, tint, gain=1.0):
     """A scan cut to a few dozen faces, its colours moved to the corners. Returns p, n, rgb, idx for a stone of unit size."""
     img = None
     for m in o.data.materials:
         for q in m.node_tree.nodes:
             if q.type == "TEX_IMAGE" and ("diff" in q.image.name or "col" in q.image.name.lower()): img = q.image
-    o.modifiers.clear(); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); c = bpy.context.scene.collection; c.objects.link(o); bpy.context.view_layer.update(); p, n, uv, _ = arrays(o); c.objects.unlink(o); q, first, inv = np.unique(np.round(p * 5000).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); P = p[first]; N = np.zeros_like(P); np.add.at(N, inv, n); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+    close_seams(o); o.modifiers.clear(); m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); c = bpy.context.scene.collection; c.objects.link(o); bpy.context.view_layer.update(); p, n, uv, _ = arrays(o); c.objects.unlink(o); q, first, inv = np.unique(np.round(p * 5000).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); P = p[first]; N = np.zeros_like(P); np.add.at(N, inv, n); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
     w, h = img.size; a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]; r = max(1, w // 48); px = lambda t: a[np.clip((t[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((t[:, 0] % 1 * w).astype(int), 0, w - 1)]
     col = np.zeros((len(P), 3), np.float32); cnt = np.zeros(len(P)); g = np.random.default_rng(1)
     for _ in range(24): np.add.at(col, inv, linear(px(uv + g.normal(0, .012, uv.shape)))); np.add.at(cnt, inv, 1)

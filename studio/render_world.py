@@ -31,7 +31,7 @@ def assemble(removed):
         for o in made: mats.prepare(o)
     layers = {(r["component"], r["part"]): r["layer"] for r in json.loads((core.WORK / f"{a.structure}.json").read_text())["records"]}
     for n in names:
-        for o in core.load_asset(n, material=get).all_objects:
+        for o in [q for q in core.load_asset(n, material=get).all_objects if q]:
             k = (o.get("component"), o.get("part")); c = str(k[0] or "")
             if c and not c.startswith(prefix): o.hide_render = True  # an asset may hold both structures
             if 0 < layers.get(k, o.get("layer", 0)) <= removed: o.hide_render = True

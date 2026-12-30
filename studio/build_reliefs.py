@@ -310,7 +310,6 @@ def shots(out, names, w=800, h=600, spp=32):
 if __name__ == "__main__":
     if "shot" in sys.argv:
         i = sys.argv.index("shot")
-        with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+        shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
     elif "noweb" in sys.argv: build(False)
-    else:
-        with S.held("web copy"): build()
+    else: build()

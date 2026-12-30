@@ -36,38 +36,57 @@ def lion(vox=.013):
     v, f = F.mesh(); return S.relax(v, f, 3), f
 
 
-def press(c, v, f, x, y, height, face, level=.05, rise=.34, side=1):
+def press(c, v, f, x, y, height, face, level=.05, rise=.34, side=1, slim=1.0):
     """Flatten a figure in the round into low relief on a carving, seen from its side and turned to face left or right."""
-    t = BVHTree.FromPolygons(v.tolist(), f.tolist()); k = height / v[:, 2].max(); mid = (v[:, 1].min() + v[:, 1].max()) / 2; D = np.full(c.H.shape, np.nan); far = float(np.abs(v[:, 0]).max()) + 1; XX, YY = (c.X - x) / k * face, (c.Y - y) / k
+    yy0 = y; t = BVHTree.FromPolygons(v.tolist(), f.tolist()); k = height / v[:, 2].max(); mid = (v[:, 1].min() + v[:, 1].max()) / 2; D = np.full(c.H.shape, np.nan); far = float(np.abs(v[:, 0]).max()) + 1; XX, YY = (c.X - x) / (k * slim) * face, (c.Y - y) / k
     for j, i in np.argwhere((YY > -.01) & (YY < v[:, 2].max() + .02) & (np.abs(XX) < np.ptp(v[:, 1]) / 2 + .05)):
         h = t.ray_cast((side * far, float(XX[j, i]) + mid, float(YY[j, i])), (-side, 0, 0))
         if h[0] is not None: D[j, i] = side * h[0][0]
-    m = ~np.isnan(D); mf = m.astype(S.F); lo, hi = np.nanpercentile(D, 1), np.nanmax(D); Z = np.where(m, np.clip((D - lo) / (hi - lo), 0, 1), 0); wide = S.blur(Z, 5) / np.maximum(S.blur(mf, 5), .05); fine = np.where(m, Z - wide, 0); edge = np.clip(S.blur(mf, 4) * 2 - 1, 0, 1)
-    H = level + rise * (.30 * np.sqrt(edge) + .38 * Z ** .8 + .95 * fine); a = S.smoothstep(.25, .75, S.blur(mf, 1)); c.H = c.H * (1 - a) + np.maximum(H, level) * a; c.mask = np.maximum(c.mask, a)
+    m = ~np.isnan(D); mf = m.astype(S.F); lo, hi = np.nanpercentile(D, 1), np.nanmax(D); Z = np.where(m, np.clip((D - lo) / (hi - lo), 0, 1), 0); g = max(4, int(.13 / c.res)); wide = S.blur(Z, g) / np.maximum(S.blur(mf, g), .05); fine = np.where(m, Z - wide, 0); edge = np.clip(S.blur(mf, 4) * 2 - 1, 0, 1)
+    c.at = lambda y, z: (x + (y - mid) * k * slim * face, c.g0 * 0 + (z * k) + yy0)
+    H = level + rise * (.30 * np.sqrt(edge) + .34 * Z ** .8 + 1.35 * fine); a = S.smoothstep(.25, .75, S.blur(mf, 1)); c.H = c.H * (1 - a) + np.maximum(H, level) * a; c.mask = np.maximum(c.mask, a)
 
 
 def swags(c, y, n, drop=.50):
     """Wreaths of hanging work: leafy garlands looped between rosettes."""
     xs = np.linspace(-c.w / 2, c.w / 2, n + 1)
     for a, b in zip(xs[:-1], xs[1:]):
-        P = S.catmull(np.array([(a, y), (a + (b - a) * .22, y - drop * .72), ((a + b) / 2, y - drop), (b - (b - a) * .22, y - drop * .72), (b, y)]), 30); c.stroke([(*p, .05 + .035 * math.sin(pi * i / 29)) for i, p in enumerate(P)][::3], .06, .07, n=30)
-        for i in range(1, 29):
+        P = S.catmull(np.array([(a, y), (a + (b - a) * .22, y - drop * .72), ((a + b) / 2, y - drop), (b - (b - a) * .22, y - drop * .72), (b, y)]), 30); c.stroke([(*p, .05 + .035 * math.sin(pi * i / 29)) for i, p in enumerate(P)][::3], .05, .035, n=30)
+        for i in range(1, 29, 2):
             d = P[min(i + 1, 29)] - P[i - 1]; d /= np.linalg.norm(d); d = d if i < 15 else -d; q = np.array([-d[1], d[0]]); w = .055 + .03 * math.sin(pi * i / 29)
-            for s in (-1, 0, 1): e = P[i] + d * .13 + q * s * w * 1.5; c.stroke([(*(P[i] + q * s * w * .3), .016), (*((P[i] + e) / 2 + q * s * .012), .036), (*e, .006)], .095 + .012 * (s == 0), .035, lambda u, v, r: -.008 * np.exp(-(v / .2) ** 2), n=8)
+            for s in (-1, 0, 1): e = P[i] + d * (.16 + .05 * (s == 0)) + q * s * w * 2.5; c.stroke([(*(P[i] + q * s * w * .2), .022), (*((P[i] + e) / 2 + q * s * .02), .052), (*e, .006)], .065 + .030 * (s == 0), .075, lambda u, v, r: -.016 * np.exp(-(v / .22) ** 2), n=8)
     for x in xs[1:-1]: RL.flower(c, x, y + .01, .20, level=.10, petals=8, seed=int(abs(x) * 10) % 7)
     for x in (xs[0], xs[-1]): c.stroke([(x, y + .16, .05), (x, y - .1, .07), (x, y - .42, .02)], .08, .06)
 
 
+def drawn(c, kind):
+    """The engraver's lines: ribs, shoulder, haunch and mane or dewlap, as on Levantine bronzes and ivories."""
+    at = c.at
+    def line(pts, w=.030, d=.034): c.groove([at(*p) for p in pts], w, d)
+    def lock(pts, r, lv, ri): c.stroke([(*at(y, z), q * r) for y, z, q in pts], lv, ri, lambda u, v, q: -.014 * np.cos(v * 7) * (np.abs(v) < .9), n=10)
+    if kind == "lion":
+        for i in range(6): y = .02 - i * .085; line([(y + .05, .84 - i * .004), (y + .015, .74), (y + .045, .65 + i * .008)], .022, .024)
+        line([(.30, .92), (.24, .78), (.30, .62), (.42, .54)]); line([(-.34, .86), (-.33, .70), (-.40, .60), (-.47, .56)]); line([(-.60, .80), (-.52, .70), (-.56, .58)], .022, .020); line([(.56, .62), (.62, .52), (.70, .42)], .020, .022); line([(-.55, .50), (-.62, .40), (-.66, .32)], .020, .022)
+        rng = np.random.default_rng(5)
+        for row, (y0, n) in enumerate(((.40, 6), (.50, 7), (.60, 7), (.70, 6))):
+            for i in range(n): z = 1.13 + .04 * row - i * (.115 - .004 * row) + (row % 2) * .05; j = rng.normal(0, .010); lock([(y0 + .12, z + .06 + j, .5), (y0 + .03, z + .01, 1), (y0 - .05, z - .06, .8), (y0 - .035, z - .125, .1)], .115, .255 + .012 * row, .060)
+    else:
+        q = 1 / 3.5
+        for i in range(7): y = (.45 - i * .24) * q; line([(y + .03, 2.75 * q), (y, 2.35 * q), (y + .035, (1.98 + i * .02) * q)], .022, .020)
+        line([(1.15 * q, 3.0 * q), (.72 * q, 2.6 * q), (.80 * q, 2.1 * q), (1.10 * q, 1.75 * q)], .032, .034); line([(-1.35 * q, 2.85 * q), (-1.18 * q, 2.4 * q), (-1.38 * q, 1.95 * q), (-1.62 * q, 1.7 * q)], .032, .034)
+        for i in range(6): line([((1.75 + i * .06) * q, (3.0 - i * .16) * q), ((1.62 + i * .035) * q, (2.6 - i * .16) * q), ((1.68 + i * .02) * q, (2.2 - i * .10) * q)], .020, .024)
+
+
 def panel(kind, animal=None):
-    w, h = TILE[kind] * BIG, TH * BIG; c = S.Carving(w, h, .0165, .05, {"lion": 3, "bull": 5, "cherub": 7}[kind]); g = 1.12
+    w, h = TILE[kind] * BIG, TH * BIG; res = .0085 if kind == "cherub" else .011; c = S.Carving(w, h, res, .05, {"lion": 3, "bull": 5, "cherub": 7}[kind]); g = 1.12
     for y0, y1 in ((0, .07), (h - .07, h)): RL.fillet(c, y0, y1, .16)
     RL.fillet(c, g - .05, g + .05, .15)
     for x in (-w / 2 + .035, w / 2 - .035): c.stroke([(x, 0, .06), (x, h, .06)], .10, .06, flat=.5)
     beads = int(w / .17)
     for i in range(beads): c.dot(-w / 2 + (i + .5) * w / beads, h - .17, .055, .08, .075)
     if kind == "cherub":
-        t = RL.cherub(0, 9, 1, h - g - .30, w, True, .0165); j = int(round((g + .04) / c.res)); n = min(t.ny, c.ny - j); m = min(t.nx, c.nx); a = np.clip(t.mask[:n, :m], 0, 1); s = (slice(j, j + n), slice(0, m)); c.H[s] = c.H[s] * (1 - a) + (t.H[:n, :m] * 1.75 + .02) * a; c.mask[s] = np.maximum(c.mask[s], a); swags(c, g - .22, 2, .52)
-    else: v, f = animal; press(c, v, f, 0 if kind == "lion" else .04, g + .03, 3.42, 1 if kind == "lion" else -1); swags(c, g - .22, 3, .52)
+        t = RL.cherub(0, 9, 1, h - g - .30, w * 1.32, True, res); j = int(round((g + .04) / c.res)); n = min(t.ny, c.ny - j); o = (t.nx - c.nx) // 2 + 6; e = S.smoothstep(w / 2 - .06, w / 2 - .12, np.abs(c.X[:n])); a = np.clip(t.mask[:n, o:o + c.nx], 0, 1) * e; s = (slice(j, j + n), slice(None)); c.H[s] = c.H[s] * (1 - a) + (t.H[:n, o:o + c.nx] * 1.75 + .02) * a; c.mask[s] = np.maximum(c.mask[s], a); swags(c, g - .22, 2, .52)
+    else: v, f = animal; press(c, v, f, -.02 if kind == "lion" else .04, g + .03, 3.15 if kind == "lion" else 3.42, 1 if kind == "lion" else -1, slim=.90 if kind == "lion" else 1); drawn(c, kind); swags(c, g - .22, 3, .52)
     return c.finish(undercut=.9, tool=1.6)
 
 
@@ -102,7 +121,7 @@ def axle():
         for x in (1.775, 1.21):                                                   # hanger outside and inside each wheel
             F.fn((s * x - .05, -.15, -.15), (s * x + .05, .15, .15), lambda X, Y, Z, c=s * x: np.maximum(np.abs(X - c) - .040, np.sqrt(Y * Y + Z * Z) - .128), .015); F.cone((s * x, -.17, .47), (s * x, .17, .47), .028, .028, k=.02)
             for t in (-1, 1): F.chain([(s * x, t * .02, .08, .052), (s * x, t * .10, .36, .042), (s * x, t * .27, .62, .046), (s * x, t * .36, .80, .058)], k=.03)
-    return solid(F, 23, .45)
+    v, f, w = solid(F, 23, .45); e = np.abs(v[:, 0]); v[:, 0] = np.where(e > 1.7, np.sign(v[:, 0]) * (1.7 + (e - 1.7) * .86), v[:, 0]); return v, f, w
 
 
 def post():
@@ -129,6 +148,11 @@ def rails():
         z = np.linspace(1.64, 2.86, 60); P = np.stack([z * 0 + s * (TILE["cherub"] / 2 + .06), z * 0 - 1.895, z], 1); N = np.tile([0., -1., 0.], (60, 1)); parts.append(S.rope(P, N, .042, 12, 2, .16, .16))
         for d in (-.052, .052): parts.append(S.rope(P + [d, .012, 0], N, .017, 8))
     a, b = S.join(parts), S.join([(v, np.concatenate([f, f[:1] * 0 - 1])[:-1], w) for v, f, w in (bar(top, 28), bar(low, 15))]); n = len(a[0]); return np.vstack([a[0], b[0]]), np.vstack([a[1], np.where(b[1] >= 0, b[1] + n, -1)]), np.vstack([a[2], b[2]])
+
+
+def plate():
+    """The plate behind the panels of one side."""
+    n = 60; x, z = np.meshgrid(np.linspace(-1.76, 1.76, n), np.linspace(1.60, 2.90, 24)); q = np.stack([x, z], -1).reshape(-1, 2); G = np.stack([x, -1.845 + .004 * S.vnoise(q, .4, 8).reshape(x.shape), z], -1); v, f = S.sheet(G, .05); b = S.fbm(v, .3, 4, .6, 9); return v, f, np.stack([.1 + 0 * b, .55 + .2 * b, .3 * np.clip(b, 0, 1)], 1)
 
 
 def deck():
@@ -202,14 +226,14 @@ def water():
 ANIMAL, CARVED = {}, {}
 ALL = ["frame", "panel", "lion", "cherub", "bull", "wheel", "axle", "band", "palm", "wreath", "mouth", "support", "basin", "water"]
 OPEN = ("water", "deck", "rails")                                # pieces already wound outwards
-CAP = {"basin": 300000, "band": 160000, "wreath": 170000, "post": 60000, "axle": 60000, "wheel": 110000, "support": 60000}
+CAP = {"cherub": 140000, "lion": 120000, "bull": 120000, "deck": 9000, "water": 9000, "basin": 230000, "band": 160000, "wreath": 170000, "post": 60000, "axle": 60000, "wheel": 110000, "support": 60000}
 
 
 def meshes(mk):
     ANIMAL["lion"] = lion(); v, f, _, _ = SEA.build_ox(dict(SEA.POSES[1], yaw=0, roll=0, pitch=-10, fore=(-.42, .34), hind=(.36, -.30)), 4, .024); ANIMAL["bull"] = (v / 3.5, f); M = {}
     for k in ("lion", "cherub", "bull"):
         c = panel(k, ANIMAL.get(k)); CARVED[k] = c; v, f, w = c.mesh(-.02); v = v / BIG; w[:, 2] = .30 * S.smoothstep(-.1, .5, S.fbm(v, .25, 4)) * (1 - w[:, 0]) + .35 * w[:, 1]; M[k] = mk(k, (v, f, w), "bronze")
-    for k, fn in dict(wheel=wheel, axle=axle, post=post, rails=rails, deck=deck, band=band, wreath=wreath, mouth=mouth, support=support, palm=corner_palm, basin=basin, water=water).items():
+    for k, fn in dict(wheel=wheel, axle=axle, post=post, plate=plate, rails=rails, deck=deck, band=band, wreath=wreath, mouth=mouth, support=support, palm=corner_palm, basin=basin, water=water).items():
         v, f, w = fn(); M[k] = mk(k, (v, f if k in OPEN else S.orient(v, np.asarray(f)), w), "water" if k == "water" else "bronzeDark" if k in ("axle", "deck") else "bronze")
     return M
 
@@ -218,7 +242,7 @@ def layout():
     """(piece, part, matrix) for one stand about its own centre, Blender axes."""
     T, R = Matrix.Translation, lambda a, x="Z": Matrix.Rotation(a, 4, x); L = [(k, "frame" if k == "deck" else k, Matrix()) for k in ("deck", "band", "wreath", "mouth", "basin", "water")]; up = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))); x = (TILE["lion"] + TILE["cherub"]) / 2 + .12
     for q in range(4):
-        r = R(q * pi / 2); L += [("rails", "frame", r), ("post", "frame", r @ T((2, 2, 0))), ("support", "support", r @ R(pi / 4)), ("palm", "palm", r @ R(pi * .75) @ T((0, -2.62, 3.0)) @ R(-.08, "X") @ up)]
+        r = R(q * pi / 2); L += [("rails", "frame", r), ("plate", "panel", r), ("post", "frame", r @ T((2, 2, 0))), ("support", "support", r @ R(pi / 4)), ("palm", "palm", r @ R(pi * .75) @ T((0, -2.62, 3.0)) @ R(-.08, "X") @ up)]
         for k, c in (("lion", -x), ("cherub", 0), ("bull", x)): L.append((k, k, r @ T((c, -1.862, 1.66)) @ up))
     for y in (-1.12, 1.12):
         L.append(("axle", "axle", T((0, y, .75))))
@@ -245,7 +269,7 @@ def build(web=True):
 
 
 def web_copy(M):
-    T = {"lion": 120, "cherub": 110, "bull": 120, "wheel": 480, "axle": 300, "post": 190, "rails": 130, "deck": 16, "band": 380, "wreath": 620, "mouth": 200, "support": 200, "palm": 230, "basin": 760, "water": 60}; L = {}; A = S.Atlas(1024)
+    T = {"lion": 120, "cherub": 110, "bull": 120, "wheel": 480, "axle": 300, "post": 190, "rails": 130, "plate": 2, "deck": 16, "band": 380, "wreath": 620, "mouth": 200, "support": 200, "palm": 230, "basin": 760, "water": 60}; L = {}; A = S.Atlas(1024)
     for k in ("lion", "bull", "cherub"): A.add(k, CARVED[k], 78)
     nor, col = S.jpeg(A.nor, 90), S.jpeg(A.col, 82)
     for k, me in M.items():
@@ -278,8 +302,7 @@ def shots(out, names, w=800, h=640, spp=32):
 if __name__ == "__main__":
     if "shot" in sys.argv:
         i = sys.argv.index("shot")
-        with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+        shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
     elif "quick" in sys.argv: quick(sys.argv[2])
     elif "noweb" in sys.argv: build(False)
-    else:
-        with S.held("web copy"): build()
+    else: build()

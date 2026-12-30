@@ -219,6 +219,11 @@
   "url": "https://polyhaven.com/a/horse_statue_01",
   "licence": "CC0 1.0"
  },
+ "human-base-meshes-bundle-v1.4.1": {
+  "source": "Blender Studio, Human Base Meshes",
+  "url": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
+  "licence": "CC0 1.0"
+ },
  "island_tree_01": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/island_tree_01",
@@ -234,10 +239,21 @@
   "url": "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
   "licence": "CC0 1.0"
  },
+ "kloofendal_48d_partly_cloudy_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "licence": "CC0 1.0"
+ },
  "kloppenheim_02_puresky": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/kloppenheim_02_puresky",
   "licence": "CC0 1.0"
+ },
+ "landsat8_sinai": {
+  "source": "NASA/USGS Landsat 8 OLI scene LC08_L1TP_175040_20160617_20170323_01_T1, bands 2, 3, 4 and 8, from the Google Cloud public Landsat archive",
+  "url": "https://www.usgs.gov/landsat-missions/landsat-data-access",
+  "licence": "Public domain (US Government work, no restrictions on use). Requested credit: Landsat-8 image courtesy of the U.S. Geological Survey",
+  "note": "Rock and plain colours of env_sinai. Haze and slope shading were removed; the present town and roads are blurred away."
  },
  "leather_red_02": {
   "source": "Poly Haven",
@@ -257,6 +273,36 @@
  "lion_head": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/lion_head",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-base-mesh": {
+  "source": "MakeHuman community, base.obj (released CC0 in September 2020)",
+  "url": "https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/3dobjs/base.obj",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-face-units-01": {
+  "source": "MakeHuman community, face expression targets",
+  "url": "https://files.makehumancommunity.org/functional/faceunits01.zip",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-mpfb-data": {
+  "source": "MakeHuman community, base mesh, shape targets, rig and fitted parts (data folder of the add-on; the add-on code is GPL v3 and not used)",
+  "url": "https://extensions.blender.org/download/sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-skins-01": {
+  "source": "MakeHuman community, skins pack 01, several named authors",
+  "url": "https://files.makehumancommunity.org/asset_packs/skins01/skins01_cc0.zip",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-skins-02": {
+  "source": "MakeHuman community, skins pack 02, several named authors",
+  "url": "https://files.makehumancommunity.org/asset_packs/skins02/skins02_cc0.zip",
+  "licence": "CC0 1.0"
+ },
+ "makehuman-system-assets-skins": {
+  "source": "MakeHuman community, system asset pack",
+  "url": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
   "licence": "CC0 1.0"
  },
  "marble_cliff_02": {

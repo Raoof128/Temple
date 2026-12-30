@@ -14,7 +14,7 @@ from terrain_lib import fbm, gnoise, cells, smooth, lerp
 NAME = "env_sinai"; LAT, LON = 28.5655, 33.9560; M = 1 / core.CUBIT
 FLAT, BLEND = 235.0, 900.0
 NOTES = ("Setting only: the site of Sinai is unknown; this is the traditional plain of er-Raha below Ras Safsafa and Jebel Musa. "
-         "Skyline from SRTM elevation, true north and true scale (1 cubit = 0.445 m). The floor is levelled within 235 cubits of the court. "
+         "Rock colours come from a Landsat 8 picture of June 2016 with haze and slope shading removed. Skyline from SRTM elevation, true north and true scale (1 cubit = 0.445 m). The floor is levelled within 235 cubits of the court. "
          "Call sky.apply() after loading; the far mountains need a camera clip_end of 80000.")
 rng = np.random.default_rng(11)
 
@@ -35,7 +35,24 @@ R, P, Z0 = None, None, 0.0
 
 
 def rockness(X, Y, z=None):
-    gx, gy = tl.slope_of(P, X, Y, 22.0); s = np.hypot(gx, gy); inside = smooth(5100 * M, 4600 * M, np.maximum(np.abs(X), np.abs(Y))); return smooth(.34, .72, s + .10 * gnoise(X / 70, Y / 70, 3)) * inside, s
+    """Bare rock where the measured land is steep. Beyond the fine grid the slope comes from the raw elevation."""
+    m = np.maximum(np.abs(X), np.abs(Y)); inside = smooth(5100 * M, 4600 * M, m); gx, gy = tl.slope_of(P, X, Y, 22.0); s = np.hypot(gx, gy)
+    if (inside < 1).any(): gx, gy = tl.slope_of(R, X, Y, 60.0); s = s * inside + np.hypot(gx, gy) * 1.15 * (1 - inside)
+    return smooth(.34, .72, s + .10 * gnoise(X / 70, Y / 70, 3)), s
+
+
+SEEN, SOFT, PLAIN = None, None, np.array([.27, .19, .14], np.float32)
+def seen(X, Y):
+    """Colour of the land from orbit (Landsat 8, June 2016). Sharp on rock; on the plain only broad tints are kept, because the
+    present town and roads stand there. Returns rock colour, and the plain's tint relative to its mean."""
+    global SEEN, SOFT
+    if SEEN is None: SEEN = tl.observed_colour("LC08_L1TP_175040_20160617_20170323_01_T1", R, LAT, LON, 15400 * M, 2050, core.WORK / "sinai_seen.npz"); SOFT = [tl.Patch(tl.blur(p.z, 14), p.half) for p in SEEN]
+    h = 15350 * M; x, y = np.clip(X, -h, h), np.clip(Y, -h, h); a = np.stack([p(x, y) for p in SEEN], -1); b = np.stack([p(x, y) for p in SOFT], -1); a = np.clip(a, b * .45, b * 1.9); k = smooth(280, 1000, np.hypot(X, Y))[..., None]; return np.clip(a * 1.15, .02, .6).astype(np.float32), (1 + (np.clip(b / PLAIN, .6, 1.45) - 1) * k).astype(np.float32)
+
+
+def washes(X, Y):
+    """Braided dry channels across the plain: pale sand between darker, varnished gravel."""
+    u, v = X / 95 + fbm(X / 170, Y / 170, 3, 141) * 1.5, Y / 150 + fbm(X / 170, Y / 170, 3, 142) * 1.5; a = np.abs(fbm(u, v, 3, 143)); b = np.abs(fbm(u * 2.7 + 9, v * 2.7, 3, 144)); return np.maximum(smooth(.085, .015, a), .7 * smooth(.06, .01, b)) * smooth(90, 330, np.hypot(X, Y))
 
 
 def macro(X, Y):
@@ -49,7 +66,7 @@ def joints(X, Y, rock):
     a = math.radians(28); u, v = X * math.cos(a) + Y * math.sin(a), -X * math.sin(a) + Y * math.cos(a); wx, wy = fbm(X / 150, Y / 150, 3, 31) * 60, fbm(X / 150, Y / 150, 3, 37) * 60; out = np.zeros(X.shape, np.float32); cleft = np.zeros(X.shape, np.float32)
     for size, amp, seed in ((150, 34, 41), (52, 15, 43), (17, 5.0, 47)):
         d1, d2, cid = cells((u + wx) / size, (v + wy) / (size * 1.7), seed); gap = smooth(.0, .20, d2 - d1); out += amp * ((cid - .5) * .9 + .55 * (1 - d1 * d1 * 1.4)) * gap - amp * .55 * (1 - gap); cleft += (1 - gap) * (.5 if size > 60 else .3)
-    return out * rock, np.clip(cleft, 0, 1) * rock
+    k = smooth(5100 * M, 4600 * M, np.maximum(np.abs(X), np.abs(Y))); return out * rock * k, np.clip(cleft, 0, 1) * rock * k
 
 
 def full(X, Y):
@@ -109,21 +126,21 @@ def court_height(X, Y, step=None):
 def ground_material():
     """Gravelly wadi floor. Vertex attributes: rock, dust (trampled), sand (drift), scree, cleft, dyke, tone."""
     m = bpy.data.materials.new("sinai_ground"); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); n = tl.Nodes(t); out = t.nodes.new("ShaderNodeOutputMaterial")
-    pos = n("NewGeometry", out="Position"); s = n("SeparateXYZ", pos, out=None); flat = n("CombineXYZ", s.outputs[0], s.outputs[1], 0.0); A = {k: n.attr(k) for k in ("rock", "dust", "sand", "scree", "cleft", "dyke", "fine")}
+    pos = n("NewGeometry", out="Position"); s = n("SeparateXYZ", pos, out=None); flat = n("CombineXYZ", s.outputs[0], s.outputs[1], 0.0); A = {k: n.attr(k) for k in ("rock", "dust", "sand", "scree", "cleft", "dyke", "fine", "wash")}
     gd = lambda a: [tl.tex(a, "diff", True), tl.tex(a, "disp")]
     c1, h1 = tl.untiled(n, flat, 2.48 * M, gd("gravelly_sand"), 1.0); c2, h2 = tl.untiled(n, flat, 4.0 * M, gd("dry_ground_rocks"), 4.0); c3, h3 = tl.untiled(n, flat, 2.53 * M, gd("sandy_gravel_02"), 8.0)
     big = n.noise(flat, .021, 6, .6); mid = n.noise(flat, .23, 5, .6); patch = n("MapRange", n.math("ADD", n.math("MULTIPLY", big, .6), n.math("MULTIPLY", mid, .4)), .44, .58, 0.0, 1.0, interpolation_type="SMOOTHSTEP")
     c = n.mix(patch, c1, c2); h = n.mix(patch, h1, h2); soft = n.math("MAXIMUM", A["dust"], A["sand"], clamp=True); soft = n.math("MULTIPLY", soft, .92); c = n.mix(soft, c, c3); h = n.mix(soft, h, h3)
-    grey = n("HueSaturation", inputs={"Saturation": .62, "Value": 1.12, "Color": c}); c = n.mix(1.0, grey, (1.02, .93, .84), "MULTIPLY"); c = n.mix(A["dust"], c, n.mix(.5, c, (.40, .30, .205))); c = n.mix(n.math("MULTIPLY", A["sand"], .7), c, (.45, .335, .215))
-    tone = n("MapRange", n.noise(flat, .0075, 7, .62), .3, .7, .74, 1.22); c = n.mix(1.0, c, n("CombineXYZ", tone, tone, tone), "MULTIPLY")
+    grey = n("HueSaturation", inputs={"Saturation": .62, "Value": 1.12, "Color": c}); c = n.mix(1.0, grey, (1.02, .93, .84), "MULTIPLY"); c = n.mix(A["dust"], c, n.mix(.6, c, (.50, .395, .285))); c = n.mix(n.math("MULTIPLY", A["sand"], .7), c, (.45, .335, .215))
+    c = n.mix(n.math("MULTIPLY", A["wash"], .7), c, (.47, .365, .25)); varnish = n.math("MULTIPLY", n("MapRange", n.noise(flat, .0061, 5, .6), .46, .60, 0.0, .5, interpolation_type="SMOOTHSTEP"), n.math("SUBTRACT", 1.0, A["wash"])); c = n.mix(varnish, c, n.mix(1.0, c, (.60, .54, .50), "MULTIPLY")); tone = n("MapRange", n.noise(flat, .0075, 7, .62), .3, .7, .84, 1.14); c = n.mix(1.0, c, n("CombineXYZ", tone, tone, tone), "MULTIPLY")
     # granite: two scans read at two sizes each, laid on by facing direction, in the red, tan and grey of the massif
     def box(asset, kind, size, col=False):
         warp = n.vmath("SCALE", n("TexNoise", inputs={"Vector": pos, "Scale": 1 / (size * 1.7), "Detail": 2.0}, out="Color")); warp.node.inputs["Scale"].default_value = size * .8; q = n.vmath("SCALE", n.vmath("ADD", pos, warp)); q.node.inputs["Scale"].default_value = 1 / size
         return n("TexImage", q, image=tl.tex(asset, kind, col), projection="BOX", projection_blend=.35)
     ra, rb, rc = box("marble_cliff_02", "diff", 58, True), box("marble_cliff_04", "diff", 235, True), box("rock_face_03", "diff", 14, True); ha, hb = box("marble_cliff_02", "disp", 58), box("marble_cliff_04", "disp", 235)
     lum = lambda q: n("RGBToBW", q); v = n.math("MULTIPLY", n.math("MULTIPLY", n("MapRange", lum(ra), .05, .42, .62, 1.35), n("MapRange", lum(rb), .1, .75, .7, 1.25)), n("MapRange", lum(rc), .05, .35, .78, 1.2))
-    kind = n("MapRange", n.noise(pos, .0016, 5, .6), .40, .62, 0.0, 1.0, interpolation_type="SMOOTHSTEP"); g = n.mix(kind, (.265, .150, .098), (.300, .215, .155)); g = n.mix(n("MapRange", n.noise(pos, .011, 6, .65), .52, .72, 0.0, .55), g, (.175, .125, .100)); g = n.mix(n.math("MULTIPLY", A["dyke"], .85), g, (.060, .052, .048)); g = n.mix(n.math("MULTIPLY", A["cleft"], .5), g, (.11, .075, .055))
-    vv = n("CombineXYZ", v, v, v); g = n.mix(1.0, g, vv, "MULTIPLY"); sc = n.mix(1.0, n.mix(.45, (.30, .205, .14), g), vv, "MULTIPLY"); c = n.mix(n.math("MULTIPLY", A["scree"], .8), c, sc); c = n.mix(A["rock"], c, g)
+    g = n("Attribute", attribute_name="seen", out="Color"); g = n.mix(n("MapRange", n.noise(pos, .011, 6, .65), .5, .72, 0.0, .3), g, n.mix(1.0, g, (.72, .68, .72), "MULTIPLY")); g = n.mix(n.math("MULTIPLY", A["dyke"], .6), g, (.055, .046, .042)); g = n.mix(n.math("MULTIPLY", A["cleft"], .45), g, n.mix(1.0, g, (.42, .40, .40), "MULTIPLY"))
+    c = n.mix(1.0, n.mix(1.0, c, (.75, .705, .68), "MULTIPLY"), n("Attribute", attribute_name="tint", out="Color"), "MULTIPLY"); vv = n("CombineXYZ", v, v, v); g = n.mix(1.0, g, vv, "MULTIPLY"); sc = n.mix(1.0, n.mix(.65, (.24, .165, .115), n("Attribute", attribute_name="seen", out="Color")), vv, "MULTIPLY"); c = n.mix(n.math("MULTIPLY", A["scree"], .8), c, sc); c = n.mix(A["rock"], c, g)
     bs = n("BsdfPrincipled", out=None); n.put(bs.inputs["Base Color"], c); bs.inputs["Roughness"].default_value = .95; bs.inputs["Specular IOR Level"].default_value = .22
     hh = n.math("MULTIPLY", h, n("MapRange", soft, 0.0, 1.0, .085, .035)); rh = n.math("ADD", n.math("MULTIPLY", ha, 5.0), n.math("MULTIPLY", hb, 16.0)); far = n("Mix", out=None); far.data_type = "FLOAT"; n.put(far.inputs[0], A["rock"]); n.put(far.inputs[2], n.math("MULTIPLY", hh, 1.0)); n.put(far.inputs[3], rh)
     b = n("Bump", out=0); b.node.inputs["Distance"].default_value = 1.0; b.node.inputs["Strength"].default_value = .9; n.put(b.node.inputs["Height"], far.outputs[0]); n.put(bs.inputs["Normal"], b)
@@ -142,7 +159,7 @@ def dykes(X, Y):
 def reduce_to(o, faces):
     k = faces / max(1, len(o.data.polygons))
     if k < 1:
-        m = o.modifiers.new("d", "DECIMATE"); m.ratio = k; c = bpy.context.scene.collection; c.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); c.objects.unlink(o); o.modifiers.clear(); o.data = me
+        tl.close_seams(o); m = o.modifiers.new("d", "DECIMATE"); m.ratio = k; c = bpy.context.scene.collection; c.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); c.objects.unlink(o); o.modifiers.clear(); o.data = me
     return o
 
 
@@ -191,17 +208,17 @@ def build():
     global R, P, Z0
     core.reset(); R, P, Z0 = make_relief(); objs = []; mat = ground_material(); tag = lambda o, part: (o.__setitem__("component", "env.sinai"), o.__setitem__("part", part), o.__setitem__("layer", 0), objs.append(o))
     # court and gate apron: fine mesh, true relief, fades into the ring mesh at its edge
-    st = .085; x, y = np.arange(-32, 32 + st, st), np.arange(-74, 56 + st, st); X, Y = np.meshgrid(x, y, indexing="ij"); X, Y = X.astype(np.float32), Y.astype(np.float32); edge = np.minimum(32 - np.abs(X), np.minimum(Y + 74, 56 - Y)); k = smooth(0, 5, edge)
+    st = .10; x, y = np.arange(-32, 32 + st, st), np.arange(-74, 56 + st, st); X, Y = np.meshgrid(x, y, indexing="ij"); X, Y = X.astype(np.float32), Y.astype(np.float32); edge = np.minimum(32 - np.abs(X), np.minimum(Y + 74, 56 - Y)); k = smooth(0, 5, edge)
     Z = court_height(X, Y, st) * k + coarse(X, Y) * (1 - k) - .05 * smooth(1.2, 0, edge); me = tl.grid_mesh("court_ground", X, Y, Z)
-    dr, tr = drift(X, Y), trampled(X, Y); at = lambda nm, v: tl.attribute(me, nm, v.ravel()); at("dust", tr); at("sand", np.clip(dr / .09, 0, 1)); at("fine", .25 + .75 * k)
+    dr, tr = drift(X, Y), trampled(X, Y); at = lambda nm, v: tl.attribute(me, nm, v.ravel()); at("dust", tr); at("sand", np.clip(dr / .09, 0, 1)); at("fine", .25 + .75 * k); tl.attribute(me, "tint", np.ones((X.size, 3), np.float32))
     me.materials.append(mat); tag(bpy.data.objects.new("court_ground", me), "ground")
     # everything else: rings from the court to the skyline
-    H = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; rr = tl.polar_radii(H, 24, 15000 * M, 640); naz = 2000; az = np.linspace(0, 2 * np.pi, naz, endpoint=False)
+    H = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; rr = tl.polar_radii(H, 24, 15000 * M, 580); naz = 1600; az = np.linspace(0, 2 * np.pi, naz, endpoint=False)
     rows = []
-    for a in np.array_split(np.arange(len(rr)), 12): RR, AA = np.meshgrid(rr[a], az, indexing="ij"); X, Y = RR * np.sin(AA), RR * np.cos(AA); z, rock, s, cl, sc = full(X, Y); rows.append([X, Y, z + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, RR), rock, sc, cl, dykes(X, Y) * rock, np.clip(1 - rock, 0, 1) * smooth(400, 100, RR)])
-    X, Y, Z, rock, sc, cl, dy, fine = (np.concatenate([q[i] for q in rows]) for i in range(8)); me = tl.grid_mesh("land", X, Y, Z, wrap=True); inside = (np.abs(X) < 31) & (Y > -73) & (Y < 55)
+    for a in np.array_split(np.arange(len(rr)), 12): RR, AA = np.meshgrid(rr[a], az, indexing="ij"); X, Y = RR * np.sin(AA), RR * np.cos(AA); z, rock, s, cl, sc = full(X, Y); rows.append([X, Y, z + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, RR), rock, sc, cl, dykes(X, Y) * rock, np.clip(1 - rock, 0, 1) * smooth(400, 100, RR), washes(X, Y) * (1 - rock), *np.moveaxis(np.concatenate(seen(X, Y), -1), -1, 0)])
+    X, Y, Z, rock, sc, cl, dy, fine, wa, *se = (np.concatenate([q[i] for q in rows]).astype(np.float32) for i in range(15)); del rows; me = tl.grid_mesh("land", X, Y, Z, wrap=True); inside = (np.abs(X) < 31) & (Y > -73) & (Y < 55)
     f = np.empty(len(me.polygons) * 4, np.int32); me.loops.foreach_get("vertex_index", f); keep = ~inside.ravel()[f.reshape(-1, 4)].all(1); co = np.stack([X, Y, Z], -1).reshape(-1, 3); old = me; me = tl.poly_mesh("land", co, f.reshape(-1, 4)[keep][:, ::-1]); bpy.data.meshes.remove(old)
-    for nm, v in (("rock", rock), ("scree", sc), ("cleft", cl), ("dyke", dy), ("fine", fine)): tl.attribute(me, nm, v.ravel())
+    for nm, v in (("rock", rock), ("scree", sc), ("cleft", cl), ("dyke", dy), ("fine", fine), ("wash", wa), ("seen", np.stack(se[:3], -1).reshape(-1, 3)), ("tint", np.stack(se[3:], -1).reshape(-1, 3))): tl.attribute(me, nm, v if v.shape[-1] == 3 else v.ravel())
     tl.attribute(me, "dust", (.55 * smooth(3.5, .6, np.abs(np.where(Y < -74, X - 3 * np.sin(Y / 31), 99)) + gnoise(X / 4, Y / 4, 97)) * smooth(-420, -300, Y)).ravel()); me.materials.append(mat); tag(bpy.data.objects.new("land", me), "land")
     ground = lambda X, Y: np.where((np.abs(X) < 30) & (Y > -72) & (Y < 54), court_height(X, Y), full(X, Y)[0] + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, np.hypot(X, Y)))
     # stones: many small, few large, thinned where feet pass
@@ -220,7 +237,7 @@ def build():
     n = 5200; r = np.exp(rng.uniform(math.log(62), math.log(2300), n)); a = rng.uniform(0, 2 * np.pi, n); X, Y = r * np.sin(a), r * np.cos(a); _, rock, s, cl, sc = full(X, Y); wash = smooth(.05, .35, -fbm(X / 85, Y / 60, 4, 21)); keep = clear_of(X, Y, 6) & (rock < .3) & (rng.random(n) < .10 + .5 * wash) & ((r > 180) | (rng.random(n) < .25)); X, Y = X[keep], Y[keep]; lay("scrub", hs, X, Y, rng.uniform(.45, 1.35, len(X)) * M, "shrub", (.7, 1.0), .3)
     # a few umbrella acacias where the wash gathers
     tree = tl.import_gltf("tree_small_02"); T = []
-    for o in tree: T.append(unit(thin_leaves(o, .30, 1.45), .01))
+    for o in tree: T.append(unit(thin_leaves(o, .11, 2.1), .01))
     for m in {s.material for o in T for s in o.material_slots}: plant_material(m, .60, .85, (1.0, .92, .72))
     pts = np.array([(210, 150), (262, -96), (-205, 215), (-330, -120), (340, 260), (-150, -345), (120, 420), (-420, 330), (505, -210), (90, -560), (-610, 60), (640, 380), (-260, 640), (-700, -420)], float); X, Y = pts.T + rng.normal(0, 14, (2, len(pts))); lay("acacia", T, X, Y, rng.uniform(4.6, 7.4, len(X)) * M, "tree", (.62, .74), .1)
     tl.finish(NAME, objs, [], NOTES); print("saved", (core.ASSETS / f"{NAME}.blend").stat().st_size / 1e6, "MB"); return objs
@@ -229,7 +246,7 @@ def build():
 def coarse(X, Y): return fbm(X / 16, Y / 16, 4, 81) * .06
 
 
-def thin_leaves(o, keep, grow):
+def thin_leaves(o, keep, grow, wood=60000):
     """Drop most separate leaf faces and enlarge the rest about their own centre, so far trees stay light."""
     me = o.data; leaf = {i for i, m in enumerate(me.materials) if "leaves" in m.name}; mi = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); lt = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", lt); vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", vi); ls = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_start", ls)
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); par = np.arange(len(co)); T = np.stack([vi[ls], vi[ls + 1], vi[ls + 2]], 1)
@@ -239,9 +256,17 @@ def thin_leaves(o, keep, grow):
         if (q == par).all(): break
         par = q
     g = np.random.default_rng(3); pick = g.random(len(co)) < keep; kf = ~lf | pick[par[T[:, 0]]]; cnt = np.bincount(par, minlength=len(co)).clip(1); cen = np.stack([np.bincount(par, co[:, i], len(co)) / cnt for i in range(3)], 1)[par]; isleaf = np.zeros(len(co), bool); isleaf[T[lf].ravel()] = True; co = np.where(isleaf[:, None], cen + (co - cen) * grow, co)
-    T, L, mm = T[kf], np.stack([ls, ls + 1, ls + 2], 1)[kf], mi[kf]; used, inv = np.unique(T, return_inverse=True); new = tl.poly_mesh(me.name + "_thin", co[used], inv.reshape(-1, 3)); new.uv_layers.new(name="UVMap").data.foreach_set("uv", uv[L.ravel()].ravel())
+    T, L, mm = T[kf], np.stack([ls, ls + 1, ls + 2], 1)[kf], mi[kf]
+    def part(k, nm):
+        used, inv = np.unique(T[k], return_inverse=True); q = tl.poly_mesh(me.name + nm, co[used], inv.reshape(-1, 3)); q.uv_layers.new(name="UVMap").data.foreach_set("uv", uv[L[k].ravel()].ravel())
+        for m in me.materials: q.materials.append(m)
+        q.polygons.foreach_set("material_index", mm[k].astype(np.int32)); return q
+    import bmesh
+    isl = np.isin(mm, list(leaf)); w = bpy.data.objects.new("wood", part(~isl, "_wood"))
+    if (~isl).sum() > wood: reduce_to(w, wood)  # limbs of trees that stand well away
+    b = bmesh.new(); b.from_mesh(w.data); b.from_mesh(part(isl, "_leaf")); new = bpy.data.meshes.new(me.name + "_thin"); b.to_mesh(new); b.free()
     for m in me.materials: new.materials.append(m)
-    new.polygons.foreach_set("material_index", mm.astype(np.int32)); o.data = new; print("leaves", lf.sum(), "faces kept", len(T)); return o
+    bpy.data.objects.remove(w); o.data = new; print("leaves", lf.sum(), "faces kept", len(new.polygons)); return o
 
 
 def web():
@@ -251,9 +276,9 @@ def web():
     def H(X, Y): r = np.hypot(X, Y); f = full(X, Y); c = (np.abs(X) < 30) & (Y > -72) & (Y < 54); return np.where(c, court_height(X, Y), f[0] + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, r)).astype(np.float32)
     def colour(X, Y):
         z, rock, s, cl, sc = full(X, Y); r = np.hypot(X, Y); inc = (np.abs(X) < 30) & (Y > -72) & (Y < 54); tr = np.where(inc, trampled(X, Y), .55 * smooth(3.5, .6, np.abs(np.where(Y < -74, X - 3 * np.sin(Y / 31), 99)) + gnoise(X / 4, Y / 4, 97)) * smooth(-420, -300, Y)); sd = np.where(inc, np.clip(drift(X, Y) / .09, 0, 1), 0)
-        q = lambda a, S_: tl.sample(a, "diff", X, Y, S_ * M); mx = lambda t, a, b: a + (b - a) * (t if np.ndim(t) == 3 else np.asarray(t)[..., None]); patch = smooth(-.12, .16, .6 * fbm(X / 48, Y / 48, 5, 121) + .4 * fbm(X / 4.3, Y / 4.3, 4, 122)); c = mx(patch, q("gravelly_sand", 2.48), q("dry_ground_rocks", 4.0)); c = mx(np.maximum(tr, sd) * .92, c, q("sandy_gravel_02", 2.53)); g = lum(c)[..., None]; c = (g + (c - g) * .62) * 1.12 * np.array([1.02, .93, .84]); c = mx(tr * .5, c, np.array([.40, .30, .205])); c = mx(sd * .7, c, np.array([.45, .335, .215])); tone = 1 + .55 * fbm(X / 133, Y / 133, 6, 123); c = c * np.clip(tone, .74, 1.22)[..., None]
-        st = lambda a, S_: (lambda v: v / max(1e-4, float(np.median(v))))(lum(tl.sample(a, "diff", X + z * .7, Y + z * .5, S_))); v = np.clip(st("marble_cliff_02", 58), .6, 1.4) * np.clip(st("marble_cliff_04", 235), .7, 1.3); kind = smooth(-.12, .14, fbm(X / 620, Y / 620, 4, 124)); k = mx(kind, np.array([.265, .150, .098]) * np.ones(X.shape + (3,)), np.array([.300, .215, .155])); k = mx(.55 * smooth(.02, .3, fbm(X / 90, Y / 90, 5, 125)), k, np.array([.175, .125, .100])); k = mx(.85 * dykes(X, Y) * rock, k, np.array([.060, .052, .048])); k = mx(cl * .5, k, np.array([.11, .075, .055])); w = v[..., None]; c = mx(sc * .8, c, mx(.45, np.array([.30, .205, .14]), k) * w); c = mx(rock, c, k * w); return c.astype(np.float32), np.where(inc, court_height(X, Y), z).astype(np.float32)
-    Hm = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; near = [(r, 48) for r in (.5, 2, 4, 7, 11)] + [(r, 96) for r in (15, 20, 26, 33, 42, 54, 70)] + [(r, 180) for r in (90, 115, 146, 184, 225)]; mid = list(tl.polar_radii(Hm, 260, 2600, 27, eyes=(4, 45))); far = list(tl.polar_radii(Hm, 2700, 15000 * M, 55, eyes=(4, 45))); rings = near + [(r, 360) for r in mid] + [(r, 620) for r in far]
+        q = lambda a, S_: tl.sample(a, "diff", X, Y, S_ * M); mx = lambda t, a, b: a + (b - a) * (t if np.ndim(t) == 3 else np.asarray(t)[..., None]); patch = smooth(-.12, .16, .6 * fbm(X / 48, Y / 48, 5, 121) + .4 * fbm(X / 4.3, Y / 4.3, 4, 122)); c = mx(patch, q("gravelly_sand", 2.48), q("dry_ground_rocks", 4.0)); c = mx(np.maximum(tr, sd) * .92, c, q("sandy_gravel_02", 2.53)); g = lum(c)[..., None]; c = (g + (c - g) * .62) * 1.12 * np.array([1.02, .93, .84]); c = mx(tr * .5, c, np.array([.50, .395, .285])); c = mx(sd * .7, c, np.array([.45, .335, .215])); wa = washes(X, Y); c = mx(wa * .7, c, np.array([.47, .365, .25])); c = c * (1 - (.5 * smooth(-.08, .22, fbm(X / 164, Y / 164, 5, 145)) * (1 - wa))[..., None] * np.array([.40, .46, .50])); c = c * np.clip(1 + .3 * fbm(X / 133, Y / 133, 6, 123), .84, 1.14)[..., None]
+        st = lambda a, S_: (lambda v: v / max(1e-4, float(np.median(v))))(lum(tl.sample(a, "diff", X + z * .7, Y + z * .5, S_))); v = np.clip(st("marble_cliff_02", 58), .6, 1.4) * np.clip(st("marble_cliff_04", 235), .7, 1.3); k, tint = seen(X, Y); c = c * np.array([.75, .705, .68]) * tint; base = k; k = k * (1 - (.3 * smooth(.02, .3, fbm(X / 90, Y / 90, 5, 125)))[..., None] * np.array([.28, .32, .28])); k = mx(.6 * dykes(X, Y) * rock, k, np.array([.055, .046, .042])); k = k * (1 - (cl * .45)[..., None] * .59); w = v[..., None]; c = mx(sc * .8, c, mx(.65, np.array([.24, .165, .115]), base) * w); c = mx(rock, c, k * w); return c.astype(np.float32), np.where(inc, court_height(X, Y), z).astype(np.float32)
+    Hm = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; near = [(r, 48) for r in (.5, 2, 4, 7, 11)] + [(r, 96) for r in (15, 20, 26, 33, 42, 54, 70)] + [(r, 180) for r in (90, 115, 146, 184, 225)]; mid = list(tl.polar_radii(Hm, 260, 2600, 27, eyes=(4, 45))); far = list(tl.polar_radii(Hm, 2700, 15000 * M, 53, eyes=(4, 45))); rings = near + [(r, 360) for r in mid] + [(r, 620) for r in far]
     g = tl.web_land(NAME, "env.sinai", H, colour, rings, 2.0, haze=((.47, .54, .64), 60000 * M), near=260); start = g.tris; m = g.material("sinai_stone", rough=.95, own=True); g_ = np.random.default_rng(77); srcs = [unit(o, .22) for a in ("namaqualand_boulder_03", "namaqualand_boulder_05", "namaqualand_boulders_01") for o in tl.import_gltf(a)][:5]; pw = lambda n, a, b, e: (a ** (1 - e) + g_.random(n) * (b ** (1 - e) - a ** (1 - e))) ** (1 / (1 - e))
     def put(nm, mesh, X, Y, size, part, flat=(.65, 1.0)): n = len(X); rot = tilt(X, Y, H, g_.uniform(0, 6.28, n), .8 if part != "tree" else 0); g.node(nm, mesh, "env.sinai", part, (np.stack([X, H(X, Y), -Y], 1), tl.model_quat(rot), np.stack([size, size * g_.uniform(*flat, n), size * g_.uniform(.85, 1.15, n)], 1)))
     def ring(n, r0, r1, keep): r = np.exp(g_.uniform(math.log(r0), math.log(r1), n * 12)); a = g_.uniform(0, 2 * np.pi, n * 12); X, Y = r * np.sin(a), r * np.cos(a); k = keep(X, Y); return X[k][:n], Y[k][:n]
@@ -279,7 +304,8 @@ def shots(names, w=800, h=500, spp=32, load=True):
 if __name__ == "__main__":
     a = sys.argv[1:] or ["build", "web"]
     if "build" in a: build()
-    if "web" in a:
+    if "draft" in a: web()
+    elif "web" in a:
         with tl.turn(): web()
     if "shots" in a:
         with tl.turn(): shots(a[a.index("shots") + 1].split(","))

@@ -15,7 +15,7 @@ def shaft(seg=420, rows=700):
     P, _ = S.profile([(R - .012, 0), (R, .02, "c"), (R, 9), (R, 17.98, "c"), (R - .012, 18.0), (R - .16, 18.0)], rows); r, A, Z, f = S.lathe(P, seg); d, m = S.cast_marks(A, Z, R, .05, 17.9, (3.05, 6.1, 9.0, 12.05, 15.0), 4, 46, 5); r = r + d * (np.abs(P[:, :1] - R) < .01); v = S.polar(r, A, Z); n = S.normals(v, f); v = S.cast_skin(v, n, 5, .85, 1.7); a, h = A.ravel(), Z.ravel()
     c = float(np.hypot(v[:, 0], v[:, 1])[(h > 1) & (h < 17)].mean()); v[:, :2] *= R / c                      # a line of twelve cubits
     w = np.zeros((len(v), 3)); b = S.fbm(v * [1, 1, .6], 1.3, 5, .6, 2); warp = .22 * S.vnoise(np.stack([a * R / .5, h / .5], 1), 1.0, 31); drip = S.fbm(np.stack([a * R / .13 + warp, h / 5 + .8 * S.vnoise(np.stack([a * R / .09, h * 0], 1), 1.0, 33)], 1), 1.0, 4, .55, 7); fine = S.fbm(v, .10, 3, .6, 3)
-    w[:, 0] = S.smoothstep(1.6, 2.8, h) * S.smoothstep(4.6, 3.6, h) * (.34 + .5 * b) + .10 * np.clip(b, 0, 1); w[:, 1] = .62 * m.ravel() + .55 * S.smoothstep(.55, .0, h + .22 * b) + .45 * S.smoothstep(17.6, 18.0, h) + .30 * S.smoothstep(.12, .55, drip) + .06 * fine; w[:, 2] = .75 * S.smoothstep(.10, .55, drip) * S.smoothstep(6, 17.5, h) * S.smoothstep(-.4, .3, b) + .30 * S.smoothstep(.8, .1, h) * S.smoothstep(-.1, .4, b + fine); return v, f, w
+    w[:, 0] = S.smoothstep(1.6, 2.8, h) * S.smoothstep(4.6, 3.6, h) * (.30 + .4 * b); w[:, 1] = .62 * m.ravel() + .55 * S.smoothstep(.55, .0, h + .22 * b) + .45 * S.smoothstep(17.6, 18.0, h) + .34 * S.smoothstep(.02, .50, drip) + .26 + .26 * S.smoothstep(-.3, .4, b) + .06 * fine; w[:, 2] = .26 * S.smoothstep(.35, .70, drip) * S.smoothstep(12, 17.8, h); return v, f, w
 
 
 def footing():
@@ -25,7 +25,7 @@ def footing():
 
 def bowl():
     """The belly, its mouldings, and the cup hidden inside the lily."""
-    prof = [(R - .3, 0), (R + .02, 0, "c"), *BELLY, (1.72, 2.62), (1.66, 3.05), (1.70, 3.5), (1.84, 4.0), (2.02, 4.42), (2.07, 4.52), (2.00, 4.54), (1.88, 4.36), (1.70, 4.02), (1.45, 3.72), (.9, 3.52), (.02, 3.46)]
+    prof = [(R - .3, 0), (R + .02, 0, "c"), *BELLY, (1.72, 2.62), (1.66, 3.05), (1.70, 3.5), (1.82, 4.0), (1.93, 4.36), (1.99, 4.66), (2.02, 4.84), (2.075, 4.90, "c"), (2.10, 4.93), (2.095, 4.975), (2.05, 5.0), (1.98, 4.985), (1.93, 4.88), (1.86, 4.50), (1.70, 4.02), (1.45, 3.72), (.9, 3.52), (.02, 3.46)]
     P, _ = S.profile(prof, 330); r, A, Z, f = S.lathe(P, 480); d, m = S.cast_marks(A, Z, 2.3, .3, 2.1, (), 5, 9, 9); v = S.polar(r + d, A, Z + 18); n = S.normals(v, f); cv = S.cast_skin(v, n, 8, .9, 1.4); h = Z.ravel(); b = S.fbm(v, .7, 4, .6, 3); fine = S.fbm(v, .09, 3, .6, 4); w = np.stack([.30 * np.clip(b, 0, 1) + .6 * np.exp(-((h - .09) / .03) ** 2), .40 * m.ravel() + .55 * np.exp(-((h - .22) / .06) ** 2) + .32 * S.smoothstep(.45, .6, h) * S.smoothstep(1.95, 1.8, h) + .75 * S.smoothstep(2.1, 2.45, h) + .1 * fine, (.35 * S.smoothstep(1.5, 2.2, h) + .22) * S.smoothstep(-.2, .5, b + .4 * fine)], 1)
     parts = [(cv, f, w)]; a = np.linspace(0, 2 * pi, 900, endpoint=False); ring = lambda h_, off: np.stack([np.cos(a) * (rr(h_) + off), np.sin(a) * (rr(h_) + off), np.full_like(a, 18 + h_)], 1); out = np.stack([np.cos(a), np.sin(a), a * 0], 1)
     for h_, q in ((.505, .040), (1.955, .040)): parts.append(S.rope(ring(h_, q * .55), out, q, 12, 3, .115, .20, True))
@@ -82,7 +82,7 @@ def spots(turn=0.0):
     """Placement of repeated pieces on one pillar: {part: [(matrix, variant)]}."""
     rng = np.random.default_rng(8); out = {"pomegranate": [], "wreath": [], "boss": [], "lily": []}
     for h, k in ((.375, 0), (2.095, .5)):
-        for i in range(100): a = (i + k) / 100 * 2 * pi; off = .034 if h < 1 else .055; p = on(a, h, off); out["pomegranate"].append((Matrix.Translation(p) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation((-.12 if h < 1 else .42) + rng.normal(0, .03), 4, "Y") @ Matrix.Rotation(rng.normal(0, .05), 4, "X") @ Matrix.Rotation(rng.uniform(0, 6.3), 4, "Z") @ Matrix.Diagonal((1, 1, 1, 1)), int(rng.integers(3))))
+        for i in range(100): a = (i + k) / 100 * 2 * pi; off = .045 if h < 1 else .052; p = on(a, h, off); out["pomegranate"].append((Matrix.Translation(p) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation((-.42 if h < 1 else -.62) + rng.normal(0, .03), 4, "Y") @ Matrix.Rotation(rng.normal(0, .05), 4, "X") @ Matrix.Rotation(rng.uniform(0, 6.3), 4, "Z") @ Matrix.Diagonal((1, 1, 1, 1)), int(rng.integers(3))))
     out["wreath"] = [(m, 0) for m in chain_spots()]
     for i in range(7): a = i / 7 * 2 * pi; out["boss"].append((Matrix.Translation(on(a, 1.80, .050)) @ Matrix.Rotation(a, 4, "Z") @ Matrix.Rotation(pi / 2 - .30, 4, "Y"), 0))
     for i in range(8):
@@ -106,7 +106,7 @@ def assemble(M):
 
 def build(web=True):
     core.reset(); hi = {}
-    def mk(n, p, mat): v, f, w = p; f = S.orient(v, f); me = S.box_uv(S.to_mesh(n, v, f, mat, w)); print(n, len(S.arrays(me)[1]), "tris", v.min(0).round(3), v.max(0).round(3), flush=True); return me
+    def mk(n, p, mat): v, f, w = p; f = S.orient(v, f); me = S.decimated(S.to_mesh(n, v, f, mat, w), {"pillar.shaft": 260000, "pillar.capital": 270000}.get(n, 10 ** 7), n); me.shade_smooth(); S.box_uv(me); print(n, len(S.arrays(me)[1]), "tris", v.min(0).round(3), v.max(0).round(3), flush=True); return me
     M = meshes(mk); objs = assemble(M); lo, up = core.bounds([o for o in objs if o["component"] == "tmp.jachin"]); print("jachin bounds", (lo - np.array(core.V(-5.4, 3, 20.5))).round(3), (up - np.array(core.V(-5.4, 3, 20.5))).round(3), flush=True)
     core.save_asset("pillars", objs, [(w, p) for w in WHO for p in ("shaft", "footing", "capital", "lily", "network", "pomegranate", "wreath")], "Shaft 18 high, 12 around. Capital 5 high, lily petals 4 long from behind the network to the top. Each network carries 100 pomegranates in each of two rows and seven chain festoons.")
     if web: web_copy(M)
@@ -114,7 +114,7 @@ def build(web=True):
 
 
 def web_copy(M):
-    T = {"shaft": 700, "footing": 260, "capital": 2300, "network": 8800, "pomegranate": 52, "wreath": 44, "boss": 70, "lily": 420}; L = {}
+    T = {"shaft": 1500, "footing": 300, "capital": 4200, "network": 8800, "pomegranate": 76, "wreath": 60, "boss": 90, "lily": 560}; L = {}
     for part, ms in M.items():
         L[part] = []
         for me in ms:
@@ -154,8 +154,7 @@ def shots(out, names, w=800, h=600, spp=32):
 if __name__ == "__main__":
     if "shot" in sys.argv:
         i = sys.argv.index("shot")
-        with S.held("views"): shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
+        shots(sys.argv[i + 1], sys.argv[i + 2].split(","))
     elif "quick" in sys.argv: quick(sys.argv[-1])
     elif "noweb" in sys.argv: build(False)
-    else:
-        with S.held("web copy"): build()
+    else: build()

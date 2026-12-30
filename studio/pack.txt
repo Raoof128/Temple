@@ -1,0 +1,12 @@
+# Files from studio/work that travel with the repository, split if they are large.
+# Scans, elevation and satellite pictures are left out: studio/fetch_all.sh downloads them again.
+assets/*.blend
+assets/*.json
+tabernacle.bin
+tabernacle.json
+temple.bin
+temple.json
+sky/*.hdr
+sky/*.json
+sinai_seen.npz
+sinai_relief.npz

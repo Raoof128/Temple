@@ -2,5 +2,6 @@ node_modules/
 dist/
 exports/
 *.log
-studio/work
+studio/work/
 __pycache__
+.venv/
