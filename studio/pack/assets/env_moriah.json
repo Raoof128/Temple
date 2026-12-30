@@ -1,0 +1,5 @@
+{
+ "name": "env_moriah",
+ "replaces": [],
+ "notes": "Setting: the traditional hill, relief from SRTM elevation softened to drop modern buildings, true north and true scale. Mount of Olives to the east, Kidron below the court, the lower ridge to the south. Terraces, olive trees, scrub and the small houses are generic dressing. court_dust is loose soil in the paving. Call sky.apply() after loading; the skyline needs a camera clip_end of 80000."
+}

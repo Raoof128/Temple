@@ -1,0 +1,62 @@
+{
+ "name": "stands",
+ "replaces": [
+  [
+   "tmp.stands",
+   "frame"
+  ],
+  [
+   "tmp.stands",
+   "panel"
+  ],
+  [
+   "tmp.stands",
+   "lion"
+  ],
+  [
+   "tmp.stands",
+   "cherub"
+  ],
+  [
+   "tmp.stands",
+   "bull"
+  ],
+  [
+   "tmp.stands",
+   "wheel"
+  ],
+  [
+   "tmp.stands",
+   "axle"
+  ],
+  [
+   "tmp.stands",
+   "band"
+  ],
+  [
+   "tmp.stands",
+   "palm"
+  ],
+  [
+   "tmp.stands",
+   "wreath"
+  ],
+  [
+   "tmp.stands",
+   "mouth"
+  ],
+  [
+   "tmp.stands",
+   "support"
+  ],
+  [
+   "tmp.stands",
+   "basin"
+  ],
+  [
+   "tmp.stands",
+   "water"
+  ]
+ ],
+ "notes": "Base 4 by 4 by 3, wheels 1.5, round band half a cubit, opening 1.5 across, basin 4 across, as 1 Kings 7:27-38. All ten share one set of castings (7:37)."
+}

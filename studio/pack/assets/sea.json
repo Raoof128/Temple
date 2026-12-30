@@ -1,0 +1,26 @@
+{
+ "name": "sea",
+ "replaces": [
+  [
+   "tmp.sea",
+   "basin"
+  ],
+  [
+   "tmp.sea",
+   "gourd"
+  ],
+  [
+   "tmp.sea",
+   "petal"
+  ],
+  [
+   "tmp.sea",
+   "ox"
+  ],
+  [
+   "tmp.sea",
+   "water"
+  ]
+ ],
+ "notes": "Brim 10.00 across, bowl 5.00 high above a foot ring 0.105 deep that rests on the twelve backs, line of 30 at the body, wall 1/6. Lily petals are part of the bowl casting. Two rows of 300 gourds."
+}

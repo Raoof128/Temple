@@ -1,0 +1,62 @@
+{
+ "name": "pillars",
+ "replaces": [
+  [
+   "tmp.jachin",
+   "shaft"
+  ],
+  [
+   "tmp.jachin",
+   "footing"
+  ],
+  [
+   "tmp.jachin",
+   "capital"
+  ],
+  [
+   "tmp.jachin",
+   "lily"
+  ],
+  [
+   "tmp.jachin",
+   "network"
+  ],
+  [
+   "tmp.jachin",
+   "pomegranate"
+  ],
+  [
+   "tmp.jachin",
+   "wreath"
+  ],
+  [
+   "tmp.boaz",
+   "shaft"
+  ],
+  [
+   "tmp.boaz",
+   "footing"
+  ],
+  [
+   "tmp.boaz",
+   "capital"
+  ],
+  [
+   "tmp.boaz",
+   "lily"
+  ],
+  [
+   "tmp.boaz",
+   "network"
+  ],
+  [
+   "tmp.boaz",
+   "pomegranate"
+  ],
+  [
+   "tmp.boaz",
+   "wreath"
+  ]
+ ],
+ "notes": "Shaft 18 high, 12 around. Capital 5 high, lily petals 4 long from behind the network to the top. Each network carries 100 pomegranates in each of two rows and seven chain festoons."
+}

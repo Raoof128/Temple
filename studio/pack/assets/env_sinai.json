@@ -1,0 +1,5 @@
+{
+ "name": "env_sinai",
+ "replaces": [],
+ "notes": "Setting only: the site of Sinai is unknown; this is the traditional plain of er-Raha below Ras Safsafa and Jebel Musa. Rock colours come from a Landsat 8 picture of June 2016 with haze and slope shading removed. Skyline from SRTM elevation, true north and true scale (1 cubit = 0.445 m). The floor is levelled within 235 cubits of the court. Call sky.apply() after loading; the far mountains need a camera clip_end of 80000."
+}

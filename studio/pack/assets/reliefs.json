@@ -1,0 +1,46 @@
+{
+ "name": "reliefs",
+ "replaces": [
+  [
+   "tmp.hekhal",
+   "palm"
+  ],
+  [
+   "tmp.hekhal",
+   "cherubCarving"
+  ],
+  [
+   "tmp.hekhal",
+   "openFlower"
+  ],
+  [
+   "tmp.debir",
+   "palm"
+  ],
+  [
+   "tmp.debir",
+   "cherubCarving"
+  ],
+  [
+   "tmp.debir",
+   "openFlower"
+  ],
+  [
+   "tmp.doorsHekhal",
+   "carving"
+  ],
+  [
+   "tmp.doorsHekhal",
+   "openFlower"
+  ],
+  [
+   "tmp.doorsDebir",
+   "carving"
+  ],
+  [
+   "tmp.doorsDebir",
+   "openFlower"
+  ]
+ ],
+ "notes": "Figure rows are 5.6 cubits tall with their borders, on bays of 2.5 cubits (2.45 in the inner sanctuary). Relief stands up to 0.18 cubit (8 cm) from the panel. Open flowers are centred where the measured flowers were, so the gems seat in their bezels. Buds and gourds link the flowers (1 Kings 6:18)."
+}
