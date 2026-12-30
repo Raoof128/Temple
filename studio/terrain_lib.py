@@ -46,6 +46,10 @@ def tex(asset, kind, color=False):
     return im
 
 
+def tex_path(asset, kind):
+    return next(TEX / asset / f"{kind}.{e}" for e in ("jpg", "png", "exr") if (TEX / asset / f"{kind}.{e}").exists())
+
+
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 1e-9, None) ** (1 / 2.4) - 0.055)
 linear = lambda c: np.where(c <= 0.04045, c / 12.92, ((np.clip(c, 0, None) + 0.055) / 1.055) ** 2.4)
 
@@ -114,17 +118,47 @@ def blur(a, r):
 
 # ---- measured elevation --------------------------------------------------------------------
 class Relief:
-    """SRTM one arc-second heights around a point, in cubits, sampled by local x (north) and y (west)."""
-    def __init__(self, tile, lat, lon):
-        raw = gzip.decompress((WORK / "dem" / f"{tile}.hgt.gz").read_bytes())
-        z = np.frombuffer(raw, ">i2").astype(np.float32); n = int(math.sqrt(len(z))); z = z.reshape(n, n).copy()
-        bad = z < -500; z[bad] = np.median(z[~bad]); self.z = z / CUBIT; self.n = n
-        self.lat0, self.lon0 = int(tile[1:3]), int(tile[4:7]); self.lat, self.lon = lat, lon
-        self.mlat = 110850.0; self.mlon = 111320.0 * math.cos(math.radians(lat))
+    """SRTM one arc-second heights around a point, in cubits, sampled by local x (north) and y (west).
+    `tiles` run west to east. `soften` is a blur radius in posts, to take out single-post radar noise and buildings."""
+    def __init__(self, tiles, lat, lon, soften=0):
+        zs = []
+        for t in tiles:
+            z = np.frombuffer(gzip.decompress((WORK / "dem" / f"{t}.hgt.gz").read_bytes()), ">i2").astype(np.float32); n = int(math.sqrt(len(z))); z = z.reshape(n, n).copy()
+            for _ in range(40):  # fill radar voids from their neighbours
+                bad = z < -500
+                if not bad.any(): break
+                p = np.pad(np.where(bad, np.nan, z), 1, mode="edge"); q = np.stack([p[1 + i:n + 1 + i, 1 + j:n + 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)])
+                with np.errstate(all="ignore"): m = np.nanmean(q, 0)
+                z = np.where(bad & ~np.isnan(m), m, z)
+            zs.append(z)
+        z = np.concatenate([zs[0]] + [q[:, 1:] for q in zs[1:]], 1); self.lat0, self.lon0 = int(tiles[0][1:3]), int(tiles[0][4:7]); self.n = n; self.lat, self.lon = lat, lon
+        self.mlat = 110850.0; self.mlon = 111320.0 * math.cos(math.radians(lat)); r, c = (float(v) for v in self.rc(0.0, 0.0)); w = 720  # 22 km each way
+        self.r0, self.c0 = max(0, int(r) - w), max(0, int(c) - w); z = z[self.r0:int(r) + w, self.c0:int(c) + w] / CUBIT; self.z = blur(z, soften) if soften else z
     def rc(self, x, y):
         la = self.lat + np.asarray(x) * CUBIT / self.mlat; lo = self.lon - np.asarray(y) * CUBIT / self.mlon
         return (self.lat0 + 1 - la) * (self.n - 1), (lo - self.lon0) * (self.n - 1)
-    def __call__(self, x, y): return bicubic(self.z, *self.rc(x, y))
+    def __call__(self, x, y): r, c = self.rc(x, y); return bicubic(self.z, r - self.r0, c - self.c0)
+
+
+class Patch:
+    """A square height grid centred on the site; sampled by x (north), y (west)."""
+    def __init__(self, z, half): self.z, self.half, self.n = z, half, z.shape[0]; self.cell = 2 * half / (self.n - 1)
+    @staticmethod
+    def coords(half, n): t = np.linspace(half, -half, n); return np.meshgrid(t, t, indexing="ij")  # row 0 north, column 0 west
+    def __call__(self, x, y): return bicubic(self.z, (self.half - x) / self.cell, (self.half - y) / self.cell)
+
+
+def polar_radii(height, r0, r1, n, eyes=(4, 40), flat=0.5):
+    """Ring radii that spend the rings where relief fills the view, seen from the middle at the given eye heights."""
+    r = np.geomspace(r0, r1, 5000); a = np.linspace(0, 2 * np.pi, 96, endpoint=False); X, Y = np.sin(a)[:, None] * r, np.cos(a)[:, None] * r; z = height(X, Y); w = np.gradient(np.log(r)) * flat
+    for e in eyes:
+        el = np.arctan2(z - e, r[None]); top = np.maximum.accumulate(el, 1); seen = el >= top - 0.02; w = w + (np.abs(np.gradient(el, axis=1)) * seen).mean(0) * 6 / len(eyes)
+    c = np.cumsum(w); return np.interp(np.linspace(c[0], c[-1], n), c, r)
+
+
+def slope_of(height, x, y, e=6.0):
+    """Gradient of a height function by central differences."""
+    return (height(x + e, y) - height(x - e, y)) / (2 * e), (height(x, y + e) - height(x, y - e)) / (2 * e)
 
 
 def erode(z, cell, steps=60, k=0.02, talus=0.9, m=0.45):
@@ -211,6 +245,21 @@ def scatter(name, points, rotations, scales, picks, sources, base=None, material
     L(out, o.inputs[0]); ob = bpy.data.objects.new(name, me); m = ob.modifiers.new("scatter", "NODES"); m.node_group = g; return ob
 
 
+def finish(name, objs, replaces, notes):
+    """Pack the maps that are in use and write the asset."""
+    import sky
+    sky.detach(); used = set()
+    def walk(t):
+        for n in t.nodes:
+            if getattr(n, "image", None): used.add(n.image)
+            if getattr(n, "node_tree", None): walk(n.node_tree)
+    for m in bpy.data.materials:
+        if m.users and m.node_tree and not m.get("shared"): walk(m.node_tree)
+    for im in used:
+        if not im.packed_file and im.source == "FILE": im.pack()
+    core.save_asset(name, objs, replaces, notes)
+
+
 def import_gltf(asset, join_all=False):
     """Import a fetched scan. Returns mesh objects with transforms applied, in metres, z up."""
     p = next((TEX / asset).glob("*.gltf")); before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=str(p)); new = [o for o in bpy.data.objects if o not in before]
@@ -224,6 +273,17 @@ def import_gltf(asset, join_all=False):
     for o in out:
         for c in list(o.users_collection): c.objects.unlink(o)
     return out
+
+
+def web_land(name, comp, H, colour, rings, r0, size=2048, hole=None, limit=900_000, tint=1.0):
+    """Terrain of a setting for the browser: ring mesh to the skyline and its log-polar picture. Returns the open GLB."""
+    X, Y, T = ring_mesh(rings); X, Y = X.astype(np.float32), Y.astype(np.float32); r1 = rings[-1][0]; Z = H(X, Y); e = np.maximum(np.hypot(X, Y) * .004, .15); gx, gy = (H(X + e, Y) - H(X - e, Y)) / (2 * e), (H(X, Y + e) - H(X, Y - e)) / (2 * e); N = np.stack([-gx, -gy, np.ones_like(gx)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
+    if hole is not None: T = T[~hole(X, Y)[T].all(1)]
+    lp = LogPolar(r0, r1, size); gx, gy, r = lp.grid(); parts = [colour(a, b) for a, b in zip(np.array_split(gx, 16), np.array_split(gy, 16))]; rgb = np.concatenate([q[0] for q in parts]); z = np.concatenate([q[1] for q in parts]); rgb = rgb * relief_shade(z, gx, gy)[..., None] * tint; f = WORK / f"{name}_land.webp"; print("land colour", rgb.mean((0, 1)), "max", np.quantile(rgb, .999))
+    for q in range(82, 20, -6):
+        write_image(rgb, f, "WEBP", quality=q)
+        if f.stat().st_size < limit: break
+    print("map", q, f.stat().st_size); uv = lp.uv(X, Y); p = np.stack([X, Y, Z], 1); p, uv, T, low = lp.seam(p, uv, T); N = np.concatenate([N, N[low]]); us, inv = np.unique(T, return_inverse=True); g = GLB(); m = g.material(f"{name}_land", rough=.95, map=g.image(f), own=True); g.node("land", g.mesh("land", p[us], N[us], uv[us], inv.ravel().astype(np.uint32), m), comp, "land"); print("land triangles", len(T)); g.land = len(T); return g
 
 
 # ---- shader helpers ------------------------------------------------------------------------
@@ -296,11 +356,12 @@ class GLB:
     def ext(self, name, required=False):
         for k in ("extensionsUsed",) + (("extensionsRequired",) if required else ()):
             if name not in self.j.setdefault(k, []): self.j[k].append(name)
-    def material(self, name, color=(1, 1, 1), rough=0.9, metal=0.0, map=None, normal=None, double=False, cutoff=None):
+    def material(self, name, color=(1, 1, 1), rough=0.9, metal=0.0, map=None, normal=None, double=False, cutoff=None, own=False):
         m = {"name": name, "pbrMetallicRoughness": {"baseColorFactor": [*map_float(color), 1], "roughnessFactor": rough, "metallicFactor": metal}}
         if map is not None: m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": map}
         if normal is not None: m["normalTexture"] = {"index": normal}
         if double: m["doubleSided"] = True
+        if own: m["extras"] = {"own": True}
         if cutoff: m["alphaMode"] = "MASK"; m["alphaCutoff"] = cutoff
         self.j["materials"].append(m); return len(self.j["materials"]) - 1
     def mesh(self, name, p, n, uv, idx, material, col=None):
@@ -326,6 +387,87 @@ class GLB:
         pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
         with open(path, "wb") as f: f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(self.b)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(self.b), 0x004E4942) + bytes(self.b))
         print(f"[glb] {path} {pathlib.Path(path).stat().st_size / 1e6:.2f} MB, {self.tris} triangles")
+
+
+# ---- browser copies of the settings --------------------------------------------------------
+def ring_mesh(rings):
+    """rings: list of (radius, count). Returns flat x, y and triangles joining rings of different counts without cracks."""
+    X, Y, start, T = [], [], [], []; k = 0
+    for r, n in rings: a = np.arange(n) / n * 2 * np.pi; X.append(r * np.sin(a)); Y.append(r * np.cos(a)); start.append(k); k += n
+    for (_, n), (_, m), s, t in zip(rings[:-1], rings[1:], start[:-1], start[1:]):
+        i = j = 0
+        while i < n or j < m:  # walk both circles by angle; clockwise from north, so this winding faces up
+            if j >= m or (i < n and (i + 1) / n <= (j + 1) / m): T.append((s + i % n, t + j % m, s + (i + 1) % n)); i += 1
+            else: T.append((s + i % n, t + j % m, t + (j + 1) % m)); j += 1
+    return np.concatenate(X), np.concatenate(Y), np.array(T, np.int64)
+
+
+class LogPolar:
+    """One picture for the whole land: azimuth across, logarithm of distance down, so a pixel keeps a steady apparent size."""
+    def __init__(self, r0, r1, n=2048): self.r0, self.r1, self.n = r0, r1, n
+    def grid(self): a, v = np.meshgrid((np.arange(self.n) + .5) / self.n * 2 * np.pi, 1 - (np.arange(self.n) + .5) / self.n); r = self.r0 * (self.r1 / self.r0) ** v; return (r * np.sin(a)).astype(np.float32), (r * np.cos(a)).astype(np.float32), r.astype(np.float32)
+    def uv(self, x, y): r = np.maximum(np.hypot(x, y), self.r0); return np.stack([(np.arctan2(x, y) / (2 * np.pi)) % 1.0, np.clip(np.log(r / self.r0) / math.log(self.r1 / self.r0), .5 / self.n, 1 - .5 / self.n)], 1)
+    def seam(self, p, uv, idx):
+        """Triangles that cross north need their far corners to read past the right edge."""
+        t = uv[idx, 0]; bad = np.ptp(t, axis=1) > .5; low = np.unique(idx[bad][t[bad] < .5]); new = np.full(len(p), -1); new[low] = len(p) + np.arange(len(low)); fix = idx[bad]; idx = idx.copy(); idx[bad] = np.where(t[bad] < .5, new[fix], fix); u2 = uv[low].copy(); u2[:, 0] += 1; return np.concatenate([p, p[low]]), np.concatenate([uv, u2]), idx, low
+
+
+def sample(asset, kind, x, y, size, color=True):
+    """Read a tiling scan at world positions, choosing a blurred level that suits the pixel spacing. No repeats show: each patch
+    of ground reads another part of the scan, as in the render shader."""
+    key = (asset, kind); a = _scans.get(key)
+    if a is None:
+        q = read_image(tex_path(asset, kind), linear=color); q = q[..., :3] if q.ndim == 3 else q[..., None]; k = max(1, q.shape[0] // 1024); h = q.shape[0] // k * k; q = q[:h, :h].reshape(h // k, k, h // k, k, -1).mean((1, 3)); lv = [q.astype(np.float32)]
+        while lv[-1].shape[0] > 4: b = lv[-1]; n = b.shape[0] // 2; lv.append(b[: n * 2, : n * 2].reshape(n, 2, n, 2, -1).mean((1, 3)))
+        a = _scans[key] = lv
+    px = np.hypot(*(np.gradient(x, axis=1), np.gradient(y, axis=1))) / size; lvl = np.clip(np.log2(np.maximum(px * a[0].shape[0], 1)), 0, len(a) - 1); out = np.zeros(x.shape + (a[0].shape[-1],), np.float32); _, _, c1 = cells(x / size / 1.7, y / size / 1.7, 5); u, v = x / size + c1 * 17.3, y / size + c1 * 9.1
+    for i in range(len(a)):
+        w = np.clip(1 - np.abs(lvl - i), 0, 1)
+        if not (w > 0).any(): continue
+        n = a[i].shape[0]; m = w > 0; out[m] += w[m][:, None] * a[i][(v[m] * n).astype(np.int64) % n, (u[m] * n).astype(np.int64) % n]
+    return out if color else out[..., 0]
+
+
+_scans = {}
+
+
+def relief_shade(z, x, y, blur_px=9, sun=(-.44, -.53, .72)):
+    """Light and hollow of relief finer than the browser mesh, as a factor round 1. Half comes from the sun side, half from openness."""
+    def nrm(q): du = [np.gradient(v, axis=1) for v in (x, y, q)]; dv = [np.gradient(v, axis=0) for v in (x, y, q)]; n = np.stack([du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]], -1); n *= np.sign(n[..., 2:3]); return n / (np.linalg.norm(n, axis=-1, keepdims=True) + 1e-12)
+    zc = blur(z, blur_px); a, b = nrm(z), nrm(zc); f = lambda n: .35 + .65 * np.clip(n @ np.array(sun, np.float32), 0, 1) + .25 * n[..., 2]; r = np.hypot(x, y); hol = np.clip((z - zc) / (r * .006), -1, 1); return np.clip(f(a) / f(b), .45, 1.7) * (1 + .22 * hol)
+
+
+def card(objs, path, px=512, sat=1.0, tint=(1, 1, 1)):
+    """Photograph each plant scan from the side against nothing. One strip, one square per plant. Returns nothing; objects keep unit size."""
+    import mathutils
+    s = bpy.context.scene; old = s.world; w = bpy.data.worlds.new("card"); w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (1, 1, 1, 1); s.world = w; s.render.film_transparent = True; s.view_settings.view_transform = "Standard"; s.view_settings.exposure = 0; s.view_settings.look = "None"; tiles = []
+    c = bpy.data.cameras.new("card"); c.type = "ORTHO"; c.ortho_scale = 1.0; co = bpy.data.objects.new("card", c); s.collection.objects.link(co); s.camera = co
+    for i, o in enumerate(objs):
+        s.collection.objects.link(o); co.location = (0, -5, .48); co.rotation_euler = (math.pi / 2, 0, 0); f = WORK / f"card_{i}.png"; s.render.image_settings.color_mode = "RGBA"; core.render(f, px, px, 24); s.collection.objects.unlink(o); from PIL import Image
+        a = np.asarray(Image.open(f).convert("RGBA")).astype(np.float32) / 255; rgb = linear(a[..., :3]); al = a[..., 3]; g = rgb @ np.array([.2126, .7152, .0722], np.float32); rgb = (g[..., None] + (rgb - g[..., None]) * sat) * np.array(tint, np.float32); k = al[..., None]; f0, k0 = rgb * k, k
+        for _ in range(12): f0 = f0 + np.roll(f0, 1, 0) * .25 + np.roll(f0, -1, 0) * .25 + np.roll(f0, 1, 1) * .25 + np.roll(f0, -1, 1) * .25; k0 = k0 + np.roll(k0, 1, 0) * .25 + np.roll(k0, -1, 0) * .25 + np.roll(k0, 1, 1) * .25 + np.roll(k0, -1, 1) * .25
+        fill = f0 / np.maximum(k0, 1e-6); rgb = np.where(k > .98, rgb, fill); tiles.append(np.concatenate([srgb(rgb), al[..., None]], -1))
+    s.world = old; s.render.film_transparent = False; Image.fromarray((np.clip(np.concatenate(tiles, 1), 0, 1) * 255).astype(np.uint8)).save(path, quality=80, method=6)
+
+
+def card_mesh(i, n, planes=3):
+    """Crossed upright pictures, standing on the ground at the origin, one unit wide. Normals lean up so they take light like a bush."""
+    P, N, U, T = [], [], [], []
+    for k in range(planes): a = math.pi * k / planes + .2; c, s = math.cos(a) * .5, math.sin(a) * .5; b = len(P); P += [(-c, -s, -.02), (c, s, -.02), (c, s, .98), (-c, -s, .98)]; N += [(-c * .8, -s * .8, .75), (c * .8, s * .8, .75), (c * .6, s * .6, 1), (-c * .6, -s * .6, 1)]; U += [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)]; T += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+    N = np.array(N, np.float32); return np.array(P, np.float32), N / np.linalg.norm(N, axis=1, keepdims=True), np.array(U, np.float32), np.array(T, np.uint32)
+
+
+def lite_stone(o, faces, tint, gain=1.0):
+    """A scan cut to a few dozen faces, its colours moved to the corners. Returns p, n, rgb, idx for a stone of unit size."""
+    img = None
+    for m in o.data.materials:
+        for q in m.node_tree.nodes:
+            if q.type == "TEX_IMAGE" and ("diff" in q.image.name or "col" in q.image.name.lower()): img = q.image
+    m = o.modifiers.new("d", "DECIMATE"); m.ratio = min(1, faces / max(1, sum(len(p.vertices) - 2 for p in o.data.polygons))); c = bpy.context.scene.collection; c.objects.link(o); bpy.context.view_layer.update(); p, n, uv, _ = arrays(o); c.objects.unlink(o); q, first, inv = np.unique(np.round(p * 5000).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); P = p[first]; N = np.zeros_like(P); np.add.at(N, inv, n); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
+    w, h = img.size; a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]; r = max(1, w // 48); px = lambda t: a[np.clip((t[:, 1] % 1 * h).astype(int), 0, h - 1), np.clip((t[:, 0] % 1 * w).astype(int), 0, w - 1)]
+    col = np.zeros((len(P), 3), np.float32); cnt = np.zeros(len(P)); g = np.random.default_rng(1)
+    for _ in range(24): np.add.at(col, inv, linear(px(uv + g.normal(0, .012, uv.shape)))); np.add.at(cnt, inv, 1)
+    col /= cnt[:, None]; lum = col @ np.array([.2126, .7152, .0722]); col = (lum[:, None] * .5 + col * .5) / max(lum.mean(), 1e-4) * .3 * gain * np.array(tint); foot = smooth(.10, -.02, P[:, 2])[:, None]; col = col * (1 - .35 * foot); return P, N, col.astype(np.float32), inv.reshape(-1, 3).astype(np.uint32)
 
 
 map_float = lambda c: [float(v) for v in c]

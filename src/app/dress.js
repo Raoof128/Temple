@@ -8,16 +8,17 @@ export function createDresser({ mats, cut, base, anisotropy }) {
   let index, loader; const files = new Map(), texLoader = new T.TextureLoader();
 
   async function scans() {
-    const tiles = await json('assets/tex/tiles.json'); if (!tiles) return;
+    const tiles = (await json('assets/tex/tiles.json')) ?? {}, woven = (await json('assets/tex/woven_tiles.json')) ?? {};
+    for (const [k, t] of Object.entries(woven)) tiles[k] = { metalness: 0, ...tiles[k], baseColor: [1, 1, 1], tile: [t.u, t.v], maps: Object.fromEntries(['diff', 'nor', 'rough'].map((m) => [m, `woven_${k}_${m}.webp`])) };
     await Promise.all(Object.entries(tiles).map(async ([name, t]) => {
-      const m = mats[name]; if (!m) return; const maps = t.maps ?? ['diff', 'nor', 'rough'], got = {};
-      await Promise.all(maps.map(async (k) => {
-        const f = t.files?.[k] ?? `${name}_${k}.webp`, tex = await texLoader.loadAsync(`${base}assets/tex/${f}`).catch(() => null); if (!tex) return;
-        tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1 / t.u, 1 / t.v); tex.anisotropy = anisotropy; if (k === 'diff') tex.colorSpace = T.SRGBColorSpace; got[k] = tex;
+      const m = mats[name]; if (!m || !t.maps) return; const got = {};
+      await Promise.all(Object.entries(t.maps ?? {}).map(async ([k, f]) => {
+        const tex = await texLoader.loadAsync(`${base}assets/tex/${f}`).catch(() => null); if (!tex) return;
+        tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1 / t.tile[0], 1 / t.tile[1]); tex.anisotropy = anisotropy; if (k === 'diff') tex.colorSpace = T.SRGBColorSpace; got[k] = tex;
       }));
       for (const q of [m, cut.get(m)]) {
         if (!q) continue; q.bumpMap = null; q.map = got.diff ?? null; q.normalMap = got.nor ?? null; q.roughnessMap = got.rough ?? null;
-        q.color.set(t.color ?? 0xffffff); if (t.metalness != null) q.metalness = t.metalness; q.roughness = got.rough ? 1 : t.roughness ?? q.roughness; q.needsUpdate = true;
+        q.color.setRGB(...t.baseColor); // colour maps are normalised, so the base colour always multiplies them if (t.metalness != null) q.metalness = t.metalness; q.roughness = got.rough ? 1 : t.roughness ?? q.roughness; q.needsUpdate = true;
       }
     }));
   }

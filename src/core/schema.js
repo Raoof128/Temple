@@ -28,7 +28,7 @@ export const EVIDENCE = {
   conjecture: { label: 'Conjecture', mark: '◇', hint: 'A reasoned guess. The text is silent.' },
 };
 export const GROUPS = ['Sanctuary', 'Structure', 'Coverings', 'Furniture', 'Court', 'People and camp'];
-export const BOOKS = { EXO: 'Exodus', LEV: 'Leviticus', NUM: 'Numbers', '1KI': '1 Kings', '2KI': '2 Kings', '1CH': '1 Chronicles', '2CH': '2 Chronicles', JER: 'Jeremiah', EZK: 'Ezekiel', HEB: 'Hebrews' };
+export const BOOKS = { EXO: 'Exodus', LEV: 'Leviticus', NUM: 'Numbers', '1KI': '1 Kings', '2KI': '2 Kings', '1CH': '1 Chronicles', '2CH': '2 Chronicles', JER: 'Jeremiah', EZK: 'Ezekiel', PRO: 'Proverbs', HEB: 'Hebrews' };
 export const CUBITS = {
   common: { label: 'Common cubit, 44.5 cm', m: 0.445 },
   royal: { label: 'Royal (long) cubit, 52.5 cm', m: 0.525 },

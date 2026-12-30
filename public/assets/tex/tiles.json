@@ -1,0 +1,713 @@
+{
+ "goldWall": {
+  "tile": [
+   7.0,
+   7.8
+  ],
+  "baseColor": [
+   0.9971,
+   0.7051,
+   0.3097
+  ],
+  "metalness": 1.0,
+  "roughness": 0.352,
+  "maps": {
+   "diff": "goldWall_diff.webp",
+   "nor": "goldWall_nor.webp",
+   "rough": "goldWall_rough.webp"
+  }
+ },
+ "gold": {
+  "tile": [
+   2.7,
+   2.7
+  ],
+  "baseColor": [
+   1.0,
+   0.7099,
+   0.3148
+  ],
+  "metalness": 1.0,
+  "roughness": 0.266,
+  "maps": {
+   "diff": "gold_diff.webp",
+   "nor": "gold_nor.webp",
+   "rough": "gold_rough.webp"
+  }
+ },
+ "goldRelief": {
+  "tile": [
+   2.7,
+   2.7
+  ],
+  "baseColor": [
+   1.0,
+   0.7099,
+   0.3148
+  ],
+  "metalness": 1.0,
+  "roughness": 0.271,
+  "maps": {
+   "diff": "goldRelief_diff.webp",
+   "nor": "goldRelief_nor.webp",
+   "rough": "goldRelief_rough.webp"
+  }
+ },
+ "silver": {
+  "tile": [
+   2.7,
+   2.7
+  ],
+  "baseColor": [
+   0.9868,
+   0.983,
+   0.9667
+  ],
+  "metalness": 1.0,
+  "roughness": 0.267,
+  "maps": {
+   "diff": "silver_diff.webp",
+   "nor": "silver_nor.webp",
+   "rough": "silver_rough.webp"
+  }
+ },
+ "bronze": {
+  "tile": [
+   4.05,
+   4.05
+  ],
+  "baseColor": [
+   0.915,
+   0.675,
+   0.455
+  ],
+  "metalness": 1.0,
+  "roughness": 0.535,
+  "maps": {
+   "diff": "bronze_diff.webp",
+   "nor": "bronze_nor.webp",
+   "rough": "bronze_rough.webp"
+  }
+ },
+ "bronzeDark": {
+  "tile": [
+   4.05,
+   4.05
+  ],
+  "baseColor": [
+   0.7654,
+   0.5529,
+   0.3657
+  ],
+  "metalness": 0.96,
+  "roughness": 0.688,
+  "maps": {
+   "diff": "bronzeDark_diff.webp",
+   "nor": "bronzeDark_nor.webp",
+   "rough": "bronzeDark_rough.webp"
+  }
+ },
+ "stone": {
+  "tile": [
+   9.2,
+   9.0
+  ],
+  "baseColor": [
+   0.7912,
+   0.6656,
+   0.4922
+  ],
+  "metalness": 0.0,
+  "roughness": 0.947,
+  "maps": {
+   "diff": "stone_diff.webp",
+   "nor": "stone_nor.webp",
+   "rough": "stone_rough.webp"
+  }
+ },
+ "stoneDark": {
+  "tile": [
+   9.2,
+   9.0
+  ],
+  "baseColor": [
+   0.6231,
+   0.5155,
+   0.3641
+  ],
+  "metalness": 0.0,
+  "roughness": 0.946,
+  "maps": {
+   "diff": "stoneDark_diff.webp",
+   "nor": "stoneDark_nor.webp",
+   "rough": "stoneDark_rough.webp"
+  }
+ },
+ "paving": {
+  "tile": [
+   7.6,
+   7.5
+  ],
+  "baseColor": [
+   0.6444,
+   0.5458,
+   0.3961
+  ],
+  "metalness": 0.0,
+  "roughness": 0.956,
+  "maps": {
+   "diff": "paving_diff.webp",
+   "nor": "paving_nor.webp",
+   "rough": "paving_rough.webp"
+  }
+ },
+ "cedar": {
+  "tile": [
+   2.48,
+   4.4944
+  ],
+  "baseColor": [
+   0.4943,
+   0.2277,
+   0.0932
+  ],
+  "metalness": 0.0,
+  "roughness": 0.694,
+  "maps": {
+   "diff": "cedar_diff.webp",
+   "nor": "cedar_nor.webp",
+   "rough": "cedar_rough.webp"
+  }
+ },
+ "cypress": {
+  "tile": [
+   2.0,
+   3.5955
+  ],
+  "baseColor": [
+   0.6316,
+   0.3895,
+   0.1911
+  ],
+  "metalness": 0.0,
+  "roughness": 0.697,
+  "maps": {
+   "diff": "cypress_diff.webp",
+   "nor": "cypress_nor.webp",
+   "rough": "cypress_rough.webp"
+  }
+ },
+ "olive": {
+  "tile": [
+   1.44,
+   4.4944
+  ],
+  "baseColor": [
+   0.5728,
+   0.3527,
+   0.148
+  ],
+  "metalness": 0.0,
+  "roughness": 0.728,
+  "maps": {
+   "diff": "olive_diff.webp",
+   "nor": "olive_nor.webp",
+   "rough": "olive_rough.webp"
+  }
+ },
+ "acacia": {
+  "tile": [
+   2.0,
+   4.4944
+  ],
+  "baseColor": [
+   0.4098,
+   0.2067,
+   0.0859
+  ],
+  "metalness": 0.0,
+  "roughness": 0.696,
+  "maps": {
+   "diff": "acacia_diff.webp",
+   "nor": "acacia_nor.webp",
+   "rough": "acacia_rough.webp"
+  }
+ },
+ "linen": {
+  "tile": [
+   1.8202,
+   1.8202
+  ],
+  "baseColor": [
+   0.862,
+   0.8154,
+   0.6989
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "linen_diff.webp",
+   "nor": "linen_nor.webp",
+   "rough": "linen_rough.webp"
+  }
+ },
+ "goatHair": {
+  "tile": [
+   2.0858,
+   2.0858
+  ],
+  "baseColor": [
+   0.0691,
+   0.0462,
+   0.0293
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "goatHair_diff.webp",
+   "nor": "goatHair_nor.webp",
+   "rough": "goatHair_rough.webp"
+  }
+ },
+ "tent": {
+  "tile": [
+   2.0858,
+   2.0858
+  ],
+  "baseColor": [
+   0.0914,
+   0.0621,
+   0.0398
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "tent_diff.webp",
+   "nor": "tent_nor.webp",
+   "rough": "tent_rough.webp"
+  }
+ },
+ "blue": {
+  "tile": [
+   1.4831,
+   1.4831
+  ],
+  "baseColor": [
+   0.0327,
+   0.0727,
+   0.4
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "blue_diff.webp",
+   "nor": "blue_nor.webp",
+   "rough": "blue_rough.webp"
+  }
+ },
+ "purple": {
+  "tile": [
+   1.4831,
+   1.4831
+  ],
+  "baseColor": [
+   0.191,
+   0.0255,
+   0.2273
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "purple_diff.webp",
+   "nor": "purple_nor.webp",
+   "rough": "purple_rough.webp"
+  }
+ },
+ "scarlet": {
+  "tile": [
+   1.4831,
+   1.4831
+  ],
+  "baseColor": [
+   0.6554,
+   0.0291,
+   0.0255
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "scarlet_diff.webp",
+   "nor": "scarlet_nor.webp",
+   "rough": "scarlet_rough.webp"
+  }
+ },
+ "ramSkin": {
+  "tile": [
+   8.1,
+   8.0
+  ],
+  "baseColor": [
+   0.3884,
+   0.1294,
+   0.082
+  ],
+  "metalness": 0.0,
+  "roughness": 0.651,
+  "maps": {
+   "diff": "ramSkin_diff.webp",
+   "nor": "ramSkin_nor.webp",
+   "rough": "ramSkin_rough.webp"
+  }
+ },
+ "tachash": {
+  "tile": [
+   9.6,
+   9.6
+  ],
+  "baseColor": [
+   0.177,
+   0.1373,
+   0.1116
+  ],
+  "metalness": 0.0,
+  "roughness": 0.664,
+  "maps": {
+   "diff": "tachash_diff.webp",
+   "nor": "tachash_nor.webp",
+   "rough": "tachash_rough.webp"
+  }
+ },
+ "earth": {
+  "tile": [
+   9.0,
+   9.0
+  ],
+  "baseColor": [
+   0.4918,
+   0.3114,
+   0.1721
+  ],
+  "metalness": 0.0,
+  "roughness": 0.93,
+  "maps": {
+   "diff": "earth_diff.webp",
+   "nor": "earth_nor.webp",
+   "rough": "earth_rough.webp"
+  }
+ },
+ "sand": {
+  "tile": [
+   9.0,
+   9.0
+  ],
+  "baseColor": [
+   0.6557,
+   0.4344,
+   0.2459
+  ],
+  "metalness": 0.0,
+  "roughness": 0.93,
+  "maps": {
+   "diff": "sand_diff.webp",
+   "nor": "sand_nor.webp",
+   "rough": "sand_rough.webp"
+  }
+ },
+ "bread": {
+  "tile": [
+   1.0,
+   1.0
+  ],
+  "baseColor": [
+   0.7061,
+   0.5834,
+   0.4375
+  ],
+  "metalness": 0.0,
+  "roughness": 0.92,
+  "maps": {
+   "diff": "bread_diff.webp",
+   "nor": "bread_nor.webp",
+   "rough": "bread_rough.webp"
+  }
+ },
+ "ash": {
+  "tile": [
+   2.0,
+   2.0
+  ],
+  "baseColor": [
+   0.4445,
+   0.4208,
+   0.3892
+  ],
+  "metalness": 0.0,
+  "roughness": 0.97,
+  "maps": {
+   "diff": "ash_diff.webp",
+   "nor": "ash_nor.webp",
+   "rough": "ash_rough.webp"
+  }
+ },
+ "ember": {
+  "tile": [
+   2.0,
+   2.0
+  ],
+  "baseColor": [
+   1.0,
+   0.46,
+   0.042
+  ],
+  "metalness": 0.0,
+  "roughness": 0.9,
+  "maps": {
+   "diff": "ember_diff.webp",
+   "nor": "ember_nor.webp",
+   "rough": "ember_rough.webp"
+  },
+  "emissive": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "emissiveIntensity": 2.5,
+  "emissiveMap": "ember_diff.webp"
+ },
+ "skin": {
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "baseColor": [
+   0.36,
+   0.175,
+   0.095
+  ],
+  "metalness": 0.0,
+  "roughness": 0.546,
+  "maps": {
+   "diff": "skin_diff.webp",
+   "nor": "skin_nor.webp",
+   "rough": "skin_rough.webp"
+  }
+ },
+ "hair": {
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "baseColor": [
+   0.045,
+   0.026,
+   0.015
+  ],
+  "metalness": 0.0,
+  "roughness": 0.5,
+  "maps": {
+   "diff": "hair_diff.webp",
+   "nor": "hair_nor.webp",
+   "rough": "hair_rough.webp"
+  }
+ },
+ "incense": {
+  "tile": [
+   0.5,
+   0.5
+  ],
+  "baseColor": [
+   0.86,
+   0.78,
+   0.62
+  ],
+  "metalness": 0.0,
+  "roughness": 0.8,
+  "maps": {
+   "diff": "incense_diff.webp",
+   "nor": "incense_nor.webp",
+   "rough": "incense_rough.webp"
+  }
+ },
+ "onyx": {
+  "tile": [
+   0.4,
+   0.4
+  ],
+  "baseColor": [
+   0.6173,
+   0.5547,
+   0.4726
+  ],
+  "metalness": 0.0,
+  "roughness": 0.1,
+  "maps": {
+   "diff": "onyx_diff.webp",
+   "nor": "onyx_nor.webp",
+   "rough": "onyx_rough.webp"
+  }
+ },
+ "flame": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "metalness": 0.0,
+  "roughness": 1.0,
+  "emissive": [
+   1.0,
+   0.42,
+   0.09
+  ],
+  "emissiveIntensity": 3.0
+ },
+ "water": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.1,
+   0.2,
+   0.2
+  ],
+  "metalness": 0.0,
+  "roughness": 0.03,
+  "opacity": 0.72
+ },
+ "dark": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.006,
+   0.005,
+   0.004
+  ],
+  "metalness": 0.0,
+  "roughness": 1.0
+ },
+ "gemRed": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.46,
+   0.045,
+   0.012
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "gemYellow": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.82,
+   0.52,
+   0.1
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "gemGreen": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.03,
+   0.3,
+   0.11
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "gemBlue": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.012,
+   0.035,
+   0.22
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "gemPale": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.62,
+   0.72,
+   0.74
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "gemViolet": {
+  "tile": null,
+  "maps": null,
+  "baseColor": [
+   0.26,
+   0.075,
+   0.46
+  ],
+  "metalness": 0.0,
+  "roughness": 0.08
+ },
+ "linenCherub": {
+  "tile": [
+   1.8202,
+   1.8202
+  ],
+  "baseColor": [
+   0.7,
+   0.65,
+   0.55
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "linen_diff.webp",
+   "nor": "linen_nor.webp",
+   "rough": "linen_rough.webp"
+  },
+  "woven": "woven_linenCherub"
+ },
+ "veil": {
+  "tile": [
+   1.8202,
+   1.8202
+  ],
+  "baseColor": [
+   0.1,
+   0.035,
+   0.16
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "linen_diff.webp",
+   "nor": "linen_nor.webp",
+   "rough": "linen_rough.webp"
+  },
+  "woven": "woven_veil"
+ },
+ "screen": {
+  "tile": [
+   1.8202,
+   1.8202
+  ],
+  "baseColor": [
+   0.09,
+   0.06,
+   0.2
+  ],
+  "metalness": 0.0,
+  "roughness": 0.86,
+  "maps": {
+   "diff": "linen_diff.webp",
+   "nor": "linen_nor.webp",
+   "rough": "linen_rough.webp"
+  },
+  "woven": "woven_screen"
+ },
+ "_note": "Tile sizes in cubits, UVs in cubits, wood grain runs along V. Linear colour = sRGB map x baseColor, roughness = map x roughness. Normal maps are OpenGL (+Y up)."
+}

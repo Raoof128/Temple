@@ -1,0 +1,16 @@
+{
+ "note": "People in the game. at = feet in model space (x north, y up, z east, cubits); they face the viewpoint named in `station`. ref = where the text mentions them; `invented` people stand for a group the text names. Poses: idle, talk, react.",
+ "tabernacle": [
+  {"id": "ppl.porter", "name": "Porter of Merari", "invented": true, "ref": "NUM 3:36-37", "station": "t-gate", "at": [-3.2, 0, 54.6], "look": "Huge, sunburnt, about 35, sweat-stained short tunic, headcloth, a silver socket hugged to his chest", "nature": "Cheerful complainer. Everyone else carries cloth and gold; his clan got the sockets."},
+  {"id": "ppl.ithamar", "name": "Ithamar", "ref": "EXO 38:21", "station": "t-altar", "at": [-2.6, 0, 33.8], "look": "Thin, precise, about 30, neat beard, clean linen, reed pen behind the ear, a stack of inscribed potsherds", "nature": "Aaron's youngest son, keeper of the accounts. Counts everything twice. Treats a missing hook as a crisis."},
+  {"id": "ppl.mirror", "name": "Woman of the mirrors", "invented": true, "ref": "EXO 38:8", "station": "t-laver", "at": [-2.4, 0, 12.6], "look": "About 60, bright eyes, deep laugh lines, indigo-edged head covering and long robe", "nature": "Gave her bronze mirror for the laver and visits it to check her head covering. Quickest wit in the camp."},
+  {"id": "ppl.oholiab", "name": "Oholiab", "ref": "EXO 38:23", "station": "t-side", "at": [-13.4, 0, 1.2], "look": "About 40, round, dye-stained hands in blue, purple and scarlet, thread around his neck", "nature": "Weaver and embroiderer, of the tribe of Dan. Dramatic about colour. Mourns every crooked stitch."},
+  {"id": "ppl.bezalel", "name": "Bezalel", "ref": "EXO 31:2-5", "station": "t-holy", "at": [1.5, 0, -16.2], "look": "About 45, strong forearms, burn-scarred leather apron over a tunic, small hammer, gold dust in the beard", "nature": "Master of the works. Calm, dry, kind. Speaks little, notices everything."}
+ ],
+ "temple": [
+  {"id": "ppl.huram", "name": "Huram of Tyre", "ref": "1KI 7:13-14", "station": "s-sea", "at": [-27.6, 0, 45.2], "look": "About 55, broad, singed eyebrows, bald, Phoenician curled beard, leather apron, bronze arm ring", "nature": "Bronze master with a showman's streak. Knows all twelve oxen by name."},
+  {"id": "ppl.trumpeter", "name": "Priest with a trumpet", "invented": true, "ref": "2CH 5:12", "station": "s-steps", "at": [-5.6, 0, 32.6], "look": "About 20, lanky, white linen, long silver trumpet, nervous grin", "nature": "One of 120 trumpeters who must sound like one. Terrified of being the one who comes in early."},
+  {"id": "ppl.solomon", "name": "Solomon", "ref": "2CH 6:13", "station": "s-steps", "at": [3.6, 0, 32.2], "look": "About 30, fine purple-edged robe, simple gold band, thoughtful, amused eyes", "nature": "Answers questions with proverbs, all of them real and cited."},
+  {"id": "ppl.lamps", "name": "Keeper of the lamps", "invented": true, "ref": "2CH 13:11", "station": "s-mid", "at": [-2.4, 3, -20.4], "look": "About 65, white beard, linen priestly dress, oil flask and gold wick tongs", "nature": "Seventy lamps every evening. Has opinions about wicks. Hums."}
+ ]
+}

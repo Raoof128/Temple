@@ -11,7 +11,9 @@ import { dressMaterials, evidenceMaterials, puff } from './textures.js';
 import { VIEWS, OVERVIEW, SECTION_VIEW } from './views.js';
 import { createPhoto } from './photo.js';
 import { createDresser } from './dress.js';
+import { buildPeople, HEAD } from '../model/people.js';
 import STATIONS from '../../studio/stations.json';
+import CAST from '../game/cast.json';
 
 const HUMAN_EYE = 1.62; // metres
 const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -29,7 +31,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   const controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.09, minDistance: 0.8, maxDistance: 420, maxPolarAngle: Math.PI * 0.497, zoomToCursor: true, rotateSpeed: 0.7 });
 
-  const state = { structure: null, selected: null, mode: 'orbit', peel: 0, section: false, time: 'day', cubit: 'common', evidence: false, dimensions: true, camp: true, boards: 'plank', porch: 'house', station: null };
+  const state = { structure: null, selected: null, mode: 'orbit', peel: 0, section: false, time: 'day', cubit: 'common', evidence: false, dimensions: true, camp: true, boards: 'plank', porch: 'house', station: null, people: true };
   const handlers = {}, emit = (e, v) => (handlers[e] ?? []).forEach((f) => f(v));
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -130,6 +132,7 @@ export async function createWorld(canvas, { components, base = './' }) {
       o.visible = !(L > 0 && L <= peelNow()) && !o.userData.replaced;
     });
     if (root) for (const id of ['tab.camp', 'tab.standards']) { const g = findComponent(root, id); if (g) g.visible = state.camp; }
+    const folk = root?.getObjectByName('people'); if (folk) folk.visible = state.people;
     renderer.shadowMap.needsUpdate = state.mode !== 'photo'; dirty = true;
   }
   function applyCubit() {
@@ -178,6 +181,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     select(null);
     if (root) { scene.remove(root); root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
     root = (structure === 'tabernacle' ? buildTabernacle(mats, { boards: state.boards }) : buildTemple(mats, { porch: state.porch })).root;
+    const folk = buildPeople(mats, CAST[structure], STATIONS[structure]); root.add(folk); root.updateMatrixWorld(true);
     scene.add(root);
     const token = (loadToken = {}); dresser.dress(root, structure, state).then((n) => { if (n && token === loadToken) { applyMaterials(); emit('dressed', n); } }).catch((e) => console.warn('assets', e));
     root.traverse((o) => { if (o.isInstancedMesh) { o.computeBoundingBox(); o.computeBoundingSphere(); } if (o.isMesh) { o.geometry.computeBoundingSphere(); if (componentOf(o).userData.component === 'tab.camp') o.castShadow = false; } });
@@ -294,8 +298,9 @@ export async function createWorld(canvas, { components, base = './' }) {
 
   // ---- Photo mode: stand at a path-traced panorama ------------------------------------------
   const photo = createPhoto(renderer, `${base}photo/`);
+  let patches = {}; // station -> person -> { box, poses } from photo/poses.json
   let shots = {}; // station id -> times rendered, from photo/index.json
-  try { const q = await fetch(`${base}photo/index.json`); if (q.ok) shots = await q.json(); } catch { /* no panoramas in this build */ }
+  try { const q = await fetch(`${base}photo/index.json`); if (q.ok) shots = await q.json(); const z = await fetch(`${base}photo/poses.json`); if (z.ok) patches = await z.json(); } catch { /* no panoramas in this build */ }
   const stations = (s = state.structure) => (STATIONS[s] ?? []).filter((t) => shots[t.id]);
   const station = (id = state.station) => stations().find((t) => t.id === id);
   const shotKey = (id) => (state.time !== 'day' && shots[id]?.includes(state.time) ? `${id}-${state.time}` : id);
@@ -313,7 +318,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   }
   const MARK = { floor: new T.RingGeometry(0.42, 0.6, 40).rotateX(-Math.PI / 2), high: new T.OctahedronGeometry(1.4), mat: new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: T.DoubleSide, depthWrite: false, toneMapped: false }) };
   async function goStation(id, { look = null, zoom = 62, duration = 1500 } = {}) {
-    const s = station(id); if (!s) return false;
+    const s = station(id); if (!s) return false; if (person(state.selected)) select(null);
     const mine = ++hopToken, was = state.mode === 'photo', key = shotKey(id), to = aim(s.position, look ?? s.look);
     if (was && state.station === id && photo.key === key) { turnTo(to, zoom); return true; }
     let tex = await photo.texture(key, false).catch(() => null) ?? await photo.texture(key); if (mine !== hopToken) return false;
@@ -321,11 +326,11 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (!was) { walk.yaw = to.yaw; walk.pitch = to.pitch; fly?.done(); fly = null; controls.enabled = false; state.mode = 'photo'; }
     const from = { p: camera.position.clone(), yaw: walk.yaw, pitch: walk.pitch, fov };
     u.mapB.value = tex; u.eyeB.value.set(...s.position); u.mixAB.value = 0; state.station = id; photo.key = key;
-    applyMaterials(); drawMarks(); emit('station', s); if (!was) emit('mode', 'photo');
+    photo.poses.reset(); poseNow.clear(); applyMaterials(); drawMarks(); emit('station', s); if (!was) emit('mode', 'photo');
     const settle = () => { u.mapA.value = u.mapB.value; u.eyeA.value.copy(u.eyeB.value); u.mixAB.value = 0; };
     if (quick) { hop = null; walk.yaw = to.yaw; walk.pitch = to.pitch; camera.position.set(...s.position); settle(); fov = zoom; setFov(fov); }
     else await new Promise((done) => { hop = { from, p: V3(s.position), yaw: nearestTurn(walk.yaw, to.yaw), pitch: to.pitch, fov: zoom, at: performance.now(), dur: Math.min(2600, duration * (0.6 + from.p.distanceTo(V3(s.position)) / 60)), blend: true, done: () => { settle(); done(); } }; });
-    if (mine !== hopToken) return true; drawDims(); dirty = true;
+    if (mine !== hopToken) return true; drawDims(); dirty = true; if (!state.people) hidePeople(true);
     photo.texture(key).then((full) => { if (photo.key === key && state.mode === 'photo') { (hop?.blend ? u.mapB : u.mapA).value = full; dirty = true; emit('sharp', id); } }).catch(() => {});
     for (const n of stations().filter((t) => t.id !== id).sort((a, b) => V3(a.position).distanceTo(V3(s.position)) - V3(b.position).distanceTo(V3(s.position))).slice(0, 3)) photo.texture(shotKey(n.id), false).catch(() => {});
     return true;
@@ -341,6 +346,38 @@ export async function createWorld(canvas, { components, base = './' }) {
     for (const s of stations()) { if (s.id === state.station || (s.position[1] > 12) !== (here.y > 12)) continue; const d = V3(s.position).sub(here); d.y = 0; const L = d.length(), c = d.normalize().dot(f) - L / 160; if (c > score) { score = c; best = s; } }
     if (best) goStation(best.id, { look: V3(best.position).addScaledVector(new T.Vector3(-Math.sin(walk.yaw), Math.tan(walk.pitch), -Math.cos(walk.yaw)), 10).toArray() });
   }
+  // ---- People ----
+  const poseNow = new Map(); let talkT = 0;
+  const people = () => CAST[state.structure] ?? [], person = (id) => people().find((p) => p.id === id);
+  const laid = (id, pose) => { const p = patches[state.station]?.[id]; if (state.mode !== 'photo' || !p) return false; if (!p.poses.includes(pose)) { photo.poses.clear(`${state.station}-${id.slice(4)}`); return false; } photo.poses.show(`${state.station}-${id.slice(4)}~${pose}`, p.box).then(() => (dirty = true)); return true; };
+  const hidePeople = (off) => { for (const id of Object.keys(patches[state.station] ?? {})) laid(id, off ? 'none' : 'idle'); };
+  function setPose(id, pose) { if (!person(id)) return; poseNow.clear(); if (pose !== 'idle') poseNow.set(id, pose); laid(id, pose); talkT = performance.now() + 700; dirty = true; }
+  function stepPeople(now, dt) {
+    if (photo.poses.step(dt)) dirty = true;
+    for (const [id, pose] of poseNow) {
+      if (pose === 'talk' && now > talkT && !reduced) { const p = poseNow.beat = !poseNow.beat; laid(id, p ? 'idle' : 'talk'); talkT = now + (p ? 260 : 620) + Math.random() * 520; }
+      const g = root && state.mode !== 'photo' && findComponent(root, id); if (g && !reduced) g.rotation.z = Math.sin(now * (pose === 'talk' ? 0.006 : 0.014)) * (pose === 'talk' ? 0.018 : 0.045);
+    }
+    if (root && state.mode !== 'photo') for (const p of people()) if (!poseNow.has(p.id)) { const g = findComponent(root, p.id); if (g?.rotation.z) g.rotation.z = 0; }
+  }
+  async function focusPerson(id, { duration = 1200 } = {}) {
+    const p = person(id); if (!p) return false; const face = [p.at[0], p.at[1] + HEAD - 0.32, p.at[2]], s = station(p.station);
+    if (s && state.mode === 'photo') { const d = V3(face).distanceTo(V3(s.position)), zoom = T.MathUtils.clamp(T.MathUtils.radToDeg(2 * Math.atan(1.15 / d)) / Math.min(1, camera.aspect * 1.3), 16, 60); return goStation(p.station, { look: face, zoom, duration }); }
+    const from = STATIONS[state.structure].find((q) => q.id === p.station).position, dir = V3(from).sub(V3(face)).normalize(); await goTo({ position: V3(face).addScaledVector(dir, 3.4), target: face }, duration); return true;
+  }
+  const wideShot = () => { const s = station(); return s ? goStation(s.id, {}) : null; };
+
+  // ---- The cloud that fills the house (Exodus 40:34, 1 Kings 8:10) ----
+  const veil = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { k: { value: 0 }, t: { value: 0 }, a: { value: 1 } },
+    vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 u; uniform float k, t, a; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0., q = .5; for (int i = 0; i < 5; i++) { v += q * n(p); p = p * 2.03 + 7.1; q *= .5; } return v; }
+      void main(){ vec2 p = vec2(u.x * a, u.y) * 2.4; float w = fbm(p + vec2(t * .05, -t * .035) + fbm(p * 1.3 - t * .03) * 1.4);
+        float o = smoothstep(1. - k * 1.25, 1.35 - k * 1.1, w * .75 + (1. - abs(u.y - .45)) * .45); vec3 c = mix(vec3(.80, .77, .73), vec3(1., .985, .95), w); gl_FragColor = vec4(c, max(o * min(1., k * 1.6), smoothstep(.8, 1., k))); }` }));
+  veil.frustumCulled = false; veil.renderOrder = 60; veil.visible = false; over.add(veil);
+  let cloudTo = 0;
+
   function photoOf(id, duration) {
     if (id === 'overview') return goStation(stations().find((s) => s.position[1] > 12 && !s.removed)?.id ?? stations()[0]?.id, { duration });
     let sid = STATIONS.best[id]; if (!station(sid)) sid = stations().map((s) => [boundsOf(id).distanceToPoint(V3(s.position)), s.id]).sort((a, b) => a[0] - b[0])[0]?.[1];
@@ -393,7 +430,8 @@ export async function createWorld(canvas, { components, base = './' }) {
     for (const s of smokes) { const { o, h, r0, r1, speed, p, a } = s.userData, k = (p + (reduced ? 0 : now * 0.001 * speed)) % 1, r = r0 + (r1 - r0) * k; s.position.set(o[0] + Math.sin(a + k * 5) * r * 0.22, o[1] + k * h, o[2] + Math.cos(a * 1.3 + k * 4) * r * 0.22); s.scale.setScalar(r); }
     cloud.visible = inside < 0.5;
     haloMat.opacity = (state.mode === 'photo' ? 0.0 : 0.05) + 0.24 * Math.max(0, 1 - (now - haloAt) / 1600);
-    sky.position.copy(camera.position);
+    sky.position.copy(camera.position); stepPeople(now, dt);
+    const cv = veil.material.uniforms; if (cv.k.value !== cloudTo) cv.k.value += Math.sign(cloudTo - cv.k.value) * Math.min(Math.abs(cloudTo - cv.k.value), dt / (reduced ? 0.6 : 5)); veil.visible = cv.k.value > 0; if (veil.visible) { cv.t.value = reduced ? 0 : now * 0.001; cv.a.value = camera.aspect; dirty = true; }
     const inPhoto = state.mode === 'photo', glow = now - haloAt < 1700;
     if (inPhoto && !dirty && !hop && !glow) return; dirty = false;
     scene.overrideMaterial = inPhoto ? photo.material : null; if (inPhoto) cloud.visible = false;
@@ -407,7 +445,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     const src = id ? findComponent(root, id) : root, out = new T.Group(), k = CUBITS[state.cubit].m, im = new T.Matrix4();
     src.updateWorldMatrix(true, true); const inv = id ? src.matrixWorld.clone().invert() : new T.Matrix4();
     src.traverse((o) => { // bake instances: many viewers do not read the instancing extension
-      if (!o.isMesh || ['tab.camp', 'tab.standards'].includes(componentOf(o).userData.component) && !id) return;
+      if (!o.isMesh || (['tab.camp', 'tab.standards'].includes(componentOf(o).userData.component) && !id) || componentOf(o).userData.component.startsWith('ppl.')) return;
       const base = inv.clone().multiply(o.matrixWorld), mat = o.userData.base ?? o.material;
       for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) { const m = new T.Mesh(o.geometry, mat); m.name = o.name; m.matrixAutoUpdate = false; m.matrix.copy(base); if (o.isInstancedMesh) { o.getMatrixAt(i, im); m.matrix.multiply(im); } m.matrix.decompose(m.position, m.quaternion, m.scale); out.add(m); }
     });
@@ -422,7 +460,8 @@ export async function createWorld(canvas, { components, base = './' }) {
     setPeel: setter('peel', () => { applyMaterials(); select(state.selected); }),
     setSection: setter('section', (v) => { applyMaterials(); select(state.selected); if (v && state.mode === 'orbit' && !state.selected) flyTo('overview'); }),
     setTime: setter('time', () => { applyTime(); if (state.mode === 'photo') { const s = state.station, d = new T.Vector3(); camera.getWorldDirection(d); if (photo.key !== shotKey(s)) goStation(s, { look: camera.position.clone().add(d).toArray(), zoom: fov, duration: 700 }); } }),
-    get stations() { return stations(); }, goStation, photoTimes: (id = state.station) => shots[id] ?? [], hasPhotos: (s) => stations(s).length > 0,
+    get stations() { return stations(); }, get people() { return people().map(({ id, name, station: st }) => ({ id, name, station: st })); }, focusPerson, setPose, wideShot, effect(name, k) { if (name === 'cloud') { cloudTo = T.MathUtils.clamp(k, 0, 1); dirty = true; } },
+    setPeople: setter('people', (v) => { applyMaterials(); hidePeople(!v); }), goStation, photoTimes: (id = state.station) => shots[id] ?? [], hasPhotos: (s) => stations(s).length > 0,
     setCubit: setter('cubit', () => { applyCubit(); drawDims(); }),
     setEvidence: setter('evidence', applyMaterials),
     setDimensions: setter('dimensions', drawDims),

@@ -81,12 +81,13 @@ class Field:
         if a.size == 0: return
         if mode == "sub": a, q = -a, q
         if mode == "and": a, q = -a, -q
+        k = k * 1.6
         if k > 0: h = np.maximum(k - np.abs(a - q), 0) / k; r = np.minimum(a, q) - h * h * h * k / 6
         else: r = np.minimum(a, q)
         self.d[s] = r if mode == "add" else -r
 
     def fn(self, lo, hi, f, k=0.0, mode="add"):
-        pad = k + 3 * self.vox; s, x, y, z = self._win(np.asarray(lo) - pad, np.asarray(hi) + pad); self._apply(s, f(x, y, z).astype(F), k, mode); return self
+        pad = k * 1.6 + 3 * self.vox; s, x, y, z = self._win(np.asarray(lo) - pad, np.asarray(hi) + pad); self._apply(s, f(x, y, z).astype(F), k, mode); return self
 
     def cone(self, a, b, ra, rb, k=0.05, mode="add"):
         """Tapered capsule."""
@@ -288,11 +289,12 @@ def occlusion(v, n, trees, rays=24, dist=0.6, seed=1, eps=0.01):
 
 
 def decimated(me, tris, name=None):
-    """Copy reduced to about `tris` triangles, keeping the wear layer."""
-    c = me.copy(); c.name = name or me.name + ".web"; n = len(arrays(c)[1])
-    if n <= tris: return c
-    o = bpy.data.objects.new("dec", c); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new("d", "DECIMATE"); m.ratio = tris / n; m.use_collapse_triangulate = True
-    dg = bpy.context.evaluated_depsgraph_get(); out = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); out.name = c.name; bpy.data.objects.remove(o); return out
+    """Copy reduced to about `tris` triangles, keeping the wear layer. If it takes the original's name, the original is renamed."""
+    name = name or me.name + ".web"; n = len(arrays(me)[1])
+    if name == me.name: me.name = "source"
+    if n <= tris: out = me.copy(); out.name = name; return out
+    o = bpy.data.objects.new("dec", me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new("d", "DECIMATE"); m.ratio = tris / n; m.use_collapse_triangulate = True
+    dg = bpy.context.evaluated_depsgraph_get(); out = bpy.data.meshes.new_from_object(o.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg); bpy.data.objects.remove(o); out.name = name; return out
 
 
 # ---------------------------------------------------------------- shared shaping for cast metal
@@ -352,10 +354,12 @@ def preview_water():
 
 
 def preview(objs):
-    """Swap library materials for preview shaders on the given objects, for a judging render only."""
+    """Put the finished library materials on the given objects, for a judging render."""
+    try: import materials as M; get = M.get
+    except Exception as e: print("own preview shaders:", e); get = lambda n: preview_water() if n == "water" else preview_metal(n)
     for me in {o.data for o in objs if o.type == "MESH"}:
         for i, s in enumerate(me.materials):
-            if s and s.get("shared"): me.materials[i] = preview_water() if s.name == "water" else preview_metal(s.name)
+            if s and s.get("shared"): me.materials[i] = get(s.name.split(".")[0])
 
 
 def court_light(strength=1.0, sun=(0.75, 0.0, -0.9), floor=True, floor_z=0.0):
@@ -377,3 +381,261 @@ def eye(pos, target, lens=50):
     """Camera in Blender space, for asset-local judging renders."""
     c = bpy.data.cameras.new("cam"); o = bpy.data.objects.new("cam", c); bpy.context.scene.collection.objects.link(o); o.location = pos; c.lens = lens; c.clip_start = 0.01; c.clip_end = 5000
     o.rotation_euler = (Vector(target) - o.location).to_track_quat("-Z", "Y").to_euler(); bpy.context.scene.camera = o; return o
+
+
+def quick(path, items, views, size=(620, 520), metal="bronze", sun=(-.45, .50, .74), sun_cam=True, fast=False):
+    """Single-threaded traced turnaround for judging form without the render lock. items: [(verts, faces, wear or None)] in one space.
+    views: (azimuth, elevation[, centre, width]) degrees, orthographic; azimuth 0 looks at the -Y side."""
+    vs, ts, ws, off = [], [], [], 0
+    for v, f, w in items:
+        f = np.asarray(f); t = f if f.shape[1] == 3 else np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]); vs.append(v); ts.append(t + off); ws.append(np.zeros((len(v), 3), F) if w is None else w); off += len(v)
+    V_, T_, W_ = np.concatenate(vs).astype(F), np.concatenate(ts), np.concatenate(ws); N_ = normals(V_, T_); tree = BVHTree.FromPolygons(V_.tolist(), T_.tolist()); rc = tree.ray_cast; W, H = size; tiles = []; base = {"bronze": (.60, .36, .17), "gold": (1.0, .70, .30), "clay": (.6, .56, .5)}[metal]; base = np.array(base)
+    def env(d, rough):
+        z = d[:, 2]; sky = np.stack([np.interp(z, [-1, -.12, .0, .10, .5, 1], c) for c in ((.20, .34, .40, .85, .45, .22), (.16, .28, .33, .82, .55, .34), (.12, .21, .26, .78, .74, .62))], 1); return sky
+    for vw in views:
+        a, e = math.radians(vw[0]), math.radians(vw[1]); fwd = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)]); right = np.array([math.cos(a), math.sin(a), 0]); up = np.cross(fwd, right); up = up if up[2] > -1e-6 else -up
+        c = np.array(vw[2]) if len(vw) > 2 else (V_.min(0) + V_.max(0)) / 2; q0, q1 = (V_ - c) @ right, (V_ - c) @ up; w = vw[3] if len(vw) > 3 else max(2 * np.abs(q0).max(), 2 * np.abs(q1).max() * W / H) * 1.04; far = float(np.linalg.norm(np.ptp(V_, 0))) * 1.2; px, py = np.meshgrid((np.arange(W) + .5) / W * w - w / 2, (H / 2 - np.arange(H) - .5) / W * w)
+        o = c + px.ravel()[:, None] * right + py.ravel()[:, None] * up + fwd * far; dl = (-fwd).tolist(); hit = np.full(len(o), -1); loc = np.zeros((len(o), 3))
+        for i, p in enumerate(o.tolist()):
+            h = rc(p, dl)
+            if h[0] is not None: hit[i] = h[2]; loc[i] = h[0]
+        m = np.flatnonzero(hit >= 0); P = loc[m]; tr = T_[hit[m]]; A, B, C = V_[tr[:, 0]], V_[tr[:, 1]], V_[tr[:, 2]]; ab, ac, ap = B - A, C - A, P - A; d00, d01, d11, d20, d21 = (ab * ab).sum(1), (ab * ac).sum(1), (ac * ac).sum(1), (ap * ab).sum(1), (ap * ac).sum(1); den = d00 * d11 - d01 * d01 + 1e-20; b1 = np.clip((d11 * d20 - d01 * d21) / den, 0, 1)[:, None]; b2 = np.clip((d00 * d21 - d01 * d20) / den, 0, 1)[:, None]; b0 = 1 - b1 - b2
+        n = N_[tr[:, 0]] * b0 + N_[tr[:, 1]] * b1 + N_[tr[:, 2]] * b2; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; we = W_[tr[:, 0]] * b0 + W_[tr[:, 1]] * b1 + W_[tr[:, 2]] * b2
+        L = np.array(sun, float); L = L[0] * right + L[1] * fwd + L[2] * np.array([0, 0, 1.0]) if sun_cam else L; L /= np.linalg.norm(L); eps = w * .002; O = P + n * eps
+        def cast(D):
+            ol, d_ = O.tolist(), np.broadcast_to(D, O.shape).tolist(); return np.fromiter((rc(x, y)[0] is not None for x, y in zip(ol, d_)), bool, len(ol))
+        sh = 1.0 - cast(L); r = 2 * (n @ fwd)[:, None] * n - fwd; ro = np.zeros(len(P), bool) if fast else cast(r); rng = np.random.default_rng(0); ao = np.zeros(len(P))
+        for k in range(1 if fast else 3): u = rng.normal(size=O.shape); u /= np.linalg.norm(u, axis=1, keepdims=True); ao += cast(n + u * .95)
+        ao = 1 - ao / (1 if fast else 3); im = np.zeros(W * H); im[m] = ao; cnt = np.zeros(W * H); cnt[m] = 1; dep = np.full(W * H, 0.0); dep[m] = (P @ fwd); ao = (blur(im.reshape(H, W), 2) / np.maximum(blur(cnt.reshape(H, W), 2), 1e-3)).ravel()[m]
+        R, G, Bv = np.clip(we, 0, 1).T; nl = np.clip(n @ L, 0, 1); hv = L + fwd; hv /= np.linalg.norm(hv); nh = np.clip(n @ hv, 0, 1); rough = np.clip(.42 + .3 * G + .35 * Bv - .15 * R, .16, 1); pw = 2 / rough ** 3.2; spec = nh ** pw[:] * (pw + 2) / 14 * sh; film = np.clip(.45 + .5 * G - .5 * R, 0, 1) if metal == "bronze" else .5 * G
+        if metal == "clay": col = base * ((.35 * ao + .85 * nl * sh)[:, None])
+        else:
+            tn = base * (1 - .62 * film[:, None]); g = np.array([.18, .33, .26]); mt = (1 - .85 * Bv)[:, None]; refl = np.where(ro[:, None], .16 * tn * (.4 + ao[:, None]), env(r, rough)); col = tn * refl * mt * (.35 + .65 * ao[:, None]) + tn * (nl * sh * .55 + .22 * ao)[:, None] * (.55 + .45 * (1 - mt)) + tn * spec[:, None] * .55 * mt + g * (Bv * (.9 * nl * sh + .3 * ao))[:, None] * .75
+        img = np.full((W * H, 3), .42); img[m] = col; tiles.append(img.reshape(H, W, 3))
+    cols = min(3, len(tiles)); rows = math.ceil(len(tiles) / cols); sheet = np.full((rows * H, cols * W, 3), .3)
+    for i, t in enumerate(tiles): sheet[(i // cols) * H:(i // cols + 1) * H, (i % cols) * W:(i % cols + 1) * W] = t
+    x = sheet * 1.15; x = x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14); write_png(path, np.clip(x, 0, 1) ** (1 / 2.2))
+
+
+def write_png(path, img):
+    import zlib
+    a = (np.clip(img, 0, 1) * 255 + .5).astype(np.uint8); h, w = a.shape[:2]; a = a.reshape(h, w, -1); ct = {1: 0, 3: 2, 4: 6}[a.shape[2]]
+    raw = b"".join(b"\0" + a[i].tobytes() for i in range(h)); ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    pathlib.Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, ct, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 6)) + ch(b"IEND", b""))
+
+
+# ---------------------------------------------------------------- turned work, web copies
+def profile(pts, n, corner=0.0):
+    """Even samples (r, z) along a turned profile. Points are (r, z) or (r, z, 'c') for a crisp corner; the rest run smooth."""
+    out, run = [], []
+    def flush():
+        if len(run) > 1: out.append(catmull([p[:2] for p in run], max(2, (len(run) - 1) * 24)))
+    for p in pts:
+        run.append(p)
+        if len(p) > 2: flush(); run = [p]
+    flush(); P = np.concatenate(out); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; keep = np.r_[True, np.diff(L) > 1e-9]; P, L = P[keep], L[keep]; t = np.linspace(0, L[-1], n)
+    return np.stack([np.interp(t, L, P[:, i]) for i in range(2)], 1), t
+
+
+def lathe(P, seg, a0=0.0, a1=2 * math.pi):
+    """Turn (r, z) samples about z. Returns (rows, seg) grids of radius, angle, height and a face list; the caller may displace."""
+    full = abs(a1 - a0 - 2 * math.pi) < 1e-6; a = np.linspace(a0, a1, seg, endpoint=not full); R = np.repeat(P[:, :1], seg, 1); Z = np.repeat(P[:, 1:], seg, 1); A = np.repeat(a[None], len(P), 0); i = np.arange(len(P) * seg).reshape(len(P), seg); j = np.roll(i, -1, 1) if full else i
+    if not full: i, j = i[:, :-1], i[:, 1:]
+    return R, A, Z, np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4)
+
+
+def polar(R, A, Z): return np.stack([R * np.cos(A), R * np.sin(A), Z], -1).reshape(-1, 3).astype(F)
+
+
+def tint(w, metal="bronze"):
+    """Wear expressed as a plain multiply colour, so the web copy looks right in any viewer."""
+    r, g, b = w.T; c = np.stack([1 - .62 * g, 1 - .66 * g, 1 - .70 * g], 1) + .10 * r[:, None]
+    if metal.startswith("bronze"): c = c * (1 - b[:, None] * .8) + np.array([.42, .72, .58]) * b[:, None] * .8
+    return np.clip(c, .04, 1)
+
+
+def bake_normal(high, low, size=1024, cage=0.03, name=None, blend=None):
+    """Tangent normal map of `high` on `low` (mesh datablocks sharing one space). Unwraps low and returns an image."""
+    s = bpy.context.scene; keep = [o for o in s.objects if not o.hide_render]
+    for o in keep: o.hide_render = True
+    h = obj("bake.high", high); l = obj("bake.low", low); bpy.context.view_layer.update(); vl = bpy.context.view_layer
+    for o in s.objects: o.select_set(False)
+    l.select_set(True); vl.objects.active = l
+    if not low.uv_layers.get("bake"): low.uv_layers.new(name="bake")
+    low.uv_layers.active = low.uv_layers["bake"]; low.uv_layers["bake"].active_render = True
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.004); bpy.ops.uv.pack_islands(margin=0.004); bpy.ops.object.mode_set(mode="OBJECT")
+    img = bpy.data.images.new(name or low.name + ".nor", size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = "Non-Color"; m = bpy.data.materials.new("bake"); m.use_nodes = True; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t
+    old = list(low.materials); low.materials.clear(); low.materials.append(m); h.select_set(True); s.render.engine = "CYCLES"; s.cycles.samples = 4; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = cage; b.max_ray_distance = cage * 2.5; b.margin = 6
+    with core.cpu_lock("bake"): bpy.ops.object.bake(type="NORMAL")
+    low.materials.clear()
+    for x in old: low.materials.append(x)
+    bpy.data.objects.remove(h); bpy.data.objects.remove(l); bpy.data.materials.remove(m); img.pack()
+    for o in keep: o.hide_render = False
+    return img
+
+
+WEB_MAT = {"bronze": ((.50, .29, .125), .36, 1), "bronzeDark": ((.27, .155, .075), .46, 1), "goldRelief": ((.93, .64, .25), .32, 1), "gold": ((.95, .66, .26), .24, 1), "water": ((.05, .12, .12), .04, 0), "stoneDark": ((.5, .4, .27), .85, 0)}
+
+
+def jpeg(img, quality):
+    """Encoded bytes of a Blender image or an (h, w, 3) array in 0..1, first row at the top."""
+    if isinstance(img, np.ndarray):
+        h, w = img.shape[:2]; b = bpy.data.images.new("enc", w, h, alpha=False); b.colorspace_settings.name = "Non-Color"; b.pixels.foreach_set(np.concatenate([np.clip(img[::-1], 0, 1), np.ones((h, w, 1))], -1).astype(F).ravel()); img = b
+    p = core.WORK / "encode.tmp.jpg"; img.file_format = "JPEG"; img.save(filepath=str(p), quality=quality); d = p.read_bytes(); p.unlink(); return d
+
+
+def web_mesh(me, material, normal=None, colour=None, flat=None):
+    """Note how a reduced mesh is to be written. flat: a constant normal, for tiles whose map already holds the whole shape."""
+    WEBINFO[me.name] = dict(material=material, normal=normal, colour=colour, flat=flat); return me
+
+
+WEBINFO = {}
+
+
+def _web_arrays(me, flat):
+    me.calc_loop_triangles(); nl = len(me.loops); vi = np.empty(nl, np.int32); me.loops.foreach_get("vertex_index", vi); co = np.empty(len(me.vertices) * 3, F); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); n = np.empty(nl * 3, F); me.corner_normals.foreach_get("vector", n); n = n.reshape(-1, 3)
+    if flat is not None: n[:] = flat
+    lt = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("loops", lt); u = me.uv_layers.get("bake") or me.uv_layers.get("web"); uv = None
+    if u: uv = np.empty(nl * 2, F); u.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2).copy(); uv[:, 1] = 1 - uv[:, 1]
+    w = get_wear(me); base = WEBINFO[me.name]["material"]; col = None if w is None or WEBINFO[me.name]["colour"] is not None else tint(w, base)[vi]
+    key = np.concatenate([vi[:, None].astype(np.float64), np.round(n, 2)] + ([np.round(uv, 5)] if uv is not None else []), 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); ax = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
+    return ax(co[vi[first]]), ax(n[first]), None if uv is None else uv[first], None if col is None else col[first], inv[lt]
+
+
+def save_glb(name, objs, budget, quality=80):
+    """Write public/assets/<name>.glb in model axes: one mesh per shape, one node per copy, bare library material names."""
+    blob, views, acc, meshes, mats, images, texs, nodes, idx, mkey = bytearray(), [], [], [], [], [], [], [], {}, {}
+    def view(b, target=None): blob.extend(b"\0" * (-len(blob) % 4)); views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(b), **({"target": target} if target else {})}); blob.extend(b); return len(views) - 1
+    def accessor(a, ct, ty, target, norm=False): a = np.ascontiguousarray(a); acc.append({"bufferView": view(a.tobytes(), target), "componentType": ct, "count": len(a), "type": ty, **({"normalized": True} if norm else {}), **({"min": [float(x) for x in a.min(0)], "max": [float(x) for x in a.max(0)]} if ty == "VEC3" and target == 34962 and ct == 5126 else {})}); return len(acc) - 1
+    def texture(d): images.append({"bufferView": view(d), "mimeType": "image/jpeg"}); texs.append({"source": len(images) - 1, "sampler": 0}); return len(texs) - 1
+    def material(inf):
+        k = (inf["material"], id(inf["normal"]), id(inf["colour"]))
+        if k not in mkey:
+            c, r, m = WEB_MAT[inf["material"]]; d = {"name": inf["material"], "pbrMetallicRoughness": {"baseColorFactor": [*c, 1], "metallicFactor": m, "roughnessFactor": r}}
+            if inf["normal"] is not None: d["normalTexture"] = {"index": tex(inf["normal"])}
+            if inf["colour"] is not None: d["pbrMetallicRoughness"]["baseColorTexture"] = {"index": tex(inf["colour"])}
+            mats.append(d); mkey[k] = len(mats) - 1
+        return mkey[k]
+    tk = {}
+    def tex(im):
+        if id(im) not in tk: tk[id(im)] = texture(im if isinstance(im, bytes) else jpeg(im, quality))
+        return tk[id(im)]
+    flat = 0
+    for o in objs:
+        me = o.data
+        if me.name not in idx:
+            inf = WEBINFO[me.name]; v, n, uv, c, f = _web_arrays(me, inf["flat"]); at = {"POSITION": accessor(v.astype(F), 5126, "VEC3", 34962), "NORMAL": accessor(n.astype(F), 5126, "VEC3", 34962)}
+            if uv is not None: at["TEXCOORD_0"] = accessor(uv.astype(F), 5126, "VEC2", 34962)
+            if c is not None: at["COLOR_0"] = accessor((np.concatenate([c, np.ones((len(c), 1))], 1) * 255 + .5).astype(np.uint8), 5121, "VEC4", 34962, True)
+            small = len(v) < 65536; meshes.append({"name": me.name, "primitives": [{"attributes": at, "indices": accessor(f.astype(np.uint16 if small else np.uint32), 5123 if small else 5125, "SCALAR", 34963), "material": material(inf)}]}); idx[me.name] = (len(meshes) - 1, len(f) // 3)
+        i, t = idx[me.name]; flat += t; M = core.AXES.inverted() @ o.matrix_world @ core.AXES; nodes.append({"name": o["part"], "mesh": i, "matrix": [float(M[r][c]) for c in range(4) for r in range(4)], "extras": {"component": o["component"], "part": o["part"]}})
+    g = {"asset": {"version": "2.0", "generator": "temple studio"}, "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes, "materials": mats, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob) + (-len(blob) % 4)}]}
+    if images: g.update(images=images, textures=texs, samplers=[{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}])
+    blob += b"\0" * (-len(blob) % 4); j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); p = WEB / f"{name}.glb"; p.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(blob)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob))
+    img = sum(views[i["bufferView"]]["byteLength"] for i in images); print(f"[glb] {name}: {flat} triangles of {budget}, {sum(t for _, t in idx.values())} unique, {p.stat().st_size / 1e6:.2f} MB, maps {img / 1e6:.2f} MB, {len(nodes)} nodes", flush=True); assert flat <= budget and img < 1.2e6, f"{name}: over budget"; return flat
+
+
+class Atlas:
+    """Shared normal and colour maps for height-field tiles; shelves packed tallest first."""
+    def __init__(self, size=2048): self.n = size; self.nor = np.zeros((size, size, 3), F) + [.5, .5, 1]; self.col = np.ones((size, size, 3), F); self.x = self.y = self.shelf = 2; self.box = {}
+    def add(self, key, c, ppc, gain=1.0):
+        w, h = int(round(c.w * ppc)), int(round(c.h * ppc))
+        if self.x + w + 2 > self.n: self.x = 2; self.y += self.shelf + 4; self.shelf = 0
+        assert self.y + h + 2 <= self.n, "atlas full"; self.shelf = max(self.shelf, h); x, y = self.x, self.y; self.x += w + 4
+        def grab(a, pad=2):
+            u = np.clip((np.arange(-pad, w + pad) + .5) / w, 0, 1) * (c.nx - 1); v = np.clip(1 - (np.arange(-pad, h + pad) + .5) / h, 0, 1) * (c.ny - 1); i = np.minimum(u.astype(int), c.nx - 2); j = np.minimum(v.astype(int), c.ny - 2); fu, fv = (u - i)[None], (v - j)[:, None]; return a[j][:, i] * (1 - fu) * (1 - fv) + a[j][:, i + 1] * fu * (1 - fv) + a[j + 1][:, i] * (1 - fu) * fv + a[j + 1][:, i + 1] * fu * fv
+        k = max(1, int(round(.5 / ppc / c.res))); H = blur(c.H, k); gy, gx = np.gradient(H, c.res); m = np.stack([-gx * gain, -gy * gain, np.ones_like(H)], -1); m /= np.linalg.norm(m, axis=-1, keepdims=True); s = (slice(y - 2, y + h + 2), slice(x - 2, x + w + 2)); self.nor[s] = np.stack([grab(m[..., i]) for i in range(3)], -1) * .5 + .5
+        occ = np.clip(1 - np.clip(blur(c.H, 5) - c.H, 0, 1) * 9 - np.clip(blur(c.H, 14) - c.H, 0, 1) * 5, .25, 1); occ = grab(occ)[..., None]; self.col[s] = np.concatenate([occ ** .55, occ ** .85, occ ** 1.25], -1); self.box[key] = (x / self.n, y / self.n, w / self.n, h / self.n); return self
+    def uv(self, me, key, w, h):
+        x, y, bw, bh = self.box[key]; vi = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", vi); co = np.empty(len(me.vertices) * 3, F); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)[vi]; u = np.clip(co[:, 0] / w + .5, 0, 1); v = np.clip(co[:, 1] / h, 0, 1); me.uv_layers.new(name="web").data.foreach_set("uv", np.stack([x + u * bw, 1 - (y + (1 - v) * bh)], 1).astype(F).ravel())
+
+
+# ---------------------------------------------------------------- low relief
+def _poly_sdf_grid(X, Y, poly):
+    a = np.asarray(poly, F); b = np.roll(a, -1, 0); d = np.full(X.shape, 1e9, F); s = np.ones(X.shape, F)
+    for u, v in zip(a, b):
+        ex, ey = v - u; wx, wy = X - u[0], Y - u[1]; t = np.clip((wx * ex + wy * ey) / max(ex * ex + ey * ey, 1e-12), 0, 1); qx, qy = wx - t * ex, wy - t * ey; d = np.minimum(d, qx * qx + qy * qy)
+        c1, c2, c3 = Y >= u[1], Y < v[1], ex * wy > ey * wx; s = np.where((c1 & c2 & c3) | (~c1 & ~c2 & ~c3), -s, s)
+    return s * np.sqrt(d)
+
+
+class Carving:
+    """A panel cut in low relief. Heights are cubits above the back of the panel; later marks lie over earlier ones."""
+    def __init__(self, w, h, res=0.01, ground=0.02, seed=0):
+        self.w, self.h, self.res, self.seed = w, h, res, seed; self.nx, self.ny = int(round(w / res)) + 1, int(round(h / res)) + 1
+        self.X, self.Y = np.meshgrid(np.linspace(-w / 2, w / 2, self.nx, dtype=F), np.linspace(0, h, self.ny, dtype=F)); self.H = np.full(self.X.shape, ground, F); self.g0 = ground; self.mask = np.zeros(self.X.shape, F); self.flip = 1
+
+    def _win(self, P, pad):
+        x = P[:, 0]; r = self.res; i0, i1 = int(max(0, (x.min() - pad + self.w / 2) / r)), int(min(self.nx, (x.max() + pad + self.w / 2) / r + 2)); j0, j1 = int(max(0, (P[:, 1].min() - pad) / r)), int(min(self.ny, (P[:, 1].max() + pad) / r + 2)); return slice(j0, max(j0, j1)), slice(i0, max(i0, i1))
+
+    def _lay(self, s, d, h, soft, mode="over"):
+        a = smoothstep(-soft * .4, soft, d); cur = self.H[s]
+        if mode == "over": self.H[s] = cur * (1 - a) + h * a
+        elif mode == "max": self.H[s] = np.maximum(cur, cur * (1 - a) + h * a)
+        elif mode == "add": self.H[s] = cur + h * a
+        self.mask[s] = np.maximum(self.mask[s], a)
+
+    def shape(self, pts, level, rise, r, soft=None, spline=True, detail=None, mode="over", n=6):
+        """Closed outline, domed over a border of width r."""
+        P = np.asarray(pts, float) * [self.flip, 1]
+        if spline: m = len(P); Q = np.vstack([P[-1:], P, P[:2]]); P = np.concatenate([catmull(Q[i:i + 4], 3 * n + 1)[n:2 * n] for i in range(m)])
+        s = self._win(P, .06); X, Y = self.X[s], self.Y[s]
+        if X.size == 0: return self
+        d = -_poly_sdf_grid(X, Y, P); t = np.clip(d / r, 0, 1); h = level + rise * np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1))
+        if detail is not None: h = h + detail(X * self.flip, Y, d)
+        self._lay(s, d, h, soft or self.res * 2.2, mode); return self
+
+    def stroke(self, pts, level, rise, detail=None, soft=None, power=.5, mode="over", n=None, tilt=0.0, flat=0.0):
+        """Rounded ridge through (x, y, radius) control points. detail(u, v, w): u along 0..1, v side -1..1, w radius."""
+        P = catmull(np.asarray(pts, float) * [self.flip, 1, 1], n or max(8, (len(pts) - 1) * 10)).astype(F); s = self._win(P, P[:, 2].max() + .05); X, Y = self.X[s], self.Y[s]
+        if X.size == 0: return self
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, :2], axis=0).T))]; L /= L[-1]; best = np.full(X.shape, 1e9, F); U = np.zeros(X.shape, F); VV = np.zeros(X.shape, F); R = np.full(X.shape, 1e-4, F)
+        for i in range(len(P) - 1):
+            ex, ey = P[i + 1, :2] - P[i, :2]; l2 = ex * ex + ey * ey + 1e-12; wx, wy = X - P[i, 0], Y - P[i, 1]; t = np.clip((wx * ex + wy * ey) / l2, 0, 1); rr = P[i, 2] + (P[i + 1, 2] - P[i, 2]) * t; dd = np.hypot(wx - t * ex, wy - t * ey); m = dd - rr < best
+            best = np.where(m, dd - rr, best); U = np.where(m, L[i] + (L[i + 1] - L[i]) * t, U); VV = np.where(m, np.sign(ex * wy - ey * wx) * dd * self.flip, VV); R = np.where(m, rr, R)
+        d = -best; v = np.clip(VV / np.maximum(R, 1e-4), -1, 1); t = np.clip((1 - np.abs(v)) / max(1 - flat, 1e-3), 0, 1); h = level + rise * np.clip(1 - (1 - t) ** 2, 0, 1) ** power + tilt * v
+        if detail is not None: h = h + detail(U, v, R)
+        self._lay(s, d, h, soft or self.res * 1.8, mode); return self
+
+    def groove(self, pts, width, depth):
+        P = catmull(np.asarray(pts, float)[:, :2] * [self.flip, 1], max(8, (len(pts) - 1) * 8)).astype(F); s = self._win(P, width * 3); X, Y = self.X[s], self.Y[s]; b = np.full(X.shape, 1e9, F)
+        if X.size == 0: return self
+        for p, q in zip(P[:-1], P[1:]):
+            ex, ey = q - p; t = np.clip(((X - p[0]) * ex + (Y - p[1]) * ey) / (ex * ex + ey * ey + 1e-12), 0, 1); b = np.minimum(b, np.hypot(X - p[0] - t * ex, Y - p[1] - t * ey))
+        self.H[s] -= depth * np.exp(-(b / width) ** 2); return self
+
+    def dot(self, x, y, r, level, rise, squash=1.0): return self.stroke([(x - 1e-3, y - r * (squash - 1), r), (x + 1e-3, y + r * (squash - 1), r)], level, rise, n=4)
+
+    def feather(self, a, b, w, level, rise=.018, bend=.0, tilt=.010, blunt=.75, barbs=True):
+        """One feather from root a to tip b with quill, slanted barbs and a rounded end, one edge riding over its neighbour."""
+        a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; l = np.linalg.norm(d); nrm = np.array([-d[1], d[0]]) / l; pts = [(*(a + d * u + nrm * bend * l * math.sin(math.pi * u)), w * k) for u, k in ((0, .55), (.25, .85), (.55, 1.0), (.8, .95), (1 - w * .55 / l, blunt))]
+        def det(u, v, r): return .006 * np.exp(-(v / .13) ** 2) * (1 - .6 * u) + (.0030 * np.sin((u * l / (w * .30) - np.abs(v) * 1.5) * 2 * math.pi) * (np.abs(v) > .16) * (1 - np.abs(v) ** 6) if barbs else 0)
+        return self.stroke(pts, level, rise, det, tilt=tilt, flat=.45)
+
+    def finish(self, soft=1, undercut=.55, tool=1.0, clean=None):
+        """Cut a shadow line round the figures, leave gouge marks on the ground, soften as sheet gold laid over carving does."""
+        out = blur(self.mask, 5); rim = np.clip(out * (1 - self.mask) * 2.2, 0, 1); H = self.H - .010 * rim * (self.mask < .5); P2 = np.stack([self.X, self.Y], -1); g = (1 - np.clip(self.mask, 0, 1)); q = P2.reshape(-1, 2); w = vnoise(q, .6, self.seed + 3).reshape(H.shape)
+        cell = np.stack([(self.X + .25 * w) / .055, (self.Y + .4 * w * self.X) / .26], -1).reshape(-1, 2); gouge = np.abs(np.mod(cell[:, 0] + .8 * vnoise(cell, 1.7, self.seed + 5), 1) - .5).reshape(H.shape); H = H + tool * g * (.0042 * gouge + .0035 * fbm(q, .5, 3, .5, self.seed + 6).reshape(H.shape)); H = H + tool * (1 - g) * .0016 * fbm(q, .10, 3, .55, self.seed + 7).reshape(H.shape)
+        self.H = blur(H, soft) if soft else H; self.undercut = undercut; return self
+
+    def mesh(self, z0=-.012):
+        """Vertices (x, y, height) with the upper edges pushed out over the ground a little, faces, and wear."""
+        S_ = blur(self.H, 2); gy, gx = np.gradient(S_, self.res); k = self.undercut * np.clip((self.H - self.g0) / .08, 0, 1) * .055; edge = np.minimum.reduce([self.X + self.w / 2, self.w / 2 - self.X, self.Y, self.h - self.Y]); k = k * smoothstep(0, .06, edge)
+        lim = np.maximum(np.hypot(gx, gy), 1e-6); c = np.minimum(lim, 1.2) / lim; v = np.stack([self.X - gx * c * k, self.Y - gy * c * k, self.H], -1).reshape(-1, 3).astype(F); i = np.arange(self.nx * self.ny).reshape(self.ny, self.nx); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+        cav, wide = blur(self.H, 3) - self.H, blur(self.H, 12) - self.H; w = np.stack([np.clip(-cav * 45, 0, 1), np.clip(cav * 60 + wide * 16, 0, 1), np.zeros_like(cav)], -1).reshape(-1, 3)
+        # close the sides down into the wall
+        rim = np.concatenate([i[0, :], i[1:, -1], i[-1, -2::-1], i[-2:0:-1, 0]]); low = v[rim].copy(); low[:, 2] = z0; n = len(v); r2 = np.arange(len(rim)) + n; q = np.stack([rim, np.roll(rim, -1), np.roll(r2, -1), r2], 1)[:, ::-1]
+        return np.vstack([v, low]), np.vstack([f, q]), np.vstack([w, np.zeros((len(rim), 3))])
+
+    def wear(self): return self.mesh()[2]
+
+
+def carve_quick(path, cs, size=(700, None)):
+    """Raking-light picture of one or more carvings straight from their height maps, with cast shadow."""
+    tiles = []
+    for c in cs:
+        H = c.H[::-1]; gy, gx = np.gradient(H, c.res); n = np.stack([-gx, gy, np.ones_like(H)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); L = np.array([-.62, .55, .56]); L /= np.linalg.norm(L); sh = np.ones_like(H)
+        for s in range(1, 26):
+            dx, dy = int(round(-L[0] / .83 * s * 1.2)), int(round(-L[1] / .83 * s * 1.2)); r = np.roll(np.roll(H, dx * 1, 1), -dy, 0); sh = np.minimum(sh, np.clip(1 - (r - H - s * 1.2 * c.res * L[2] / .83) / .006, 0, 1))
+        v = np.array([0, 0, 1.0]); h = L + v; h /= np.linalg.norm(h); lam = np.clip(n @ L, 0, 1) * sh; sp = np.clip(n @ h, 0, 1) ** 26 * sh; ao = np.clip(1 - np.clip(blur(H, 6) - H, 0, 1) * 14, .3, 1); r = 2 * n[..., 2:3] * n - v; en = np.interp(r[..., 1], [-1, -.2, .2, 1], [.10, .22, .55, .95]); col = (.12 * ao + .55 * lam + .35 * en * ao)[..., None] * np.array([1.0, .69, .29]) + .55 * sp[..., None] * np.array([1, .85, .6]); tiles.append(col)
+    h = max(t.shape[0] for t in tiles); tiles = [np.pad(t, ((0, h - t.shape[0]), (0, 8), (0, 0)), constant_values=.35) for t in tiles]; x = np.concatenate(tiles, 1); x = x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14); write_png(path, np.clip(x, 0, 1) ** (1 / 2.2))

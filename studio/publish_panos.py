@@ -14,4 +14,12 @@ for p in sorted(src.glob("*.png")):
         q -= 6
     im.resize((1536, 768), Image.LANCZOS).save(out / f"{p.stem}-small.webp", quality=74, method=6)
     index.setdefault(m[1], []).append(m[2] or "day"); print(p.stem, im.size, q, f.stat().st_size // 1000, "kB")
+people = src / "poses.json"
+if people.exists():
+    d = json.loads(people.read_text())
+    for st, folk in d.items():
+        for who, v in folk.items():
+            for k in v["poses"]:
+                n = f"{st}-{who[4:]}~{k}"; Image.open(src / f"{n}.png").convert("RGB").save(out / f"{n}.webp", quality=86, method=6)
+    (out / "poses.json").write_text(json.dumps(d) + "\n")
 (out / "index.json").write_text(json.dumps(index) + "\n")

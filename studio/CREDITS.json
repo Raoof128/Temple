@@ -94,14 +94,29 @@
   "url": "https://ambientcg.com/a/Wood092",
   "licence": "CC0 1.0"
  },
+ "aerial_ground_rock": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/aerial_ground_rock",
+  "licence": "CC0 1.0"
+ },
  "bark_brown_02": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/bark_brown_02",
   "licence": "CC0 1.0"
  },
+ "broken_wall": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/broken_wall",
+  "licence": "CC0 1.0"
+ },
  "brown_leather": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/brown_leather",
+  "licence": "CC0 1.0"
+ },
+ "brown_photostudio_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/brown_photostudio_02",
   "licence": "CC0 1.0"
  },
  "bull_head": {
@@ -129,9 +144,29 @@
   "url": "https://polyhaven.com/a/coast_sand_01",
   "licence": "CC0 1.0"
  },
+ "coast_sand_05": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/coast_sand_05",
+  "licence": "CC0 1.0"
+ },
  "curly_teddy_natural": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/curly_teddy_natural",
+  "licence": "CC0 1.0"
+ },
+ "dirt_aerial_03": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/dirt_aerial_03",
+  "licence": "CC0 1.0"
+ },
+ "dry_branches_medium_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/dry_branches_medium_01",
+  "licence": "CC0 1.0"
+ },
+ "dry_ground_rocks": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/dry_ground_rocks",
   "licence": "CC0 1.0"
  },
  "fabric_leather_01": {
@@ -147,6 +182,21 @@
  "food_pomegranate_01": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/food_pomegranate_01",
+  "licence": "CC0 1.0"
+ },
+ "goegap": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/goegap",
+  "licence": "CC0 1.0"
+ },
+ "gravel_ground_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/gravel_ground_01",
+  "licence": "CC0 1.0"
+ },
+ "gravelly_sand": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/gravelly_sand",
   "licence": "CC0 1.0"
  },
  "hessian_230": {
@@ -167,6 +217,16 @@
  "horse_statue_01": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/horse_statue_01",
+  "licence": "CC0 1.0"
+ },
+ "island_tree_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/island_tree_01",
+  "licence": "CC0 1.0"
+ },
+ "island_tree_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/island_tree_02",
   "licence": "CC0 1.0"
  },
  "kloofendal_43d_clear_puresky": {
@@ -199,9 +259,84 @@
   "url": "https://polyhaven.com/a/lion_head",
   "licence": "CC0 1.0"
  },
+ "marble_cliff_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/marble_cliff_02",
+  "licence": "CC0 1.0"
+ },
+ "marble_cliff_04": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/marble_cliff_04",
+  "licence": "CC0 1.0"
+ },
+ "marble_cliff_05": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/marble_cliff_05",
+  "licence": "CC0 1.0"
+ },
+ "marble_rock_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/marble_rock_01",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulder_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_02",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulder_03": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_03",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulder_04": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_04",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulder_05": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_05",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulder_06": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulder_06",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_boulders_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_boulders_01",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_cliff_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_cliff_01",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_cliff_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_cliff_02",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_rocks_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_rocks_01",
+  "licence": "CC0 1.0"
+ },
+ "namaqualand_stones_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/namaqualand_stones_01",
+  "licence": "CC0 1.0"
+ },
  "olive_veneer": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/olive_veneer",
+  "licence": "CC0 1.0"
+ },
+ "othonna_cerarioides": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/othonna_cerarioides",
   "licence": "CC0 1.0"
  },
  "qwantani_late_afternoon_puresky": {
@@ -219,9 +354,54 @@
   "url": "https://polyhaven.com/a/qwantani_moonrise_puresky",
   "licence": "CC0 1.0"
  },
+ "qwantani_sunset_puresky": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/qwantani_sunset_puresky",
+  "licence": "CC0 1.0"
+ },
+ "rock_07": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rock_07",
+  "licence": "CC0 1.0"
+ },
+ "rock_boulder_dry": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rock_boulder_dry",
+  "licence": "CC0 1.0"
+ },
+ "rock_face_03": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rock_face_03",
+  "licence": "CC0 1.0"
+ },
  "rock_pitted_mossy": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/rock_pitted_mossy",
+  "licence": "CC0 1.0"
+ },
+ "rock_surface": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rock_surface",
+  "licence": "CC0 1.0"
+ },
+ "rocks_ground_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rocks_ground_01",
+  "licence": "CC0 1.0"
+ },
+ "rocks_ground_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rocks_ground_02",
+  "licence": "CC0 1.0"
+ },
+ "rocks_ground_05": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rocks_ground_05",
+  "licence": "CC0 1.0"
+ },
+ "rocks_ground_06": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rocks_ground_06",
   "licence": "CC0 1.0"
  },
  "rosewood_veneer_02": {
@@ -232,6 +412,46 @@
  "rough_linen": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/rough_linen",
+  "licence": "CC0 1.0"
+ },
+ "rustic_stone_wall_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/rustic_stone_wall_02",
+  "licence": "CC0 1.0"
+ },
+ "sandy_gravel_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/sandy_gravel_02",
+  "licence": "CC0 1.0"
+ },
+ "searsia_burchellii": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/searsia_burchellii",
+  "licence": "CC0 1.0"
+ },
+ "shrub_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/shrub_02",
+  "licence": "CC0 1.0"
+ },
+ "shrub_04": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/shrub_04",
+  "licence": "CC0 1.0"
+ },
+ "stadium_limestone_gravel_floor": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",
+  "licence": "CC0 1.0"
+ },
+ "stone_01": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/stone_01",
+  "licence": "CC0 1.0"
+ },
+ "studio_small_08": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/studio_small_08",
   "licence": "CC0 1.0"
  },
  "syferfontein_18d_clear_puresky": {
@@ -247,6 +467,21 @@
  "teak_veneer": {
   "source": "Poly Haven",
   "url": "https://polyhaven.com/a/teak_veneer",
+  "licence": "CC0 1.0"
+ },
+ "tree_small_02": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/tree_small_02",
+  "licence": "CC0 1.0"
+ },
+ "wild_rooibos_bush": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/wild_rooibos_bush",
+  "licence": "CC0 1.0"
+ },
+ "withered_grass": {
+  "source": "Poly Haven",
+  "url": "https://polyhaven.com/a/withered_grass",
   "licence": "CC0 1.0"
  },
  "wool_boucle": {
