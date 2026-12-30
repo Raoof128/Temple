@@ -1,0 +1,38 @@
+{
+ "name": "court_hangings",
+ "replaces": [
+  [
+   "tab.court",
+   "hangingNorth"
+  ],
+  [
+   "tab.court",
+   "hangingSouth"
+  ],
+  [
+   "tab.court",
+   "hangingWest"
+  ],
+  [
+   "tab.court",
+   "hangingEastN"
+  ],
+  [
+   "tab.court",
+   "hangingEastS"
+  ],
+  [
+   "tab.gate",
+   "screen"
+  ],
+  [
+   "tab.pins",
+   "cord"
+  ],
+  [
+   "tab.pins",
+   "pin"
+  ]
+ ],
+ "notes": "Hangings five cubits high along the cloth. The runs keep 100, 50, 15 and 20 cubits within one percent; about five percent more cloth than the run is taken up in folds, which the text does not state. Silver hooks, stitching and the lapped seam between two loom widths are inferred. Pegs and cords sit where the measured model puts them; lengths and number are not in the text."
+}

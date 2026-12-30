@@ -1,0 +1,10 @@
+{
+ "name": "camp",
+ "replaces": [
+  [
+   "tab.camp",
+   "tent"
+  ]
+ ],
+ "notes": "Interim. Tents at the 433 places of the measured model, which is a sample and not a census. Six forms, after the black goat hair tents of the Bedouin; Numbers says nothing about the form of the tents. Household goods are an inference, kept few. The twelve standards are not in this file yet."
+}

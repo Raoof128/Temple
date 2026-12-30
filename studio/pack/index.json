@@ -13,6 +13,66 @@
    "assets/bronzework.json"
   ]
  },
+ "assets/camp.blend": {
+  "bytes": 45641283,
+  "sha256": "5410c50f0640ba0193b7623f1c70dba1757ed823b3d7f32973f00efe9d75f269",
+  "parts": [
+   "assets/camp.blend"
+  ]
+ },
+ "assets/camp.json": {
+  "bytes": 376,
+  "sha256": "b7b8e62dd9d9dbf051d727fbaaa8c83a3094dc627f4102f1832d5c893930d1ed",
+  "parts": [
+   "assets/camp.json"
+  ]
+ },
+ "assets/cherub_ark_tab.blend": {
+  "bytes": 206705149,
+  "sha256": "66524871f013ee8dff9aa727e86ca5573599cf94eabb7541c2bafd57deda16e1",
+  "parts": [
+   "assets/cherub_ark_tab.blend.part01",
+   "assets/cherub_ark_tab.blend.part02",
+   "assets/cherub_ark_tab.blend.part03"
+  ]
+ },
+ "assets/cherub_ark_tab.json": {
+  "bytes": 334,
+  "sha256": "7f347ab62af94a118210e88dfaa0f9d3fe36fe9890871843176dda9d59ef9052",
+  "parts": [
+   "assets/cherub_ark_tab.json"
+  ]
+ },
+ "assets/cherub_ark_tmp.blend": {
+  "bytes": 205727638,
+  "sha256": "08eeef4f10a75568b23a24a01a7e7b20108ecc81844709564a97f348a54a8248",
+  "parts": [
+   "assets/cherub_ark_tmp.blend.part01",
+   "assets/cherub_ark_tmp.blend.part02",
+   "assets/cherub_ark_tmp.blend.part03"
+  ]
+ },
+ "assets/cherub_ark_tmp.json": {
+  "bytes": 334,
+  "sha256": "16da5b26226b568abf5321c8c0a6730eb3643bff81c6907ab004d2430f6bd2ea",
+  "parts": [
+   "assets/cherub_ark_tmp.json"
+  ]
+ },
+ "assets/court_hangings.blend": {
+  "bytes": 75189551,
+  "sha256": "3cf72439d04a7c47a79507e195e1e3aa325f2446639a431929a696cb7a85d98f",
+  "parts": [
+   "assets/court_hangings.blend"
+  ]
+ },
+ "assets/court_hangings.json": {
+  "bytes": 753,
+  "sha256": "a6b46fa0d1236cf5801fc2641113a8349891cdf7c638ef7f0c743ce603627e2e",
+  "parts": [
+   "assets/court_hangings.json"
+  ]
+ },
  "assets/env_moriah.blend": {
   "bytes": 140759325,
   "sha256": "7fea82f0e387b1e8133a70351a2c16c3c9e41d09c2261766d922bfdb92daa1df",
@@ -142,6 +202,70 @@
    "assets/stands.json"
   ]
  },
+ "assets/tent_coverings.blend": {
+  "bytes": 125679980,
+  "sha256": "895058a7ebff2401a9442b077550356515bcd44c31ed3cdc67797e9fd48f580c",
+  "parts": [
+   "assets/tent_coverings.blend.part01",
+   "assets/tent_coverings.blend.part02"
+  ]
+ },
+ "assets/tent_coverings.json": {
+  "bytes": 774,
+  "sha256": "152ba66ae436e2377be0936b0a3dd82b409f54313df56320b6758fb462d714d9",
+  "parts": [
+   "assets/tent_coverings.json"
+  ]
+ },
+ "assets/veils.blend": {
+  "bytes": 17394328,
+  "sha256": "5f1eebfe11be5eae8028e43046f0c95970548ed2accf61d0187e6c54e214e073",
+  "parts": [
+   "assets/veils.blend"
+  ]
+ },
+ "assets/veils.json": {
+  "bytes": 643,
+  "sha256": "4c84cdbece5d3125cb684b7abd0ba478755ad54fec38e575a7345e48d02f6948",
+  "parts": [
+   "assets/veils.json"
+  ]
+ },
+ "cover_goat.npz": {
+  "bytes": 2163381,
+  "sha256": "8498b9d3542f79a2f8a1ec46a97104e3e2437c74973894a8143829e6da1ff4c8",
+  "parts": [
+   "cover_goat.npz"
+  ]
+ },
+ "cover_linen.npz": {
+  "bytes": 1799322,
+  "sha256": "7bb1ee8c64241283943d852b9c5648b06b676b93cb61a67348876913608a9283",
+  "parts": [
+   "cover_linen.npz"
+  ]
+ },
+ "cover_ram.npz": {
+  "bytes": 1686613,
+  "sha256": "90208795b4f38acc600c92fdf3384bb31fe5cead3ce229307583458edadfe72c",
+  "parts": [
+   "cover_ram.npz"
+  ]
+ },
+ "cover_tachash.npz": {
+  "bytes": 1398553,
+  "sha256": "0fa7bd26d1257f42de335717ca5ab1f8160ce62c15015475efcea79070ccf219",
+  "parts": [
+   "cover_tachash.npz"
+  ]
+ },
+ "figcache/cherub_ark_sim.npz": {
+  "bytes": 1897478,
+  "sha256": "99e7dbc9850574d65c66f85eefdd3a7090cc884ef4662bade3ee520527944758",
+  "parts": [
+   "figcache/cherub_ark_sim.npz"
+  ]
+ },
  "fire/tab.vdb": {
   "bytes": 2739057,
   "sha256": "f588379d2317fcbb3c7f6eef102e99862c57e2f239dc464ad577053b228243cd",
@@ -154,6 +278,13 @@
   "sha256": "90f82f618e11ac6b8560240bb44cbdb13e9542fbc6beb6cad854bfbfd37c8437",
   "parts": [
    "fire/tmp.vdb"
+  ]
+ },
+ "people/sim/mirror.npz": {
+  "bytes": 572845,
+  "sha256": "1cf3371eac3c72fe11ca0f5000f025e1ee4933a30e0a5ca4e0ebc2b3876f8691",
+  "parts": [
+   "people/sim/mirror.npz"
   ]
  },
  "sinai_relief.npz": {
@@ -287,6 +418,174 @@
   "sha256": "ee8e6f6c24830343b77dae3545b3d2f2c4049bc8a9501dc4a5c390ad104f8d79",
   "parts": [
    "textures/lib/scratch.png"
+  ]
+ },
+ "textures/woven_goatHair/diff.png": {
+  "bytes": 25978666,
+  "sha256": "9fdb378ff5136aae1fb6eac41ab7e9b85447b4cdc72ac24cd33b53b087b55bc2",
+  "parts": [
+   "textures/woven_goatHair/diff.png"
+  ]
+ },
+ "textures/woven_goatHair/nor.png": {
+  "bytes": 25232738,
+  "sha256": "b1ea74f29d245ad40b4d673b74c2e0d75cdd76d306bbf5a526f88e156202d0f7",
+  "parts": [
+   "textures/woven_goatHair/nor.png"
+  ]
+ },
+ "textures/woven_goatHair/rough.png": {
+  "bytes": 4008162,
+  "sha256": "915d1a2188b19e60410ea8477f6c1367a5e3dfa8f5b0137f24fcbe0b88cf2ed4",
+  "parts": [
+   "textures/woven_goatHair/rough.png"
+  ]
+ },
+ "textures/woven_goatHair/tile.json": {
+  "bytes": 22,
+  "sha256": "30e5c0fe2cc6b4bf0add218b413ea93f792352d677627c48c83c738d5b0be98a",
+  "parts": [
+   "textures/woven_goatHair/tile.json"
+  ]
+ },
+ "textures/woven_hide/diff.png": {
+  "bytes": 32063870,
+  "sha256": "3b692b2a4e4f5f4ba42b7a2e5dbfa253aa6e33f41a44d6aa8f5eec55514e88e4",
+  "parts": [
+   "textures/woven_hide/diff.png"
+  ]
+ },
+ "textures/woven_hide/nor.png": {
+  "bytes": 28611061,
+  "sha256": "0355a70792dcf751df8bd64823054d19146d9a6ffa53f415e5bd98c8157cae4b",
+  "parts": [
+   "textures/woven_hide/nor.png"
+  ]
+ },
+ "textures/woven_hide/rough.png": {
+  "bytes": 20265063,
+  "sha256": "9b763fdf4ac873b6c8253feb22c5ed135416a1fbbde4d47c23385e93e46b3c53",
+  "parts": [
+   "textures/woven_hide/rough.png"
+  ]
+ },
+ "textures/woven_hide/tile.json": {
+  "bytes": 22,
+  "sha256": "a07b314ef649729144aa160911cafac5af4806a0e1d56b6088c5b187270b3d8b",
+  "parts": [
+   "textures/woven_hide/tile.json"
+  ]
+ },
+ "textures/woven_linen/diff.png": {
+  "bytes": 21401237,
+  "sha256": "5b8e9189b14abbc1f5eef69516ea9cbd7729c20e7cf21ab0d0f924bc7565689d",
+  "parts": [
+   "textures/woven_linen/diff.png"
+  ]
+ },
+ "textures/woven_linen/nor.png": {
+  "bytes": 24248144,
+  "sha256": "d56f2ed9f51dd9ce7d75d8541a6214c75ca3e2bad1fb5bc44bc5fce1416faaea",
+  "parts": [
+   "textures/woven_linen/nor.png"
+  ]
+ },
+ "textures/woven_linen/rough.png": {
+  "bytes": 8830343,
+  "sha256": "7645233df95f220949436418f05f5a923e5d51b3debe357c41f1d8d40338ef67",
+  "parts": [
+   "textures/woven_linen/rough.png"
+  ]
+ },
+ "textures/woven_linen/tile.json": {
+  "bytes": 22,
+  "sha256": "30e1c23b22917c4e9fd71ce429ff3ca8296a3c008a64e9db74e0005eaf05aee8",
+  "parts": [
+   "textures/woven_linen/tile.json"
+  ]
+ },
+ "textures/woven_linenCherub/diff.png": {
+  "bytes": 26107415,
+  "sha256": "54effee23ce96db13e1fc72a6370c574bd073f8081ada0ac181f99df386d2a45",
+  "parts": [
+   "textures/woven_linenCherub/diff.png"
+  ]
+ },
+ "textures/woven_linenCherub/nor.png": {
+  "bytes": 43637318,
+  "sha256": "91a6f29391b0de2b2acba5ce111577e29e51b29e7b03e4804801adce2a5b5336",
+  "parts": [
+   "textures/woven_linenCherub/nor.png"
+  ]
+ },
+ "textures/woven_linenCherub/rough.png": {
+  "bytes": 14072900,
+  "sha256": "040274b9cb3c2bf3e11bed9548a3a6358f76c2bdd4f0188c145f5cec33fe69b0",
+  "parts": [
+   "textures/woven_linenCherub/rough.png"
+  ]
+ },
+ "textures/woven_linenCherub/tile.json": {
+  "bytes": 16,
+  "sha256": "0dbab4288302a5251ed00f394e068aa27bb46ab4b53aa0832fe33a559f539809",
+  "parts": [
+   "textures/woven_linenCherub/tile.json"
+  ]
+ },
+ "textures/woven_screen/diff.png": {
+  "bytes": 27221577,
+  "sha256": "9cc60557172aff9a32b7c4246dd6f88de2c6ca87db7435e69a973937ef7efe8c",
+  "parts": [
+   "textures/woven_screen/diff.png"
+  ]
+ },
+ "textures/woven_screen/nor.png": {
+  "bytes": 43021767,
+  "sha256": "4a4e5c018d9244f5d8d91635a8c68b62fc5951a1ef0b4fc0a177e9a80e744435",
+  "parts": [
+   "textures/woven_screen/nor.png"
+  ]
+ },
+ "textures/woven_screen/rough.png": {
+  "bytes": 14115276,
+  "sha256": "4c2ed68471adaa418c9686b295a64558b1dfe6babc675fa95c79fc957b3972da",
+  "parts": [
+   "textures/woven_screen/rough.png"
+  ]
+ },
+ "textures/woven_screen/tile.json": {
+  "bytes": 16,
+  "sha256": "21833373387d311f4c24eb100f925d9ded1255123011dbe0a8978e9f70162390",
+  "parts": [
+   "textures/woven_screen/tile.json"
+  ]
+ },
+ "textures/woven_veil/diff.png": {
+  "bytes": 53509404,
+  "sha256": "2b3383d30615abe4e7adbef7008f13f4fb03a1f385f8eb4b965cb0c241fc99f1",
+  "parts": [
+   "textures/woven_veil/diff.png"
+  ]
+ },
+ "textures/woven_veil/nor.png": {
+  "bytes": 91140773,
+  "sha256": "9858a4e4a861bf3255a37fe0b6351ca4ec5c83317604a983def24c3abf7f06da",
+  "parts": [
+   "textures/woven_veil/nor.png"
+  ]
+ },
+ "textures/woven_veil/rough.png": {
+  "bytes": 28859364,
+  "sha256": "2d0bdf5646ac808be996dbbef7ff10e0d385d530c77d537c7f9c6c33fa52a94b",
+  "parts": [
+   "textures/woven_veil/rough.png"
+  ]
+ },
+ "textures/woven_veil/tile.json": {
+  "bytes": 17,
+  "sha256": "37c8bd278924f61beb8965d0159555d9b637da266910e6d8f6d2763eb88b9239",
+  "parts": [
+   "textures/woven_veil/tile.json"
   ]
  }
 }

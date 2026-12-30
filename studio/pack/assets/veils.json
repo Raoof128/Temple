@@ -1,0 +1,18 @@
+{
+ "name": "veils",
+ "replaces": [
+  [
+   "tab.veil",
+   "veil"
+  ],
+  [
+   "tab.door",
+   "screen"
+  ],
+  [
+   "tmp.veil",
+   "half"
+  ]
+ ],
+ "notes": "Veil ten cubits wide between the walls and just under ten high, as inferred in the measured model. The gold hooks are stated; the rods that carry them, the fringe and the stitching are inferred. The cherubim are drawn as striding winged creatures with a human head after Levantine ivories; the text gives no shape. The door screen has flowers and bands only, since Exodus 26:36 names embroidery without cherubim. The temple veil hangs in two halves drawn aside so the doorway stays open."
+}

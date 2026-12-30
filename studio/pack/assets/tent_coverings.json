@@ -1,0 +1,30 @@
+{
+ "name": "tent_coverings",
+ "replaces": [
+  [
+   "tab.linen",
+   "curtain"
+  ],
+  [
+   "tab.linen",
+   "clasp"
+  ],
+  [
+   "tab.goat",
+   "curtain"
+  ],
+  [
+   "tab.goat",
+   "clasp"
+  ],
+  [
+   "tab.ram",
+   "cover"
+  ],
+  [
+   "tab.tachash",
+   "cover"
+  ]
+ ],
+ "notes": "Ten linen curtains of 28 by 4 and eleven goat hair curtains of 30 by 4 cubits, measured along the cloth. Half of the sixth goat hair curtain hangs over the door, the spare half at the back. The roof sags between the walls because the text names no ridge pole. The animal behind the word tachash is unknown; the outer skins are a plain grey-brown hide as a choice, not a claim. The text gives no size or number for either set of skins. Clasps: fifty gold and fifty bronze, each joining two loops."
+}
