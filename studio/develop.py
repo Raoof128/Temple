@@ -6,7 +6,7 @@ script, in a new process without the scene, cleans each strip, applies the camer
   python studio/develop.py --seam <folder>/<name>       lays <name>.seam.exr, from render_world.py --raw --seam, over the join of the finished picture
   python studio/develop.py --patch <folder>/<name>-<who>~idle   lays that person, from render_world.py --only-poses --pose idle, over the finished picture
 """
-import json, pathlib, struct, sys, time
+import json, pathlib, struct, subprocess, sys, time
 import bpy
 
 
@@ -38,11 +38,14 @@ def develop(path, keep=False, over=128):
     path = pathlib.Path(path); t = time.time(); many = sorted(path.parent.glob(f"{path.name}.[0-9].exr")); raw = many or [path.with_name(path.name + ".exr")]; at = [size(f) for f in raw]; h = at[0][1]
     w = at[0][0]
     if many: w = json.loads(raw[0].with_suffix(".view.json").read_text())["whole"]; assert len(raw) == len(strips(w)) and [b - a for a, b in strips(w)] == [a for a, _ in at], "strips are missing"
+    for f in raw if many else []:  # one process for each strip: cleaning takes 5 GB at 8192 pixels, and a process keeps what it once held
+        if not f.with_suffix(".clean.png").exists(): subprocess.run([sys.executable, __file__, "--clean", str(f)], check=True, stdout=subprocess.DEVNULL)
     whole = np.zeros((h, w, 3), np.float32); weight = np.zeros((1, w, 1), np.float32)
     for f, (x0, x1) in zip(raw, strips(w) if many else [(0, w)]):
-        p = f.with_suffix(".clean.png"); clean(f, p, x1 - x0, h); a = np.asarray(Image.open(p).convert("RGB"), np.float32); p.unlink(); x = np.arange(x0, x1) + .5
+        p = f.with_suffix(".clean.png"); many or clean(f, p, x1 - x0, h); a = np.asarray(Image.open(p).convert("RGB"), np.float32); x = np.arange(x0, x1) + .5
         k = np.ones(x1 - x0, np.float32); k = np.minimum(k, (x - x0) / (2 * over)) if x0 else k; k = np.minimum(k, (x1 - x) / (2 * over)) if x1 < w else k; k = k[None, :, None]; whole[:, x0:x1] += a * k; weight[:, x0:x1] += k
     Image.fromarray(np.clip(whole / weight + .5, 0, 255).astype(np.uint8)).save(path.with_name(path.name + ".png")); print(f"[develop] {path.name} {w} x {h} in {len(raw)} strips, {time.time() - t:.0f}s", flush=True)
+    [f.with_suffix(".clean.png").unlink() for f in raw]
     if not keep: [q.unlink() for f in raw for q in (f, f.with_suffix(".view.json"))]
 
 
@@ -83,4 +86,5 @@ def clean(path, out, w, h):
 
 
 if __name__ == "__main__":
+    if "--clean" in sys.argv: f = pathlib.Path(sys.argv[-1]); clean(f, f.with_suffix(".part.png"), *size(f)); f.with_suffix(".part.png").replace(f.with_suffix(".clean.png")); sys.exit()
     for p in [x for x in sys.argv[1:] if not x.startswith("--")]: patch(p) if "--patch" in sys.argv else (seam if "--seam" in sys.argv else develop)(p, "--keep" in sys.argv)
