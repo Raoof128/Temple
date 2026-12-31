@@ -590,6 +590,16 @@
   ]
  },
  {
+  "file": "ppl_lamps.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "ppl.lamps",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "ppl_mirror.glb",
   "structure": "tabernacle",
   "replaces": [
