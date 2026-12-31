@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01
+
+- Raouf: Dusk and night for the 15 viewpoints that see the sky, each looked at before it went in. The camp has fires after sunset, gold stays gold in lamplit rooms, and the porch has its own exposure (`EVENING` in `studio/render_world.py`).
+- Raouf: The path before the gate of the court runs on into the road. It used to end in a straight line. The day views of the gate, the camp and the open tent are new.
+- Raouf: Bezalel stands in the day view from the tent door, where he was missing.
+- Raouf: The north-west corners of the Temple had no corner stone in every second course. They are whole now, and hollow wall tops are closed. The view with the roof off is new at all three hours.
+- Raouf: Measured the street again with all people and animals: 60 frames a second by day, dusk and night on the MacBook Air. A real phone, Safari and the sound are still to be tried.
+
 ## 2026-12-31
 
 - Raouf: Ran the explorer, the game and the studio on a MacBook Air M2 with 8 GB. Added `studio/tools/guard.py`, which stops a heavy job before memory runs out.
