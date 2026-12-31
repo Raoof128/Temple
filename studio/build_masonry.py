@@ -62,7 +62,7 @@ CLASSES = {  # finish: nominal (length, depth, height), number of variants
 
 class Yard:
     """Collects placements per (component, part) and turns each into one instancing object."""
-    def __init__(self): self.sources = {}; self.items = {}; self.unique = {}; self.cores = {}
+    def __init__(self): self.sources = {}; self.items = {}; self.unique = {}; self.cores = {}; self.late = {}; self.corners = []
     def add(self, key, c, size, finish="saw", rot=(0, 0, 0)): self.items.setdefault(key, []).append((np.array(c, float), np.array(size, float), finish, rot))
     def core(self, key, lo, hi): self.cores.setdefault(key, []).append((np.array(lo, float), np.array(hi, float)))
     def one(self, key, me, mat): self.unique.setdefault(key, []).append((me, mat))
@@ -95,6 +95,7 @@ def run(yard, key, axis, a0, a1, p, q, courses, openings=(), finish="saw", leaf=
     t = q - p; leaf = t / 2 if leaf * 1.7 < t < 2 * leaf + .5 else leaf; two = t > leaf * 1.7 and inner; D = [(p, p + min(leaf, t / 2)), (q - min(leaf, t / 2), q)] if two else [(p, q)] if t <= leaf * 1.7 else [(q - leaf, q)]; prev = []
     put = lambda s0, s1, d0, d1, z0, z1, fin: yard.add(key, ((s0 + s1) / 2, (d0 + d1) / 2, base + (z0 + z1) / 2) if axis == "x" else ((d0 + d1) / 2, (s0 + s1) / 2, base + (z0 + z1) / 2), (s1 - s0, d1 - d0, z1 - z0), fin, (0, 0, 0 if axis == "x" else math.pi / 2))
     lint = [(o[0], o[1], o[3]) for o in openings]
+    if ends[0] and ends[1]: yard.corners.append((key, a0, a1, p, q, ends[1], [base + v for v in courses]))
     for i in range(len(courses) - 1):
         z0, z1 = courses[i], courses[i + 1]; b0, b1 = a0 + (ends[0] if i % 2 else 0) * 1.0, a1 - (0 if i % 2 else ends[1]) * 1.0; gaps = sorted((o[0], o[1]) for o in openings if o[2] < z1 - 1e-4 and o[3] > z0 + 1e-4); over = [(a - .75, b + .75) for a, b, top in lint if abs(top - z0) < 1e-3]
         spans, c = [], b0
@@ -301,6 +302,18 @@ def lay_all(Y, mats, cedar, bronze, bronze_dark):
             for i in range(11): Y.one(("tmp.windows", "lattice"), slat((s * 11.4 + .028 * s, -zc - .65, P + 18.4 + i * .42 - .035), 1.3, "y", s), cedar)
     # gate leaves: bronze plate nailed in bands over timber
     for s, ry in ((-1, 1.9 - math.pi), (1, -1.9)): leaf(Y, s, ry, bronze, bronze_dark)
+    corner_stones(Y, mats)
+
+
+def corner_stones(Y, mats):
+    """Where a west wall meets the north wall both stop short in every second course, and on top the hearts of two walls lie in one plane and turn
+    black. Fill those corners and cap both. They are laid last, in `late`, so that no other stone changes: the dice of `rng` are not touched."""
+    n = 0
+    def lay(key, lo, hi): nonlocal n; lo, hi = np.array(lo, float), np.array(hi, float); size = hi - lo - JOINT; Y.late.setdefault(key, []).append((placed(block_mesh(size, 7000 + n, "saw"), (lo + hi) / 2), mats["sawu"])); n += 1
+    for key, a0, a1, p, q, t, z in Y.corners:
+        for i in range(0, len(z) - 1, 2): lay(key, (a1 - t, p, z[i]), (a1, q, z[i + 1]))
+        if t > 3.3:  # hollow between two leaves: a cap that closes it, a hair below the stones around it and above the hearts
+            for x0, x1 in ((a0, a0 + t), (a1 - t, a1)): lay(key, (x0 + .18, p + .18, z[-1] - .5), (x1 - .18, q - .18, z[-1] - .015))
 
 
 def slat(p, L, axis, s):
@@ -406,7 +419,8 @@ def build():
     for key in keys:
         parts = []; nm = f"{key[0]}.{key[1]}"
         if Y.cores.get(key): h = boxes_mesh(nm + "_heart", Y.cores[key]); h.materials.append(mats["boss"]); parts.append((h, mats["boss"]))
-        parts += Y.unique.get(key, []); solid = merge(nm, parts) if parts else None; items = Y.items.get(key)
+        parts += Y.unique.get(key, []); dice = rng.bit_generator.state; solid = merge(nm, parts) if parts else None; items = Y.items.get(key)
+        if Y.late.get(key): after = rng.bit_generator.state; rng.bit_generator.state = dice; solid = merge(nm, parts + Y.late[key]); rng.bit_generator.state = after
         if items:
             src, idx, loc, rot, scl, pk = {}, {}, [], [], [], []
             for c, size, fin, r in items:
@@ -484,7 +498,7 @@ def web():
                             j = (i + 1) % 4; e = np.zeros(3); a, d = np.array(cs[i]) + np.array(cs[j]); e[u], e[w] = np.sign(a), np.sign(d); tl_n = (nn + e) / 1.414
                             put([top[i], low[i], low[j], top[j]], [nn, tl_n, tl_n, nn], [soil(top[i]), col * .28, col * .28, soil(top[j])])
         for x0, x1, y0, y1, z in beds_.get(key, []): q = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]; i6 = (0, 1, 2, 0, 2, 3); emit("slab", [q[i] for i in i6], [(0, 0, 1)] * 6, [q[i][:2] for i in i6], [(.15, .11, .07)] * 6)
-        for me, mat in Y.unique.get(key, []):
+        for me, mat in Y.unique.get(key, []) + Y.late.get(key, []):
             o = bpy.data.objects.new("t", me); bpy.context.scene.collection.objects.link(o); p, n, uv, _ = tl.arrays(o); bpy.data.objects.remove(o); name = mat.name.split(".")[0]
             if name in ("sawu", "bossu", "slabu"): f = name[:-1]; ax = np.abs(n).argmax(1); uv = np.where((ax == 0)[:, None], p[:, 1:], np.where((ax == 1)[:, None], p[:, [0, 2]], p[:, :2])) + R_.integers(0, 40, 2) * .37; emit(f, p, n, uv, np.repeat(tone(f)[None], len(p), 0))
             else: emit(name, p, n, uv, np.ones((len(p), 3)))
