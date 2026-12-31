@@ -72,8 +72,9 @@ def mesh(name, v, f, uv, tint, coat, mat):
 
 def town():
     """Houses, stalls and streets, unshaded: here the light is real."""
-    C.GRID = C.ground(); C.city(); V, Q, UV, K, M = (np.concatenate(a) for a in (C.S.V, C.S.Q, C.S.UV, C.S.C, C.S.M)); X, Z, k = C.GRID; H = C.H; sel = k > .02; g = np.stack([X, H, Z], -1).reshape(-1, 3); i = np.arange(X.size).reshape(X.shape)[:-1, :-1]; w = X.shape[1]
-    cell = (sel[:-1, :-1] | sel[1:, :-1] | sel[:-1, 1:] | sel[1:, 1:]) & ~((np.abs(X[:-1, :-1]) < 66) & (Z[:-1, :-1] < 105.5)); i = i[cell]; gq = np.stack([i, i + 1, i + w + 1, i + w], 1); gc = np.outer(np.exp(.12 * tl.fbm(g[:, 0] / 19, g[:, 2] / 19, 3, 61)), [.44, .385, .305]); out = []; mats = materials()
+    C.GRID = C.ground(); C.city(); V, Q, UV, K, M = (np.concatenate(a) for a in (C.S.V, C.S.Q, C.S.UV, C.S.C, C.S.M)); X, Z, k = C.GRID; H = C.H; k = k.copy(); at = (np.abs(X) < 66) & (Z == 104); k[at] = np.roll(k, -1, 1)[at]; sel = k > .02; g = np.stack([X, H, Z], -1).reshape(-1, 3); i = np.arange(X.size).reshape(X.shape)[:-1, :-1]; w = X.shape[1]
+    cell = (sel[:-1, :-1] | sel[1:, :-1] | sel[:-1, 1:] | sel[1:, 1:]) & ~((np.abs(X[:-1, :-1]) < 66) & (Z[:-1, :-1] < 103.5));  # the street runs in under the gate to the paving at 104
+    i = i[cell]; gq = np.stack([i, i + 1, i + w + 1, i + w], 1); gc = np.outer(np.exp(.12 * tl.fbm(g[:, 0] / 19, g[:, 2] / 19, 3, 61)), [.44, .385, .305]); out = []; mats = materials()
     for m, name in enumerate(C.NAMES[:5]): a, inv = np.unique(Q[M == m], return_inverse=True); out.append(bpy.data.objects.new(f"city_{name}", mesh(f"city_{name}", V[a], inv.reshape(-1, 4), UV[a], K[a, :3], K[a, 3], mats[m])))
     a, inv = np.unique(gq, return_inverse=True); me = mesh("city_ground", g[a], inv.reshape(-1, 4), g[a][:, [0, 2]], gc[a], k.ravel()[a], mats[5]); me.shade_smooth(); out.append(bpy.data.objects.new("city_ground", me)); return out
 
@@ -142,7 +143,7 @@ def folk(seed=7):
 def settle():
     """Make room on the rendered hill: the land sinks under the streets, and trees, stones and the old scattered houses there go. Called by render_world.py."""
     d = json.loads((OUT / "city.json").read_text())["ground"]; cover = np.frombuffer((OUT / "city.bin").read_bytes(), np.uint8, d["nx"] * d["nz"], d["cover"]).reshape(d["nx"], d["nz"]) / 255
-    def under(p): i = np.round((p[:, 0] - d["x"]) / d["step"]).astype(int); k = np.round((-p[:, 1] - d["z"]) / d["step"]).astype(int); ok = (i >= 0) & (k >= 0) & (i < d["nx"]) & (k < d["nz"]); c = np.zeros(len(p)); c[ok] = cover[i[ok], k[ok]]; return np.where((-p[:, 1] > 107) | (p[:, 0] < -66), c, 0)
+    def under(p): i = np.round((p[:, 0] - d["x"]) / d["step"]).astype(int); k = np.round((-p[:, 1] - d["z"]) / d["step"]).astype(int); ok = (i >= 0) & (k >= 0) & (i < d["nx"]) & (k < d["nz"]); c = np.zeros(len(p)); c[ok] = cover[i[ok], k[ok]]; return np.where((-p[:, 1] > 105) | (p[:, 0] < -66), c, 0)
     gone = {}
     for o in [o for o in bpy.data.objects if o.get("component") == "env.moriah" and o.type == "MESH"]:
         me = o.data; p = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", p); p = p.reshape(-1, 3); k = under(p)
