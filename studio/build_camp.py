@@ -3,6 +3,7 @@
   python build_camp.py          simulate everything (six tents, twelve standards) and save
   python build_camp.py test     six tents, the goods and two standards in work/camp_test.blend, for looking at
   python build_camp.py place    no simulation: pitch the tents of work/camp_test.blend and save them without standards
+  python build_camp.py standards    only the twelve standards, saved as a part of their own: work/assets/standards.blend
 
 Six tents are simulated once and then shared by all 433 places of the measured model. Form after the black tents of the
 Bedouin: strips sewn side by side, a low roof on rows of poles, side cloths pinned to the roof edge with wooden pins and
@@ -228,6 +229,17 @@ def place_only():
     core.save_asset("camp", objs, [("tab.camp", "tent")], "Interim. Tents at the 433 places of the measured model, which is a sample and not a census. Six forms, after the black goat hair tents of the Bedouin; Numbers says nothing about the form of the tents. Household goods are an inference, kept few. The twelve standards are not in this file yet.")
 
 
+def banners(mats, webs=None):
+    """The twelve standards at the places of the measured model."""
+    objs, off, seed, light = [], [0, -78, 78], 300, []
+    for side, c in (("east", "purple"), ("south", "scarlet"), ("west", "blue"), ("north", "tachash")):
+        for i in range(3):
+            o = off[i]; cx, cz = dict(east=(o, 158), west=(o, -158), south=(-128, o), north=(128, o))[side]; fx, fz = dict(east=(cx, 128), west=(cx, -128), south=(-98, cz), north=(98, cz))[side]; seed += 7; objs += standard((fx, -fz, 1.4 if i == 0 else 1.0, c), mats, seed, light); print(f"[camp] standard {side} {i + 1}", flush=True)
+    if webs is None: [bpy.data.objects.remove(o) for o in light]
+    else: webs += light
+    return objs
+
+
 def main():
     test = "test" in sys.argv; core.reset(); core_goat = MAPS("goatHair"); mats = dict(goat=C.fabric("camp_goat_hair", core_goat, (2.46, 2.46), lib="tent", sheen=.09, sheen_rough=.35, normal=2.3, patchy=.4, rand=.45, tint=(.86, .74, .64), detail=[(9, .22, .02), (2, .14, .06)], spec=.2, dust=(.27, .195, .125)),
         yarn=C.simple("camp_yarn", (.06, .045, .034), .95, vary=.5, bump=(40, .4), lib="tent"), wood=C.simple("camp_wood", (.20, .125, .07), .8, bump=(14, .5), vary=.35, lib="acacia"), rope=C.simple("camp_rope", (.33, .25, .155), .9, bump=(60, .5), vary=.4, lib="linen"), stone=C.simple("camp_stone", (.20, .155, .115), .94, bump=(11, .8), vary=.45, lib="stoneDark", wear_dust=True), fibre=C.simple("camp_fibre", (.06, .045, .033), .6, vary=.6, lib="tent"), clay=C.simple("camp_clay", (.27, .150, .092), .9, bump=(16, .35), vary=.38, lib="earth", wear_dust=True), ash=C.simple("camp_ash", (.12, .11, .10), 1.0, bump=(18, .6), vary=.7, lib="ash"),
@@ -235,6 +247,8 @@ def main():
         band=C.fabric("camp_band", MAPS("linen"), (1.22, 1.22), lib="linen", tint=(.86, .82, .74), translucent=.25, sheen=.1), thread=C.simple("camp_thread", (.50, .42, .30), .9, vary=.2, lib="linen"))
     dye = dict(purple=(.125, .030, .070), scarlet=(.30, .045, .030), blue=(.045, .075, .175), tachash=(.16, .18, .19))
     for k, c in dye.items(): mats[k] = C.fabric("camp_" + k, MAPS("linen"), (1.22, 1.22), lib=k, mono=(tuple(v * .55 for v in c), tuple(v * 1.35 for v in c), .45, .85), translucent=.28, sheen=.12, patchy=.22, detail=[(4, .1, .03)])
+    if "standards" in sys.argv:
+        objs, webs = banners(mats), []; core.save_asset("standards", objs, [("tab.standards", "pole"), ("tab.standards", "banner")], "The twelve standards: plain dyed cloth with undyed woven bands, blown by the wind. Scripture gives no colours and no emblems (Numbers 2:2 only names them)."); return
     kinds = range(6) if not test else [int(a) for a in sys.argv[2:]] or range(6); T_ = {k: tent(k, mats, 60 + k * 13) for k in kinds}; G_ = {k: goods(k, mats, 200 + k) for k in range(5)}
     if test:
         for j, k in enumerate(kinds):
@@ -250,10 +264,7 @@ def main():
         if rg.random() < .55:  # goods before the open front, if the ground is free
             g = int(rg.integers(0, 5)); q = mw @ Vector((rg.uniform(-1.5, .5), -KINDS[k]["D"] / 2 - rg.uniform(1.9, 2.6), 0)); b = corners(q.x, q.y, a, 2.3, 1.2)
             if all(not clash(b, box[j]) for j in range(len(box)) if j != i and abs(box[j][0][0] - q.x) < 14 and abs(box[j][0][1] - q.y) < 14): m2 = Matrix.Translation(q) @ Matrix.Rotation(a + rg.uniform(-.5, .5), 4, "Z") @ Matrix.Scale(.9, 4); [place(o, m2, "tab.camp", "goods", objs) for o in G_[g][0]]; place(G_[g][1], m2, "tab.camp", "goods", webs)
-    std = []; off = [0, -78, 78]; seed = 300
-    for side, c in (("east", "purple"), ("south", "scarlet"), ("west", "blue"), ("north", "tachash")):
-        for i in range(3):
-            o = off[i]; cx, cz = dict(east=(o, 158), west=(o, -158), south=(-128, o), north=(128, o))[side]; fx, fz = dict(east=(cx, 128), west=(cx, -128), south=(-98, cz), north=(98, cz))[side]; seed += 7; objs += standard((fx, -fz, 1.4 if i == 0 else 1.0, c), mats, seed, webs)
+    objs += banners(mats, webs)
     bpy.context.view_layer.update(); C.name_web(webs); C.export_web("camp", webs); [bpy.data.objects.remove(o) for o in webs]
     core.save_asset("camp", objs, [("tab.camp", "tent"), ("tab.standards", "pole"), ("tab.standards", "banner")], "Tents at the 433 places of the measured model, which is a sample and not a census. Six forms, after the black goat hair tents of the Bedouin; Numbers says nothing about the form of the tents. Household goods are an inference, kept few. The standards are plain dyed cloth with undyed woven bands: Scripture gives no colours and no emblems.")
 
