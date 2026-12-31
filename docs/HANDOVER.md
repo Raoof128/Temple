@@ -47,24 +47,24 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Ark cherubim | The faces are sharp now. Hands and sides not seen from close by | `studio/notes/figures.md` |
 | Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
 | High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
-| The nine people of the game | All nine saved, and in the browser model. The rendered viewpoints do not show them yet, apart from the woman of the mirrors with her old eyes | `studio/notes/people.md` |
+| The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
 | The living city | A street with houses, stalls and a walking crowd, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
-| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. No dusk or night yet | below |
+| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. The 14 that show people were rendered again with the finished ones. No dusk or night yet | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
-1. Render the viewpoints where the nine people stand (`src/game/cast.json`), then publish them. In the same go, the views that show the high priest: t-laver, t-side, t-open, t-altar, t-air, s-steps, s-sea, s-porch, s-hall, s-open, s-air. Copy them into `studio/work/pano` before `publish_panos.py`, which lists only what is in the folder it is given.
-2. Bring more life into the city: animals, water carriers, children, more faces (`studio/notes/city.md`). Then the desert camp in the same way.
-3. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
-4. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
-5. Play both chapters by hand, on a computer and on a phone.
-6. Ask someone who did not build it for a hard review of the look.
+1. Bring more life into the city: animals, water carriers, children, more faces (`studio/notes/city.md`). Then the desert camp in the same way.
+2. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
+3. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
+4. Play both chapters by hand, on a computer and on a phone.
+5. Ask someone who did not build it for a hard review of the look.
 
 ## What we learned the hard way
 
 - **Memory runs out before time does.** With 16 GB, several Blender jobs at once were killed four times. `core.py` waits for free memory on Linux and lets one render run at a time. On a Mac, start every heavy job through `studio/tools/guard.py`, which stops it before the computer chokes, and render viewpoints with `--lean`. With both, all 20 viewpoints fit in 8 GB.
+- **A process that has built the full scene keeps its memory.** Building takes about 2 GB, but rendering in the same process went past 7. `render_all.sh` now builds and thins the scene once, saves it, and opens it in a new process for every strip and every pose. The busiest views still peak at 7.6 GB for a second: use `GB=7.8` for `s-steps` and quit other apps.
 - **Other apps cost more than heat.** The same speed test on the M2 ended at 0.69 million samples a second with a large app open in the background, and at 1.54 million after it was closed.
 - **A small test took 50 seconds** at 800 x 500 and 16 samples, on four shared processor cores. By that measure 20 panoramas at 4096 x 2048 and 32 samples need roughly 12 hours there. This is an estimate, not a measurement.
 - **Path guiding does not run on a graphics card.** Dark gold rooms may need more samples there.

@@ -50,4 +50,4 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 
 ## What to do next
 
-The full list is in `docs/HANDOVER.md`. In short: render the viewpoints where the nine people and the high priest stand, then bring more life into the city.
+The full list is in `docs/HANDOVER.md`. In short: bring more life into the city, render dusk and night, and play both chapters by hand.
