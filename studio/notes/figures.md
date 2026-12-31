@@ -9,7 +9,7 @@ State on 2026-12-31. The ark cherubim and the great cherubim exist as assets and
 | `cherub_ark_tab` | `tab.ark` part `cherub` | Saved. The face is sharp now (fault 1). Web copy seen in the browser. |
 | `cherub_ark_tmp` | `tmp.ark` part `cherub` | Same figures, placed in the Temple. Seen in `s-debir` and in the browser. |
 | `cherubim_debir` | `tmp.cherubim` part `cherub` | Saved and rendered, alone and in `s-debir`. Exactly ten cubits high and ten from tip to tip. The saved copy is slimmed to 454,000 points a figure for a computer with 8 GB; `build` makes the full one again in 15 seconds from the simulation. |
-| `priest_tab`, `priest_tmp` | every part of `tab.priest`, `tmp.priest` | Saved: both layers of cloth simulated, face, eyes, hands, breastpiece, hem and back looked at in test renders. The files are older than the eye fix of 2026-12-31 (the cornea faced inwards): run `build` and `web` again. |
+| `priest_tab`, `priest_tmp` | every part of `tab.priest`, `tmp.priest` | Saved: both layers of cloth simulated, face, eyes, hands, breastpiece, hem and back looked at in test renders. Built again with the eye fix of 2026-12-31. The viewpoints that show him are older. |
 
 ## Sizes, in cubits
 
