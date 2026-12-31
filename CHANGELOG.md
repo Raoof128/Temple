@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+- Raouf: The gate of the court is new by day at 8192 x 4096. The twelve standards of the camp are cloth in the wind, not flat boards, and Porter is finer in all three poses.
+- Raouf: Bushes and trees were drawn as whole cards on black ground in the rendered views under the open sky, because the plant files point at pictures without transparency. `fetch.py` now brings the masks and `terrain_lib.cut_out()` uses them. Views rendered before this still show dark bushes and are being replaced one by one.
+- Raouf: The trodden path no longer stops at a line where the court's ground meets the land.
 - Raouf: The open Temple view looks over the city too, by day, dusk and night, at 8192 x 4096. A gap in the ground under the gate was found while checking, and closed.
 - Raouf: `render_world.py --box` renders one small part of a finished picture again, so a local flaw no longer costs a full render.
 - Raouf: The view above the court looks over a living Jerusalem, by day, dusk and night: 160 footprints, about 490 people and animals, neighbours on the roofs, lamps after sunset. A reconstruction, as the page says. See `studio/notes/city-from-above.md`.

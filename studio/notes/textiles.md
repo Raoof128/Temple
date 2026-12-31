@@ -12,7 +12,7 @@ State when the first machine was packed up. All paths are relative to the reposi
 | `court_hangings` | Saved and usable, whole court. Only the south-east corner was looked at closely, and only in quick previews | five hangings of `tab.court`, `screen` of `tab.gate`, `cord` and `pin` of `tab.pins` | 50,336 of 70,000 |
 | `camp` | Interim. Tents and household goods only. No standards. The page has its own light copy with standards, see `camp.md` | `tent` of `tab.camp` only | in `public/assets/camp` |
 
-The simple poles and banners of `tab.standards` stay visible until the full camp build has run.
+The twelve standards are a part of their own since 1 January 2027: `standards`, cloth blown by the wind, made with `python build_camp.py standards`. They take the place of the simple poles and banners in the rendered views.
 
 ## Rebuild commands
 
@@ -59,7 +59,7 @@ Court
 - Never seen in a path-traced picture. Light coming through the linen, the dust at the hem and the hook close-up are therefore not judged.
 
 Camp
-- No standards and no web copy yet.
+- No web copy of this part. The page has its own, see `camp.md`. The standards are the part `standards`; their cloth differs by up to 2.5 cubits from the flat stand-ins, because it blows.
 - Path-traced pictures of an earlier version showed goat hair that looked like felt, and clay that was too orange and clean. Both were changed (less sheen, a stronger weave, soot and dust on the pots and hearth stones), but the new version has not been looked at.
 - Only six tent forms exist, so repeats can be seen from above.
 - The flat ends of the rolled rugs and the smooth firewood are the weakest props up close.

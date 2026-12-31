@@ -63,6 +63,9 @@ removed exactly.
 
 ## Known faults
 
+- Mended on 1 January 2027, at the moment a view is put together (`mend()` in `render_world.py`), so the stored landscapes are unchanged: leaves and twigs were drawn as whole cards on black ground, because the glTF files point at JPG pictures without transparency. `fetch.py` now brings the masks and `terrain_lib.cut_out()` uses them, and lets light through the leaves. Pictures rendered before that day still show dark bushes. Fetch the plants again on a computer that has them without `*_alpha_1k.png`.
+- Mended in the same place: the trodden path stopped at a line where the fine ground round the court meets the land (`join_ground()` in `build_env_sinai.py`).
+
 - Memory. A Sinai view with the Tabernacle was killed at 4.8 GB, before the scene was cut from 3.0 to 2.0 million faces. A masonry
   view with `env_moriah` and the Temple was killed at 5.0 GB, after `env_moriah` had been cut. Memory use of Sinai since the cut is not known.
 - North and south walls are 72 cubits long, not 66, because their courses bond through the corner with the west wall. The

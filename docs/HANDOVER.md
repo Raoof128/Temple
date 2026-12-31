@@ -43,7 +43,7 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Bronze Sea, stands, pillars, wall carvings | Built, and seen in small panoramas | `studio/notes/bronze-and-reliefs.md` |
 | Stonework, Sinai, Jerusalem hills, skies | Built, and seen in small panoramas | `studio/notes/landscape.md` |
 | Gold, bronze, furniture, altars | Built. Gold stays gold in lamplight. Few pieces seen from close by | `studio/notes/materials-and-furniture.md` |
-| Veils, coverings, court hangings, camp | First versions. The standards stand in the living camp of the page, not yet in the rendered views | `studio/notes/textiles.md` |
+| Veils, coverings, court hangings, camp | First versions. The twelve cloth standards are in the views rendered since 1 January 2027 (`t-gate` by day first) | `studio/notes/textiles.md` |
 | Ark cherubim | The faces are sharp now. Hands and sides not seen from close by | `studio/notes/figures.md` |
 | Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
 | The city from above | Streets, houses and about 490 people and animals in the views `s-air` and `s-open`, by day, dusk and night, at 8192 x 4096. A reconstruction | `studio/notes/city-from-above.md` |
