@@ -28,33 +28,31 @@
   ]
  },
  "assets/cherub_ark_tab.blend": {
-  "bytes": 206705149,
-  "sha256": "66524871f013ee8dff9aa727e86ca5573599cf94eabb7541c2bafd57deda16e1",
+  "bytes": 99210043,
+  "sha256": "00046efc90eb7995976893c8b858c4b9d7a672825ab38abd8ca3460d8f186372",
   "parts": [
    "assets/cherub_ark_tab.blend.part01",
-   "assets/cherub_ark_tab.blend.part02",
-   "assets/cherub_ark_tab.blend.part03"
+   "assets/cherub_ark_tab.blend.part02"
   ]
  },
  "assets/cherub_ark_tab.json": {
-  "bytes": 334,
-  "sha256": "7f347ab62af94a118210e88dfaa0f9d3fe36fe9890871843176dda9d59ef9052",
+  "bytes": 346,
+  "sha256": "aa5e7bef938064b1f9674f3b24876e912ebc2b3842f9373866cced9cea8c430b",
   "parts": [
    "assets/cherub_ark_tab.json"
   ]
  },
  "assets/cherub_ark_tmp.blend": {
-  "bytes": 205727638,
-  "sha256": "08eeef4f10a75568b23a24a01a7e7b20108ecc81844709564a97f348a54a8248",
+  "bytes": 99118407,
+  "sha256": "c8a04ae23190a4bfa144acfeafa50109208915136bce69a7a6bf555c4dfa3ed5",
   "parts": [
    "assets/cherub_ark_tmp.blend.part01",
-   "assets/cherub_ark_tmp.blend.part02",
-   "assets/cherub_ark_tmp.blend.part03"
+   "assets/cherub_ark_tmp.blend.part02"
   ]
  },
  "assets/cherub_ark_tmp.json": {
-  "bytes": 334,
-  "sha256": "16da5b26226b568abf5321c8c0a6730eb3643bff81c6907ab004d2430f6bd2ea",
+  "bytes": 346,
+  "sha256": "a99c046a37392ae0ab34fb78aa4983e98744749a11d3e1332e92aa6b477c99c9",
   "parts": [
    "assets/cherub_ark_tmp.json"
   ]
