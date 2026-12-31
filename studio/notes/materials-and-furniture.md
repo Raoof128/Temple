@@ -42,9 +42,12 @@ Pictures are in `studio/notes/renders`: `materials_sun.jpg`, `lampstand_1.jpg`, 
 
 ## Known faults
 
-1. Gold looks like copper in the lamplit test room (`lampstand_2_too_red.jpg`). The flames are set to 1900 K and light bounces between gold walls. A white balance of 3000 K was set and did not cure it. Try whiter lamp light, about 2400 to 2700 K, before changing the gold.
-2. In the same picture the lamp flames look like small white cylinders, and a dark line crosses the bowl of each lamp.
-3. The fire has never been rendered. `studio/work/fire/tab.vdb` and `tmp.vdb` come from the small gas solver in `build_bronzework.py`, because the fluid module in this Blender package does not run. Check brightness and colour first.
+1. Settled on 2026-12-31: gold looked like copper in lamplight, because a flame of 1900 K holds almost no blue and gold takes away more at each bounce. The lamps now
+   burn at 2700 K (a cheat, stated in `sky.py`) and the camera is balanced for 3000 K with a tint of -40. The Temple's rooms are gold all round, floor included, so their
+   lamps burn at 4200 K (`LAMP_TEMPLE`) and the camera stands at 3600 K and -50 (`WHITE` in `render_world.py`). Measured in the hall: hue 26 before, 37 after. Pure gold
+   is 38, copper 17. Lamps of 2700 K with a camera at 2200 K gave the same gold, but turned daylight at the doors teal.
+2. Settled: the dark line across each lamp bowl was the oil cutting through the wall. The flames are hotter and less strong than before.
+3. The altar fire was rendered in small panoramas and reads well. It has not been seen from close by.
 4. `bronzework.blend` stores the full path of the two fire files. Rebuild it on a new computer, or the fire will be missing.
 5. `check_assets.py` says that nothing is named `flame` in the two altars. The flames there are volumes, and the check looks only at meshes. The browser copy has simple flame meshes, which look like flat cones up close.
 6. The fire on the great altar is smaller than the marker logs. This is deliberate: about 9.5 by 9 cubits.

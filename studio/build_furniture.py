@@ -183,7 +183,10 @@ def lamp():
     def pinch(a, z, r):
         f = np.cos(a + pi / 2); s = smoothstep(f, .72, 1.); k = smoothstep(z, .010, .05); side = smoothstep(f, .35, .80) * (1 - s); return r * (1 + .62 * s * k - .13 * side * k), z + .014 * k * smoothstep(f, .2, .8) + .006 * k * side
     prof = [(0, 0), (.062, 0), (.074, .004), (.092, .018), (.112, .038), (.124, .056), (.129, .066), (.1275, .0695), (.1235, .066), (.114, .046), (.092, .026), (.06, .013), (0, .011)]; body = P.lathe(prof, 72, wob=pinch, name="lamp")
-    oilv = P.lathe([(0, .0405), (.105, .0405), (.1075, .0418)], 72, wob=lambda a, z, r: (pinch(a, .06 + 0 * z, r)[0] * np.where(np.cos(a + pi / 2) > .8, .90, .985), z), name="oil")
+    def inside(a):
+        """Radius of the bowl's inner wall at the height of the oil. The spout lifts the wall, so oil cut to the unlifted bowl came out through it as a dark line."""
+        z = np.linspace(.013, .066, 200); r = np.interp(z, (.013, .026, .046, .066), (.06, .092, .114, .1235)); q = [pinch(t, z, r) for t in np.atleast_1d(a).ravel()]; return np.array([np.interp(.0405, h, w) for w, h in q]).reshape(np.shape(a))
+    oilv = P.lathe([(0, .0405), (.105, .0405), (.1075, .0418)], 72, wob=lambda a, z, r: (r / .105 * inside(a) * .985, z), name="oil")
     w = P.spline([(.01, .02, .038), (.004, -.06, .036), (.0, -.13, .046), (.0, -.178, .066), (.001, -.196, .083)], 24); s = np.linspace(0, 1, 25); wick = P.tube(w, .0085, 12, prof=lambda a, q, r: r * (1 + .18 * np.cos(3 * a + q * 160)), name="wick")
     return body, oilv, wick
 
@@ -287,15 +290,15 @@ VIEWS = {"ark": [((2.6, 2.6, 3.6), (0, .8, 0), 50), ((1.75, 1.15, 1.75), (1.05, 
 
 def interior(light="lamp"):
     """Dim gold-lined room so the metal has something true to reflect."""
-    import materials as M
+    import materials as M, sky
     s = bpy.context.scene; w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[1].default_value = 0
     for (x, y, rz) in ((0, 5, 0), (5, 0, pi / 2), (-5, 0, pi / 2)): o = P.box(10, .1, 10, .01); o.data.materials.append(M.get("goldWall")); P.move(o, x, y, 5, rz=rz)
     for z, m in ((-.05, "stoneDark"), (10, "linen")): o = P.box(14, 14, .1); o.data.materials.append(M.get(m)); P.move(o, z=z)
     cur = P.box(10, .05, 10); cur.data.materials.append(M.get("linen")); P.move(cur, 0, -6, 5)
     def lampl(x, y, z, e, soft, T):
         l = bpy.data.lights.new("l", "POINT"); l.energy = e; l.shadow_soft_size = soft; l.use_nodes = True; b = l.node_tree.nodes.new("ShaderNodeBlackbody"); b.inputs[0].default_value = T; l.node_tree.links.new(b.outputs[0], l.node_tree.nodes["Emission"].inputs[0]); o = P.link(bpy.data.objects.new("l", l)); o.location = (x, y, z)
-    for i in range(7): lampl(-3.6, -2.6 + i * .45, 3.1, 14, .035, 1900)
-    a = bpy.data.lights.new("door", "AREA"); a.size = 3; a.size_y = 5; a.shape = "RECTANGLE"; a.energy = 60; a.color = (.75, .85, 1.); o = P.link(bpy.data.objects.new("door", a)); o.location = (2.5, -5.6, 4); o.rotation_euler = (pi / 2, 0, .25); s.view_settings.exposure = 1.1; s.view_settings.use_white_balance = True; s.view_settings.white_balance_temperature = 3000
+    for i in range(7): lampl(-3.6, -2.6 + i * .45, 3.1, 14, .035, sky.LAMP)
+    a = bpy.data.lights.new("door", "AREA"); a.size = 3; a.size_y = 5; a.shape = "RECTANGLE"; a.energy = 60; a.color = (.75, .85, 1.); o = P.link(bpy.data.objects.new("door", a)); o.location = (2.5, -5.6, 4); o.rotation_euler = (pi / 2, 0, .25); s.view_settings.exposure = 1.1; s.view_settings.use_white_balance = True; s.view_settings.white_balance_temperature, s.view_settings.white_balance_tint = sky.BALANCE
 
 AT = {"ark": (-3.0, 1.6), "lampstand": (.45, 2.2), "table": (3.3, 1.2), "incense": (.5, -1.0)}  # all four share one room, so one scene serves every view
 def shot(names, spp=32, w=800, h=540):

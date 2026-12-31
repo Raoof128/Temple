@@ -6,10 +6,10 @@
 """
 import math, sys
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-import bpy, bmesh, core, materials, prop_lib as P
+import bpy, bmesh, core, materials, prop_lib as P, sky
 from mathutils import Vector
 
-FLAME = 1900
+FLAME = sky.LAMP
 
 
 def station(name, x, y=0., z=0.):
@@ -45,7 +45,7 @@ def stage(light, names):
             for x, y, z in ((-mid - 1.5 + i * (wide + .8) / 6, -3.1 - .25 * math.cos(i), 2.3 + .12 * math.sin(i * 2)),):
                 l = bpy.data.lights.new("flame", "POINT"); l.shadow_soft_size = .035; l.energy = 9; l.use_nodes = True; e = l.node_tree.nodes["Emission"]; b = l.node_tree.nodes.new("ShaderNodeBlackbody"); b.inputs[0].default_value = FLAME; l.node_tree.links.new(b.outputs[0], e.inputs[0])
                 o = bpy.data.objects.new("flame", l); o.location = (x, y, z); s.collection.objects.link(o)
-        s.view_settings.exposure = 1.4; s.view_settings.use_white_balance = True; s.view_settings.white_balance_temperature = 2900
+        s.view_settings.exposure = 1.4; s.view_settings.use_white_balance = True; s.view_settings.white_balance_temperature, s.view_settings.white_balance_tint = sky.BALANCE
     c = bpy.data.cameras.new("c"); o = bpy.data.objects.new("c", c); s.collection.objects.link(o); s.camera = o; c.lens = 50; c.clip_start = .02
     d = max(wide * 1.45, 4.2); o.location = (.0, -d, 1.55 + d * .06); o.rotation_euler = (Vector((0, 0, 1.4 if two else .68)) - o.location).to_track_quat("-Z", "Y").to_euler()
     return s

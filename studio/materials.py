@@ -128,6 +128,10 @@ class G:
     def bevel(s, r, samples=3):
         if "bevel" not in s.c: s.c["bevel"] = s.node("Bevel", {"Radius": r}, samples=samples)
         return s.c["bevel"]
+    def fine(s):
+        """1 on objects marked `o["fine"] = 1.`: figures and other work far smaller than the furniture. 0 on everything else."""
+        if "fine" not in s.c: s.c["fine"] = s.node("Attribute", (), "Fac", attribute_name="fine", attribute_type="OBJECT")
+        return s.c["fine"]
     def edge(s, gain=6.):
         """0 on flats, 1 on a hard edge, read from how far the Bevel node turns the normal."""
         return s.m("MULTIPLY", 1 - s.v("DOT_PRODUCT", s.bevel(.01), s.node("NewGeometry", (), "Normal")), gain, clamp=True)
@@ -188,7 +192,8 @@ def _smear(g, id, vec):
 
 @makes("goldWall")
 def gold_wall(name):
-    g = G(name); c = g.cells(1.75, 1.3, .35, .12, 5.); uv = g.uv(); off = c["r3"](1.)
+    g = G(name); g.c["uv"] = g.v("ADD", g.uv(), g.xyz(g.m("FLOOR", g.rnd() * 40.) * 1.5, g.rnd() * 31.))  # no two boards alike; whole boards along u, so their joints stay put
+    c = g.cells(1.75, 1.3, .35, .12, 5.); uv = g.uv(); off = c["r3"](1.)
     # thin sheet dressed down over boards: slack between the nails, never a hammered pattern
     slack = g.step(c["d"], 0., .45); warp = (g.noise(uv, .85, 1.5, .45, w=c["r"](2.) * 40) - .5) * .062 * slack + (g.noise(uv, 3.1, 1., w=c["r"](3.) * 40) - .5) * .006
     board = g.m("ABSOLUTE", g.m("FRACT", c["u"] / 1.5) - .5); board = g.step(board, .5, .488) * -.0016  # joints of the boards print through
@@ -216,11 +221,12 @@ def fine_metal(name):
     o = g.v("SCALE", g.xyz(g.rnd() * 7.3, g.rnd() * 3.1), scale=1.); uv = g.uv(); p = g.v("ADD", g.pos(), o)
     if name == "goldRelief": h = (g.noise(p, 5., 2.) - .5) * .0022 + g.img(LIB / "planish.png", g.tile(.55, off=o), interp="Cubic") * .00016
     else: h = (g.noise(p, 2.2, 1.5) - .5) * .0045 + g.img(LIB / "planish.png", g.tile(.8, off=o), interp="Cubic") * .00022
-    bev = g.bevel(.009); n = g.bump(h, g.add_n(bev, g.nmap(scan(id, "nor"), g.tile(S2C[id], off=o), .3)))
+    bev = g.bevel(.009 - g.fine() * .0082)  # rounding of .009 is wider than an eyelid on a figure one cubit tall, and melted the cherubim's faces
+    n = g.bump(h * (1 - g.fine() * .75), g.add_n(bev, g.nmap(scan(id, "nor"), g.tile(S2C[id], off=o), .3)))
     ao = g.node("AmbientOcclusion", {"Distance": .09}, "AO", samples=3, only_local=False); recess = g.step(ao, .62, .12)
     scr = g.img(LIB / "scratch.png", g.tile(1.6, off=o)); edgem = g.edge(5.)
     dust = g.m("MULTIPLY", recess, .35 + g.noise(p, 9., 4.) * .7, clamp=True) * (.75 if name == "goldRelief" else .55)
-    rough = (.17 if name != "goldRelief" else .2) + _smear(g, id, g.tile(S2C[id], off=o)) * .5 + (g.noise(p, 3.7, 4., .6) - .5) * .12 + scr * .10 + dust * .3 - edgem * .05
+    rough = (.17 if name != "goldRelief" else .2) + _smear(g, id, g.tile(S2C[id], off=o)) * .5 + (g.noise(p, 3.7, 4., .6) - .5) * .12 + scr * .10 + dust * .3 - edgem * .05 + g.fine() * .07
     deep = (.55, .52, .47) if name == "silver" else (.74, .43, .155)
     col = g.mix(g.mix(base, deep, recess * .75 + (g.noise(p, 1.7, 3.) - .5) * .25), DUST if name != "silver" else (.05, .045, .04), dust * .6)
     return g.done(g.bsdf(Base_Color=col, Metallic=1 - dust * .55, Roughness=g.lin(rough, .1, .65, .1, .65), Specular_Tint=edge, Normal=n))
@@ -410,7 +416,8 @@ def ember(name):
     hot = g.m("ADD", g.step(crack, .16, .0) * .5 - .32, (w - .5) * 2.0 + q, clamp=True); up = g.sep(g.node("NewGeometry", (), "Normal"))[2]
     ashy = g.step(up * .35 + g.noise(p, 15., 5., .7) - hot * .3, .55, .8); col = g.mix((.012, .011, .010), (.42, .40, .38), ashy * .9)
     s = g.bsdf(Base_Color=col, Roughness=.9, Normal=g.bump(g.step(crack, .06, .0) * -.012 + g.noise(p, 30., 5., .7) * .008))
-    e = _heat(g, 780. + hot * 520., g.m("POWER", hot, 2.6) * 14. * (1 - ashy * .75)); return g.done(g.node("AddShader", [s, e]))
+    # below about 1000 K the light is pure red, which film turns pink
+    e = _heat(g, 1120. + hot * 480., g.m("POWER", hot, 2.6) * 9. * (1 - ashy * .75)); return g.done(g.node("AddShader", [s, e]))
 
 @makes("ash")
 def ash(name):
@@ -425,8 +432,8 @@ def flame(name):
     z = g.mixf(g.sep(g.node("TexCoord", (), "Generated"))[2], R, has); q = g.mixf(.6, Q, has); face = g.node("LayerWeight", {"Blend": .5}, "Facing")
     soft = g.m("POWER", g.m("SUBTRACT", 1., face, clamp=True), 1.6); body = g.step(z, .0, .22) * g.step(z, 1.02, .72)
     p = g.v("ADD", g.v("MULTIPLY", g.pos(), (1., 1., .45)), g.xyz(g.rnd() * 40)); torn = g.step(g.noise(p, 5., 4., .6) + (1 - z) * .55 - .1, .38, .62)
-    dens = g.m("MULTIPLY", soft * body, g.mixf(1., torn, g.step(z, .1, .6)), clamp=True); T = 1980. - g.m("POWER", z, 1.5) * 430. + (q - .6) * 300. - face * 160.
-    e = g.node("AddShader", [_heat(g, T, 9. * (.35 + q)), g.node("BsdfTransparent")]); return g.done(g.node("MixShader", [dens, g.node("BsdfTransparent"), e]))
+    dens = g.m("MULTIPLY", soft * body, g.mixf(1., torn, g.step(z, .1, .6)), clamp=True); T = 2250. - g.m("POWER", z, 1.5) * 430. + (q - .6) * 300. - face * 260.
+    e = g.node("AddShader", [_heat(g, T, 2.6 * (.35 + q)), g.node("BsdfTransparent")]); return g.done(g.node("MixShader", [dens, g.node("BsdfTransparent"), e]))
 
 @makes("water")
 def water(name):

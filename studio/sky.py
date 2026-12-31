@@ -11,9 +11,10 @@ Light levels are the photographed ones: the sky images are unclipped photographs
 back as a lamp of the same irradiance with the sun's true width (0.53 degrees). Sun directions follow src/app/world.js, so
 shadows fall as in the browser version; the sky image is bent smoothly in height so its sun sits exactly on the lamp.
 
-Two honest cheats, both needed because a camera cannot show them together otherwise:
+Three honest cheats, needed because a camera cannot show them together otherwise:
   * the oil lamps are about 600 times brighter relative to the sun than real ones, so the inside needs about +4.5 stops, not +14;
-  * moonlight is 1/50 of daylight here, not 1/400000. Use the exposures below and both read as they should.
+  * moonlight is 1/50 of daylight here, not 1/400000. Use the exposures below and both read as they should;
+  * the oil lamps burn at 2700 K, in the Temple at 4200 K, whiter than a real flame, so that gold still reads as gold after several bounces.
 
 Run `python sky.py` to rebuild the cached images and the web copies in public/assets.
 """
@@ -32,6 +33,9 @@ TIMES = {
     "night": dict(src="qwantani_moon_noon_puresky", stars="kloppenheim_02_puresky", dir=(58, 92, 40), bend=(), col=(.80, .88, 1.0), normal=None, fall=.8, cap=8, gain=0.02, dim=.55, exposure=2.1),
 }
 INSIDE = 4.4  # stops over the day setting for a gilded room lit by its lamps
+LAMP = 2700  # kelvin. A small oil flame is nearer 1900 to 2100, but that light holds almost no blue and gold walls then turn to copper (third cheat, above)
+LAMP_TEMPLE = 4200  # the Temple's rooms are gold all round, floor included, so light reddens far more on its way. At 2700 the camera had to be set so low that daylight at the doors turned teal
+BALANCE = (3000, -40)  # camera white balance and tint for lamp light. Measured: linen hue 40, gold wall hue 35 (pure gold 38, copper 17). Tint 0 gives copper, -60 turns linen olive
 VISIBLE = {"tabernacle": 60000 / 0.445, "temple": 24000 / 0.445}  # distance over which air hides 63% of a hill, in cubits
 
 
@@ -145,7 +149,7 @@ def apply(time="day", structure=None, clip=True):
 def grade(place="outside", time="day"):
     """Exposure plus the camera's white balance: inside, a photographer sets it part of the way towards lamp light."""
     v = bpy.context.scene.view_settings; v.exposure = exposure_for(place, time); v.use_white_balance = place == "inside"
-    if v.use_white_balance: v.white_balance_temperature, v.white_balance_tint = 3000, 5
+    if v.use_white_balance: v.white_balance_temperature, v.white_balance_tint = BALANCE
 
 
 def detach():
@@ -173,8 +177,8 @@ def flames(structure, component):
 
 
 def lamps(structure, lamp_watts=None, fire_watts=None):
-    """Oil lamps (1900 K) at each lampstand flame and the altar fire (2000 K). Returns the light objects."""
-    s = bpy.context.scene; tab = structure == "tabernacle"; warm = blackbody(1900); made = []
+    """Oil lamps (LAMP kelvin) at each lampstand flame and the altar fire (2000 K). Returns the light objects."""
+    s = bpy.context.scene; tab = structure == "tabernacle"; warm = blackbody(LAMP if tab else LAMP_TEMPLE); made = []
     def point(name, p, w, r, col):
         l = bpy.data.lights.new(name, "POINT"); l.energy = w; l.shadow_soft_size = r; l.color = col; o = bpy.data.objects.new(name, l); o.location = p; s.collection.objects.link(o); made.append(o)
     for p, h in flames(structure, "tab.lampstand" if tab else "tmp.lampstands"): point("oil_lamp", p - Vector((0, 0, h * .4)), lamp_watts or (3.2 if tab else 2.6), max(.035, h * .22), warm)
