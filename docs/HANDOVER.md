@@ -49,7 +49,7 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
 | The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
 | The living city | A street with houses, stalls, a walking crowd of fourteen different bodies, donkeys, sheep and goats, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
-| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. The 14 that show people were rendered again with the finished ones. No dusk or night yet | below |
+| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. The 14 that show people were rendered again with the finished ones. The 15 that see the sky also have dusk and night, with people in their resting pose only; the five closed rooms look the same at any hour | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
@@ -57,7 +57,7 @@ The published viewpoints are in `public/photo`. The first full test is `studio/n
 
 1. Bring the desert camp to life in the same way as the city (`studio/notes/city.md`): walking people and animals between the tents.
 2. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
-3. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
+3. Put the city into the rendered views from above (`s-air`, `s-open`): the hills round the Temple are still empty there.
 4. Play both chapters by hand, on a computer and on a phone.
 5. Ask someone who did not build it for a hard review of the look.
 
