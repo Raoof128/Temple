@@ -18,7 +18,29 @@ export function createSound(on = false) {
       for (const d of [-5, 0, 4]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(286, t); o.frequency.exponentialRampToValueAtTime(293.7, t + 0.07); o.detune.value = d; o.connect(f); o.start(); o.stop(t + 1.7); }
     },
   };
+  // A street heard from a little way off: a dozen voices with no words in them, and feet on grit.
+  let street = null;
+  function crowdLoop() {
+    const rate = 16000, secs = 14, n = rate * secs, b = ctx.createBuffer(2, n, rate), rnd = Math.random;
+    for (let v = 0; v < 13; v++) {
+      const base = v % 3 ? 95 + rnd() * 45 : 180 + rnd() * 60, pan = rnd(), loud = 0.25 + rnd() * 0.75, L = b.getChannelData(0), R = b.getChannelData(1); let i = Math.floor(rnd() * rate), ph = 0, a1 = 0, a2 = 0, b1 = 0, b2 = 0;
+      while (i < n) { // one breath of talk, then a pause
+        const words = 4 + Math.floor(rnd() * 9);
+        for (let w = 0; w < words && i < n; w++) {
+          const len = Math.floor(rate * (0.09 + rnd() * 0.13)), f1 = 320 + rnd() * 420, f2 = 900 + rnd() * 1100, p = base * (1.12 - (0.22 * w) / words) * (0.94 + rnd() * 0.12), r1 = Math.exp((-Math.PI * 110) / rate), r2 = Math.exp((-Math.PI * 170) / rate), c1 = 2 * r1 * Math.cos((2 * Math.PI * f1) / rate), c2 = 2 * r2 * Math.cos((2 * Math.PI * f2) / rate);
+          for (let k = 0; k < len && i < n; k++, i++) { ph += p / rate; let x = (rnd() - 0.5) * 0.08; if (ph > 1) { ph -= 1; x += 1; } const e = Math.sin((Math.PI * k) / len) ** 0.7, y = x * e + c1 * a1 - r1 * r1 * a2; a2 = a1; a1 = y; const z = x * e + c2 * b1 - r2 * r2 * b2; b2 = b1; b1 = z; const s = (y * 0.030 + z * 0.018) * loud; L[i] += s * (1 - pan); R[i] += s * pan; }
+        }
+        i += Math.floor(rate * (0.5 + rnd() * 2.6));
+      }
+    }
+    for (let s = 0; s < 75; s++) { const at = Math.floor(rnd() * (n - 2400)), g = 0.02 + rnd() * 0.05, ch = b.getChannelData(s % 2); let y = 0; for (let k = 0; k < 1900; k++) { y += 0.35 * ((rnd() - 0.5) * (rnd() > 0.6 ? 1.6 : 0.4) - y); ch[at + k] += y * g * Math.exp(-k / 420) * Math.min(1, k / 60); } }
+    return b;
+  }
   return {
+    street(v) {
+      if (!v || !enabled) { if (street) { const w = street; street = null; w.g.gain.setTargetAtTime(0, ctx.currentTime, 0.4); setTimeout(() => w.s.stop(), 2500); } return; }
+      try { start(); if (!ctx || street) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = crowdLoop(); s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(0.9, ctx.currentTime, 1.2); s.connect(filter('lowpass', 2600)).connect(g).connect(out); s.start(); street = { s, g }; } catch { /* sound is never needed */ }
+    },
     get on() { return enabled; },
     set(v) { enabled = v; if (v) { start(); this.wind(true); } else this.wind(false); },
     play(name) { if (!enabled) return; try { start(); if (ctx) sounds[name]?.(); } catch { /* sound is never needed */ } },
