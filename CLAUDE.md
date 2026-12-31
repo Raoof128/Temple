@@ -50,4 +50,4 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 
 ## What to do next
 
-The full list is in `docs/HANDOVER.md`. In short: put the city into the rendered views from above, and play both chapters by hand.
+The full list is in `docs/HANDOVER.md`. In short: render the remaining viewpoints at 8192 pixels, and play both chapters by hand.

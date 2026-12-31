@@ -11,6 +11,8 @@
 
 - Houses come from `build_city.py`, people and animals from the light copies in `public/assets/crowd`, dyes from the lists in `src/app/crowd.js`. So page and pictures show the same city, but not the same person in the same spot.
 - `render_world.py` loads the city only for the views in `CITY`. After the thinning it calls `settle()`: the hill sinks under the streets, and trees and stones there go. Before the thinning it has no effect, because `slim_asset.py` finds its stored copies by name, number of points and outer size only, and brings the untouched hill back.
+- The street runs in under the gate to the paving at 104 cubits. It once stopped at 106, and the thinned hill, whose triangles are larger, was pulled down with the street: a black gap showed in the gateway. Check the ground with rays in the thinned scene, not in the full part.
+- One small flaw needs no full render: `render_world.py ... --raw --box name:left,top,right,bottom` renders that part only, and `develop.py` and `develop.py --patch <view>-name~box` clean it and lay it over the finished picture. The gate took half a minute for each time of day.
 - `evening()` lights the street lamps and about half of the windows at dusk and at night.
 - People stand on some roofs, only where the floor is free for an arm's length all round.
 - `GROUND` was measured: it takes the red out of the street picture so that it meets the hill in the same colour.

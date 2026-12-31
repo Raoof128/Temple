@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Raouf: The open Temple view looks over the city too, by day, dusk and night, at 8192 x 4096. A gap in the ground under the gate was found while checking, and closed.
+- Raouf: `render_world.py --box` renders one small part of a finished picture again, so a local flaw no longer costs a full render.
 - Raouf: The view above the court looks over a living Jerusalem, by day, dusk and night: 160 footprints, about 490 people and animals, neighbours on the roofs, lamps after sunset. A reconstruction, as the page says. See `studio/notes/city-from-above.md`.
 - Raouf: Rendered views can be 8192 x 4096. The page shows the small picture first, then 4096, then the large one on computers with room for it. Phones stay with 4096. `tests/photo.test.js` checks the files.
 - Raouf: The desert camp is alive in the browser model: **Into the camp** beside the Tabernacle. All 433 tents with ways between them, hearths, twelve standards, people and flocks, by day, dusk and night. Built by `studio/build_camp_web.py`, checked by `tests/camp.test.js`.

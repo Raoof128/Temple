@@ -21,7 +21,7 @@ npm run build      # static site in dist/ (needs a web server; it will not open 
 
 ## Three ways to look
 
-- **Photoreal:** path-traced panoramas from fixed viewpoints, laid back over the measured model. They are renders, not photographs.
+- **Photoreal:** path-traced panoramas from fixed viewpoints, laid back over the measured model. The views above the Temple look over the living city. They are renders, not photographs.
 - **Model:** the live 3D model. Peel off the coverings, cut a section, change the time of day or the cubit length.
 - **Walk:** move through it yourself.
 

@@ -43,9 +43,10 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Bronze Sea, stands, pillars, wall carvings | Built, and seen in small panoramas | `studio/notes/bronze-and-reliefs.md` |
 | Stonework, Sinai, Jerusalem hills, skies | Built, and seen in small panoramas | `studio/notes/landscape.md` |
 | Gold, bronze, furniture, altars | Built. Gold stays gold in lamplight. Few pieces seen from close by | `studio/notes/materials-and-furniture.md` |
-| Veils, coverings, court hangings, camp | First versions. The camp has no standards yet | `studio/notes/textiles.md` |
+| Veils, coverings, court hangings, camp | First versions. The standards stand in the living camp of the page, not yet in the rendered views | `studio/notes/textiles.md` |
 | Ark cherubim | The faces are sharp now. Hands and sides not seen from close by | `studio/notes/figures.md` |
 | Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
+| The city from above | Streets, houses and about 490 people and animals in the views `s-air` and `s-open`, by day, dusk and night, at 8192 x 4096. A reconstruction | `studio/notes/city-from-above.md` |
 | High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
 | The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
 | The living city | A street with houses, stalls, a walking crowd of fourteen different bodies, donkeys, sheep and goats, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
@@ -57,7 +58,7 @@ The published viewpoints are in `public/photo`. The first full test is `studio/n
 ## Next steps, in order
 
 1. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
-2. Put the city into the rendered views from above (`s-air`, `s-open`): the hills round the Temple are still empty there.
+2. Render the other viewpoints at 8192 x 4096 too. `public/photo/large.json` lists the ones that are done. See `studio/notes/city-from-above.md` for the settings.
 3. Play both chapters by hand, on a computer and on a phone.
 4. Ask someone who did not build it for a hard review of the look.
 
