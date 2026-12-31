@@ -13,28 +13,57 @@ from mathutils import Vector
 ap = argparse.ArgumentParser(); ap.add_argument("structure"); ap.add_argument("what")
 ap.add_argument("--w", type=int, default=6144); ap.add_argument("--h", type=int); ap.add_argument("--spp", type=int, default=64); ap.add_argument("--noise", type=float, default=0.02)
 ap.add_argument("--time", default="day"); ap.add_argument("--out", default=str(core.WORK / "pano")); ap.add_argument("--removed", type=int); ap.add_argument("--no-guiding", action="store_true"); ap.add_argument("--no-assets", action="store_true"); ap.add_argument("--exposure", type=float, default=0); ap.add_argument("--no-poses", action="store_true"); ap.add_argument("--only-poses", action="store_true")
+ap.add_argument("--raw", action="store_true", help="store raw light, to be cleaned by develop.py, which needs less memory")
+ap.add_argument("--strip", type=int, help="with --raw: only this strip, so that each can have a process of its own")
+ap.add_argument("--seam", action="store_true", help="only a narrow strip across the join behind the viewer; develop.py lays it over the finished picture")
+ap.add_argument("--lod", type=int, default=0, help="with --lean: thin outdoor parts as if the picture were this wide")
+ap.add_argument("--lean", action="store_true", help="leave out the parts that cannot be seen from these stations, thin out what is far away, and load textures in tiles, to save memory")
 a = ap.parse_args(); out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 CAST = json.loads((core.ROOT.parent / "src/game/cast.json").read_text())[a.structure]
 S = json.loads((core.ROOT / "stations.json").read_text())[a.structure]; prefix = "tab." if a.structure == "tabernacle" else "tmp."
+# Parts outside the rooms. The sky still lights the scene, and the measured model still stands in for walls and coverings.
+OUTDOOR = {"tab.": {"env_sinai", "camp", "court_hangings", "bronzework"}, "tmp.": {"env_moriah", "sea", "stands", "bronzework"}}
+VEILED = {"tab.": ({"t-door", "t-holy"}, {"cherub_ark_tab"}), "tmp.": ({"s-porch", "s-hall", "s-mid", "s-inner"}, {"cherub_ark_tmp"})}  # stations from which the veil hides the Ark
+INDOOR = {"tab.": {"cherub_ark_tab"}, "tmp.": {"cherub_ark_tmp", "furniture_tmp", "reliefs", "veils"}}  # not seen from the court
+COVERED = {"tab.veil", "tab.ark", "tab.table", "tab.lampstand", "tab.incense", "tab.linen"}  # inside the tent: from the court the door screen and the covers hide them
+OUTER = {"tab.goat", "tab.ram", "tab.tachash"}  # covers above the linen: from inside they only keep the sun out, so the plain measured ones will do
+DRESS = {("tab.boards", "board"): "goldWall"}  # sheet gold nailed over wood (Exodus 26:29), where the measured model only says gold
+# The text names no lamp in the innermost room, and 1 Kings 8:12 speaks of thick darkness: with none, the picture is black. The only
+# light it lets us carry in is the high priest's censer of coals (Leviticus 16:12), so a faint one stands beside the viewer. Conjecture.
+WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight outweighs the lamps, so the camera is set between the two
+         **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
+THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
+CENSER = {"t-most": (1.0, (.9, -.5, -1.3)), "s-debir": (12.0, (3.5, 1.5, 7.0))}  # strength and place, measured from the camera. In the Temple it hangs high: held low, the Ark mirrored it as a white patch
 optional = lambda n: importlib.import_module(n) if (core.ROOT / f"{n}.py").exists() else None
 
 
-def assemble(removed):
-    core.reset(); mats, sky = optional("materials"), optional("sky")
+def assemble(removed, stations=()):
+    core.reset(); r = bpy.context.scene.render; r.use_texture_cache = r.use_auto_generate_texture_cache = a.lean  # loads only the tiles and sizes the picture needs
+    place = {s["place"] for s in S if s["id"] in stations} or {"inside"}; indoors = a.lean and place == {"inside"}; outdoors = a.lean and place == {"outside"} and not removed; unseen = set()
+    if indoors: unseen = OUTDOOR[prefix] | (VEILED[prefix][1] if stations and set(stations) <= VEILED[prefix][0] else set())
+    elif outdoors: unseen = INDOOR[prefix]
+    mats, sky = optional("materials"), optional("sky")
     get = mats.get if mats else core.plain_material
-    skip, names = set(), []
+    skip, names, hidden = set(), [], []
     for p in sorted(core.ASSETS.glob("*.json")) if not a.no_assets else []:
-        d = json.loads(p.read_text()); mine = [r for r in d["replaces"] if r[0].startswith(prefix)]
+        if p.stem in unseen: hidden.append(p.stem); skip |= {tuple(r) for r in json.loads(p.read_text())["replaces"]}; continue
+        d = json.loads(p.read_text()); mine = [r for r in d["replaces"] if r[0].startswith(prefix) and not (indoors and r[0] in OUTER)]
         if mine or p.stem == ("env_sinai" if prefix == "tab." else "env_moriah"): skip |= {tuple(r) for r in mine}; names.append(p.stem)
     made = core.load_model(a.structure, skip=skip, material=get, max_layer_removed=removed)
+    for o in made:
+        n = DRESS.get((o["component"], o["part"]))
+        if n: o.data.materials[0] = get(n)
     if mats and hasattr(mats, "prepare"):
         for o in made: mats.prepare(o)
     layers = {(r["component"], r["part"]): r["layer"] for r in json.loads((core.WORK / f"{a.structure}.json").read_text())["records"]}
     for n in names:
         for o in [q for q in core.load_asset(n, material=get).all_objects if q]:
             k = (o.get("component"), o.get("part")); c = str(k[0] or "")
-            if c and not c.startswith(prefix): o.hide_render = True  # an asset may hold both structures
-            if 0 < layers.get(k, o.get("layer", 0)) <= removed: o.hide_render = True
+            if indoors and c in OUTER or outdoors and (c in COVERED or "fibres" in o.name): bpy.data.objects.remove(o); continue
+            other = c.startswith("tmp." if prefix == "tab." else "tab.")  # an asset may hold both structures; landscapes (env.) belong to neither
+            if other or 0 < layers.get(k, o.get("layer", 0)) <= removed:
+                o.hide_render = True
+                if a.lean: bpy.data.objects.remove(o)
     if not any(n.startswith("env_") for n in names):  # stand-in ground until the landscape is built
         bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -0.01 if prefix == "tab." else -0.3)); bpy.context.object.data.materials.append(get("sand"))
         for l in bpy.context.object.data.uv_layers[0].data: l.uv *= 900
@@ -42,8 +71,17 @@ def assemble(removed):
         n = "ppl_" + c["id"][4:]
         if a.no_assets or not (core.ASSETS / f"{n}.blend").exists(): continue
         names.append(n); core.load_asset(n, material=get)
-    pose("idle")
-    print("[assets]", names)
+    if a.lean and a.no_poses:
+        for o in [o for o in bpy.data.objects if o.get("pose") not in (None, "idle")]: bpy.data.objects.remove(o)
+    pose("idle"); bpy.data.orphans_purge(do_recursive=True) if a.lean else None
+    full = set(stations) == {"s-debir"}  # four gold figures in one room do not fit in 8 GB either, but here nothing goes below what a 4096 pixel picture shows
+    if a.lean and (place == {"outside"} or full):
+        import slim_asset
+        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096) if full else a.lod or a.w, density=min([THIN.get(i, 1.) for i in stations])); bpy.data.orphans_purge(do_recursive=True)
+    elif a.lean:  # rooms keep every carving; the people outside the door need only the points that can be seen
+        import slim_asset
+        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096), least=2000, only=("priest_", "ppl.")); bpy.data.orphans_purge(do_recursive=True)
+    print("[assets]", names, "left out:", hidden)
     if sky: sky.apply(a.time, a.structure); sky.lamps(a.structure)
     else: core.neutral_light()
     return sky
@@ -72,7 +110,7 @@ def poses(station, w, h):
         px = [max(0, math.floor(lo[0] * w)), max(0, math.floor(lo[1] * h)), min(w, math.ceil(hi[0] * w)), min(h, math.ceil(hi[1] * h))]
         r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = (px[0] + .01) / w, (px[1] + .01) / h, (px[2] + .01) / w, (px[3] + .01) / h
         for k in sorted({o["pose"] for o in mine} - {"idle"}):
-            pose(k, c["id"]); core.render(out / f"{station['id']}-{c['id'][4:]}~{k}.png", w, h, a.spp, a.noise, guiding=station["place"] == "inside" and not a.no_guiding)
+            pose(k, c["id"]); core.render(out / f"{station['id']}-{c['id'][4:]}~{k}.png", w, h, a.spp, a.noise, guiding=station["place"] == "inside" and not a.no_guiding, raw=a.raw)
         pose("idle", c["id"]); r.use_border = r.use_crop_to_border = False
         d = json.loads(f.read_text()) if f.exists() else {}
         d.setdefault(station["id"], {})[c["id"]] = {"box": [px[0] / w, px[1] / h, px[2] / w, px[3] / h], "poses": sorted({o["pose"] for o in mine} - {"idle"})}; f.write_text(json.dumps(d))
@@ -82,7 +120,7 @@ def meter(key=0.17):
     """Expose like a camera: a tiny render, then stops so that the middle of the picture lands on `key`."""
     import numpy as np
     s = bpy.context.scene; f = core.WORK / "meter.exr"; r = s.render; keep = s.view_settings.exposure; s.view_settings.exposure = 0
-    s.cycles.use_guiding = False; s.cycles.samples = 24; s.cycles.use_denoising = True; r.resolution_x, r.resolution_y = 256, 256 * r.resolution_y // max(1, r.resolution_x); r.image_settings.file_format = "OPEN_EXR"; r.filepath = str(f)
+    s.cycles.use_guiding = False; s.cycles.samples = 24; s.cycles.use_denoising = True; r.resolution_x, r.resolution_y = 256, 256 * r.resolution_y // max(1, r.resolution_x); r.image_settings.media_type = "IMAGE"; r.image_settings.file_format = "OPEN_EXR"; r.filepath = str(f)
     with core.cpu_lock("meter"): bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(str(f), check_existing=False); a = np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], -1)[..., :3]; bpy.data.images.remove(im); f.unlink(); s.view_settings.exposure = keep
     a = a[im_rows(a.shape[0])]; L = a @ np.array([.2126, .7152, .0722], np.float32); mid = math.exp(np.log(L + 1e-5).mean()); hi = np.percentile(L, 97)
@@ -93,9 +131,25 @@ def im_rows(h): return slice(h // 6, h - h // 6)  # ignore the poles, which a pa
 
 
 def shoot(sky, name, place, w, h, exposure=0):
+    for o in [o for o in bpy.data.objects if o.name.startswith("censer")]: bpy.data.objects.remove(o)
+    if sky and name in CENSER:
+        l = bpy.data.lights.new("censer", "POINT"); l.energy, at = CENSER[name]; l.shadow_soft_size = .12; l.color = sky.blackbody(sky.LAMP if prefix == "tab." else sky.LAMP_TEMPLE); o = bpy.data.objects.new("censer", l); o.location = bpy.context.scene.camera.location + Vector(at); bpy.context.scene.collection.objects.link(o)
+    bpy.context.scene.camera.data.clip_end = 80000  # the far mountains
     v = bpy.context.scene.view_settings; bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = w, h
+    if sky: sky.grade(place, a.time)  # white balance; the exposure is set next
+    if name in WHITE: v.white_balance_temperature, v.white_balance_tint = WHITE[name]
     v.exposure = (meter() if place == "inside" else sky.exposure_for(place, a.time) if sky else 0) + exposure
-    if not a.only_poses: core.render(out / f"{name}.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding)
+    if a.only_poses: return
+    cuts, r = __import__("develop").strips(w) if a.raw else [(0, w)], bpy.context.scene.render
+    if a.seam:  # the join behind the viewer, seen by the camera turned right round, so that it lies in the middle of a strip
+        c = bpy.context.scene.camera; c.rotation_mode = "XYZ"; c.rotation_euler.z += math.pi; e = __import__("develop").SEAM; r.use_border = r.use_crop_to_border = True
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (w // 2 - e + .01) / w, (w // 2 + e + .01) / w, 0, 1
+        core.render(out / f"{name}.seam.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=True); r.use_border = r.use_crop_to_border = False; return
+    for i, (x0, x1) in enumerate(cuts):
+        if a.strip not in (None, i): continue
+        if len(cuts) > 1: r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + .01) / w, (x1 + .01) / w, 0, 1
+        core.render(out / (f"{name}.{i}.png" if len(cuts) > 1 else f"{name}.png"), w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=a.raw)
+    r.use_border = r.use_crop_to_border = False
 
 
 if a.what.startswith("still:"):
@@ -106,7 +160,7 @@ if a.what.startswith("still:"):
 else:
     todo = [s for s in S if a.what == "all" or s["id"] in a.what.split(",")]
     for removed in sorted({s.get("removed", 0) for s in todo}):
-        sky = assemble(removed)
+        sky = assemble(removed, [s["id"] for s in todo if s.get("removed", 0) == removed])
         for s in todo:
             if s.get("removed", 0) != removed: continue
             core.camera(s["position"], pano=True); shoot(sky, s["id"], s["place"], a.w, a.w // 2, s.get("exposure", 0) + a.exposure)

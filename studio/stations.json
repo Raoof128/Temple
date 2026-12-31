@@ -20,7 +20,7 @@
   {"id": "s-hall", "name": "Entering the great hall", "position": [0.4, 6.6, -3], "look": [0, 9, -40], "place": "inside"},
   {"id": "s-mid", "name": "Among the lampstands", "position": [1.2, 6.6, -16.5], "look": [-6, 5.4, -20], "place": "inside"},
   {"id": "s-inner", "name": "Before the inner doors", "position": [2.4, 6.6, -31.5], "look": [0, 7, -40], "place": "inside"},
-  {"id": "s-debir", "name": "In the Holy of Holies", "position": [0.3, 6.6, -43], "look": [0, 8.4, -51], "place": "inside"},
+  {"id": "s-debir", "name": "In the Holy of Holies", "position": [0.3, 6.6, -43], "look": [0, 8.1, -51], "place": "inside"},
   {"id": "s-open", "name": "With the roof off", "position": [-32, 58, 14], "look": [0, 6, -26], "place": "outside", "removed": 2},
   {"id": "s-air", "name": "Above the court", "position": [-84, 50, 122], "look": [0, 10, 6], "place": "outside"}
  ],
