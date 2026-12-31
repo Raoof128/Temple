@@ -29,6 +29,12 @@ def normals(me):
     a = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("normal", a); return a.reshape(-1, 3).astype(np.float64)
 
 
+def corners(me):
+    """Loop index of every corner in the form that quads() uses: (n, 4), where a triangle repeats its last corner."""
+    s, n = np.empty(len(me.polygons), np.int32), np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_start", s); me.polygons.foreach_get("loop_total", n)
+    return s[:, None] + np.minimum(np.arange(4)[None], np.minimum(n, 4)[:, None] - 1)
+
+
 def quads(me):
     """Faces as (n, 4); a triangle repeats its last corner."""
     a = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", a); n = np.empty(len(me.polygons), np.int32); me.polygons.foreach_get("loop_total", n)
@@ -42,6 +48,11 @@ def mesh(name, v, f, uv=None, smooth=True):
     f = [x for x in f if len(x)]
     me = bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set("co", np.asarray(v, np.float32).ravel())
     idx = np.concatenate([x.ravel() for x in f]).astype(np.int32); tot = np.concatenate([np.full(len(x), x.shape[1]) for x in f])
+    twin = [(x[:, 3] == x[:, 2]) if x.shape[1] == 4 else np.zeros(len(x), bool) for x in f]  # triangles written by quads(): Blender hangs in edit mode on a face that uses a corner twice
+    if any(t.any() for t in twin):
+        real = np.concatenate([np.c_[np.ones((len(x), x.shape[1] - 1), bool), ~t].ravel() for x, t in zip(f, twin)])
+        if uv is not None: uv = np.asarray(uv, np.float32); uv = (uv[idx] if len(uv) == len(v) and len(v) != len(idx) else uv)[real]
+        idx = idx[real]; tot = tot - np.concatenate(twin)
     me.loops.add(len(idx)); me.loops.foreach_set("vertex_index", idx); me.polygons.add(len(tot))
     me.polygons.foreach_set("loop_start", (np.cumsum(tot) - tot).astype(np.int32))
     if uv is not None:
@@ -304,7 +315,9 @@ def cloth(o, frames, quality=8, mass=0.25, stretch=20, shear=6, bend=0.4, air=1.
 
 
 def collider(o, thick=0.004, friction=12):
-    o.modifiers.new("coll", "COLLISION"); c = o.collision; c.thickness_outer = thick; c.thickness_inner = 0.02; c.cloth_friction = friction; c.use_culling = False; return o
+    """What cloth rests on. Contact is one-sided: cloth that starts or slips inside is pushed out along the normals, so these must face outward.
+    Two-sided contact held such points inside, and they dragged the rest after them: after 140 frames 73% of a tunic above the chest was in the body, now 0.1%."""
+    o.modifiers.new("coll", "COLLISION"); c = o.collision; c.thickness_outer = thick; c.thickness_inner = 0.02; c.cloth_friction = friction; c.use_culling = True; return o
 
 
 def run(frames, why="cloth", log=20, heavy=True):
@@ -880,10 +893,10 @@ def unwrap(v, f, box=(0, 0, 1, 1), angle=66, margin=.003):
     o = obj("uv", mesh("uv", v, f)); me = o.data; me.uv_layers.new(name="u"); vl = bpy.context.view_layer
     for x in bpy.context.selected_objects: x.select_set(False)
     o.select_set(True); vl.objects.active = o; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin); bpy.ops.object.mode_set(mode="OBJECT")
-    uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); x0, y0, x1, y1 = box; F2 = quads(me); bpy.data.objects.remove(o); assert (F2 == f).all(); lo, hi = uv.min(0), uv.max(0); return (uv - lo) / (hi - lo).max() * [x1 - x0, y1 - y0] * .996 + [x0 + .002 * (x1 - x0), y0 + .002 * (y1 - y0)]
+    uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)[corners(me).ravel()]; x0, y0, x1, y1 = box; F2 = quads(me); bpy.data.objects.remove(o); assert (F2 == f).all(); lo, hi = uv.min(0), uv.max(0); return (uv - lo) / (hi - lo).max() * [x1 - x0, y1 - y0] * .996 + [x0 + .002 * (x1 - x0), y0 + .002 * (y1 - y0)]
 
 
-def bake(high, low, uv, size=2048, cage=.012, kind="NORMAL", why="bake", mats=None):
+def bake(high, low, uv, size=2048, cage=.012, kind="NORMAL", why="bake", mats=None, margin=5):
     """Picture (size, size, 3), first row at the top, of the fine surface on the coarse one. high: list of (v, f) or objects carrying their own materials."""
     s = bpy.context.scene; H = [x if isinstance(x, bpy.types.Object) else obj(f"hi{i}", mesh(f"hi{i}", *x)) for i, x in enumerate(high)]; hide = [o for o in s.objects if o not in H and not o.hide_render]
     for o in hide: o.hide_render = True
@@ -891,7 +904,7 @@ def bake(high, low, uv, size=2048, cage=.012, kind="NORMAL", why="bake", mats=No
     m = bpy.data.materials.new("bake"); m.use_nodes = True; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t; l.data.materials.append(m); s.render.engine = "CYCLES"; s.cycles.samples = 4
     for x in bpy.context.selected_objects: x.select_set(False)
     for o in H: o.select_set(True)
-    l.select_set(True); bpy.context.view_layer.objects.active = l; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = cage; b.max_ray_distance = cage * 2.2; b.margin = 5
+    l.select_set(True); bpy.context.view_layer.objects.active = l; b = s.render.bake; b.use_selected_to_active = True; b.cage_extrusion = cage; b.max_ray_distance = cage * 2.2; b.margin = margin
     if kind != "NORMAL": b.use_pass_direct = b.use_pass_indirect = False; b.use_pass_color = True
     with core.cpu_lock(why): bpy.ops.object.bake(type=kind)
     a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1, :, :3].copy()
@@ -916,7 +929,7 @@ def shade(v, f, blockers=None, rays=40, reach=.25, seed=0):
         o = Vector(v[i] + n[i] * .0025); hit = tot = 0
         for d in D:
             c = float(d @ n[i]); q = d if c > 0 else -d; c = abs(c); tot += c; h = t.ray_cast(o, Vector(q), reach); hit += c * (1 - h[3] / reach) if h[0] is not None else 0
-        out[i] = 1 - hit / tot
+        out[i] = 1 - hit / tot if tot else 1  # a loose point has no direction to look in
     return out
 
 
@@ -932,8 +945,17 @@ def prim(v, f, uv=None, colour=None, material=0, normals=None):
     return dict(v=v[q[a]], n=n[q[a]], uv=uv[a], c=None if colour is None else (colour[q[a]] if colour.ndim > 1 else np.repeat(colour[q[a], None], 3, 1)), t=t, m=material)
 
 
-def write_glb(name, meshes, nodes, mats, images, budget):
-    """meshes: name -> list of prims, in cubits with Z up; nodes: (mesh, component, part, 4x4 or None). Writes public/assets/<name>.glb with Y up."""
+def fit_jpeg(a, most=1.45e6, best=82, worst=70):
+    """The best quality that keeps a picture under the size the page allows."""
+    for q in range(best, worst - 1, -2):
+        b = jpeg_bytes(a, q)
+        if len(b) <= most: break
+    print("[map]", len(b) // 1000, "kB at quality", q); return b
+
+
+def write_glb(name, meshes, nodes, mats, images, budget, tight=False):
+    """meshes: name -> list of prims, in cubits with Z up; nodes: (mesh, component, part, 4x4 or None). Writes public/assets/<name>.glb with Y up.
+    tight: normals as bytes and picture coordinates as 16 bit numbers (KHR_mesh_quantization), 20 bytes a point instead of 32."""
     import struct
     blob, views, acc = bytearray(), [], []; ax = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype(np.float32)
     def view(b, target=None): blob.extend(b"\0" * (-len(blob) % 4)); views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(b), **({"target": target} if target else {})}); blob.extend(b); return len(views) - 1
@@ -942,7 +964,11 @@ def write_glb(name, meshes, nodes, mats, images, budget):
     for k, P in meshes.items():
         L = []
         for p in P:
-            at = {"POSITION": accessor(ax(p["v"]), 5126, "VEC3", 34962, mm=True), "NORMAL": accessor(ax(unit(p["n"])), 5126, "VEC3", 34962), "TEXCOORD_0": accessor(np.stack([p["uv"][:, 0], 1 - p["uv"][:, 1]], 1).astype(np.float32), 5126, "VEC2", 34962)}
+            at = {"POSITION": accessor(ax(p["v"]), 5126, "VEC3", 34962, mm=True)}; nn, tt = ax(unit(p["n"])), np.stack([p["uv"][:, 0], 1 - p["uv"][:, 1]], 1).astype(np.float32)
+            if tight:
+                at["NORMAL"] = accessor(np.pad(np.round(nn * 127).astype(np.int8), ((0, 0), (0, 1))), 5120, "VEC3", 34962, True); views[-1]["byteStride"] = 4  # bytes in rows of four, as the format asks
+                at["TEXCOORD_0"] = accessor(np.round(np.clip(tt, 0, 1) * 65535).astype(np.uint16), 5123, "VEC2", 34962, True)
+            else: at["NORMAL"] = accessor(nn, 5126, "VEC3", 34962); at["TEXCOORD_0"] = accessor(tt, 5126, "VEC2", 34962)
             if p["c"] is not None: at["COLOR_0"] = accessor((np.concatenate([np.clip(p["c"], 0, 1), np.ones((len(p["c"]), 1))], 1) * 255 + .5).astype(np.uint8), 5121, "VEC4", 34962, True)
             small = len(p["v"]) < 65535; L.append({"attributes": at, "indices": accessor(p["t"].astype(np.uint16 if small else np.uint32).ravel(), 5123 if small else 5125, "SCALAR", 34963), "material": p["m"]})
         order[k] = len(M); M.append({"name": k, "primitives": L}); count[k] = sum(len(p["t"]) for p in P)
@@ -952,6 +978,7 @@ def write_glb(name, meshes, nodes, mats, images, budget):
         if mat is not None: m = core.AXES.inverted() @ Matrix(mat.tolist()) @ core.AXES; d["matrix"] = [float(m[r][c]) for c in range(4) for r in range(4)]
         N.append(d)
     im = [{"bufferView": view(b), "mimeType": "image/jpeg"} for b in images]; g = {"asset": {"version": "2.0", "generator": "temple studio"}, "scene": 0, "scenes": [{"nodes": list(range(len(N)))}], "nodes": N, "meshes": M, "materials": mats, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob) + (-len(blob) % 4)}]}
+    if tight: g.update(extensionsUsed=["KHR_mesh_quantization"], extensionsRequired=["KHR_mesh_quantization"])
     if im: g.update(images=im, textures=[{"source": i, "sampler": 0} for i in range(len(im))], samplers=[{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}])
     blob += b"\0" * (-len(blob) % 4); j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4); p = core.ROOT.parent / "public/assets" / f"{name}.glb"
     p.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(j) + len(blob)) + struct.pack("<I4s", len(j), b"JSON") + j + struct.pack("<I4s", len(blob), b"BIN\0") + bytes(blob)); n = sum(count[k] for k, *_ in nodes); mb = sum(map(len, images)) / 1e6
@@ -964,11 +991,12 @@ def tooled(v, n, size, amp, seed=0, mask=None):
     r = np.random.default_rng(seed); lo, hi = v.min(0), v.max(0); keep = v[r.integers(len(v), size=int(np.prod(np.maximum(hi - lo, size)[[0, 2]]) / size ** 2 * 9))] + r.normal(0, size * .4, (1, 3)); d, i = cKDTree(keep).query(v, k=2); h = amp * (np.clip((d[:, 1] - d[:, 0]) / size, 0, 1) ** .7 - .6) * (.6 + .4 * np.sin(i[:, 0] * 12.9898)); return v + n * (h * (1 if mask is None else mask))[:, None]
 
 
-def cherub(seed, posed, sim, dress, wing, low=False, sash=(.015, .062), tails=(), tool=None):
-    """Robe, body, jewellery, hair and wings of one figure in its own frame: name -> (verts, quads, uv per corner or None)."""
+def cherub(seed, posed, sim, dress, wing, low=False, sash=(.015, .062), tails=(), tool=None, shin=0.):
+    """Robe, body, jewellery, hair and wings of one figure in its own frame: name -> (verts, quads, uv per corner or None).
+    shin: on a standing figure the lower legs show below the hem, so they stay up to this height."""
     rng = np.random.default_rng(seed); q, f, W, names, Rm, org, eyes, J = posed; out = {}; lv = 1 if low else 2; rv, rf, ruv = subdivide(sim["v"], sim["f"], sim["uv"], lv); vt = corner_to_vert(ruv, rf, len(rv)); rel = hem_relief(vt, dress["bottom"]) + np.where(np.abs(vt[:, 0] - np.where(vt[:, 0] > 1, 4 * dress["hem"], 0)) > dress["sleeve"] - .028, .0016, 0)
     if tool: rv = tooled(rv, vnormals(rv, rf), *tool, seed)
-    out["robe"] = shell(rv, rf, ruv, .005, rel, .07); keep = skin_faces(f, W, names); hk = W[:, [names.index(n) for n in ("head", "neck", "neck2")]].sum(1) > .5; hv, hf = compact(q, f[hk[f].all(1)])
+    out["robe"] = shell(rv, rf, ruv, .005, rel, .07); keep = skin_faces(f, W, names); keep = np.unique(np.concatenate([keep, f[(q[f][..., 2] < shin).all(1)]]), axis=0) if shin else keep; hk = W[:, [names.index(n) for n in ("head", "neck", "neck2")]].sum(1) > .5; hv, hf = compact(q, f[hk[f].all(1)])
     out["flesh"] = (*compact(q, keep), None); out["eyes"] = (*join("e", [eyeball(Rm @ eyes[k] + org, Rm @ np.array([0, -1, -.45]), n=16 if low else 48) for k in "LR"])[:2], None)
     robe1 = subdivide(sim["v"], sim["f"], None, 1)[:2]; torso = compact(q, f[(W[:, [i for i, n in enumerate(names) if n in ("chest", "neck", "neck2", "head", "clav.L", "clav.R", "spine2")]].sum(1)[f] > .5).all(1)]); sk = Skin(robe1, torso); face = Skin((hv, hf)); cen = (J["neck"] + J["neck2"]) / 2 + [0, -.012, 0]
     out["collar"] = join("c", broad_collar(sk, cen, rng, low)); z = J["spine1"][2]; n, m = (48, 5) if low else (420, 25); band = cast_band(Skin(robe1), J["spine1"], z + sash[0], z + sash[1], n, m, clear=.0035, tight=5, most=.158); x = np.linspace(-1, 1, m); a = np.arange(n) / n * 2 * np.pi
@@ -1000,4 +1028,4 @@ def cherub_web(P, wlow, targets, robe_faces, size=2048, strip=.115, why="web", s
     v, f = join("low", [(a, b, np.zeros((len(a), 2))) for a, b in L])[:2]; uv = unwrap(v, f, (0, strip, 1, 1)); hi = [(P[k][0], P[k][1]) for k in targets]; nor = bake(hi, (v, f), uv, size, .010, why=why); h = int(size * strip) - 6; w = int(size * .95); r = np.random.default_rng(seed)
     nor[size - h - 2:] = [.5, .5, 1]; nor[size - h:, :w] = feather_tile(w, h, r); wv, wf, wuv = wlow; T = np.clip(wuv[wf.ravel()], 0, 1)
     U = np.stack([(.002 + T[:, 0] * .996) * w / size, (.01 + T[:, 1] * .98) * h / size], 1); av, af = np.concatenate([v, wv]), np.concatenate([f, wf + len(v)]); ao = np.concatenate([shade(v, f, (av, af), 36, .22), shade(wv, wf, (av, af), 24, .10) ** .8]); ao = np.clip(ao, .06, 1)[:, None] ** [.50, .78, 1.15]
-    return [prim(v, f, uv, ao[: len(v)]), prim(wv, wf, U, ao[len(v):])], [jpeg_bytes(nor, 82)]
+    return [prim(v, f, uv, ao[: len(v)]), prim(wv, wf, U, ao[len(v):])], [fit_jpeg(nor)]

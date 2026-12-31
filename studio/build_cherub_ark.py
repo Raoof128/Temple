@@ -81,17 +81,17 @@ def pair(site, mat):
 
 def build():
     for site in SITES:
-        core.reset(); o = pair(site, core.shared("gold")); lo, hi = core.bounds(o); print("[bounds]", site, lo.round(3), hi.round(3)); core.save_asset(f"{NAME}_{site}", o, [(SITES[site][0], "cherub")], NOTES)
+        core.reset(); o = pair(site, core.shared("gold")); lo, hi = core.bounds(o); print("[bounds]", site, lo.round(3), hi.round(3)); core.save_asset(f"{NAME}_{site}", o, [(SITES[site][0], "cherub")], NOTES, fine=1)
 
 
 def web():
     """One coarse figure, placed twice per ark: 30k triangles each."""
-    core.reset(); P = parts(1); s, x, z = fit(P); wl = F.wings(1, wing, True); nw = 2 * len(wl[1]); T = {"robe": 7000, "flesh": 4600, "eyes": 160, "collar": 1500, "sash": 300, "hair": 5600, "fillet": 400}; k = (29500 - nw) / sum(T.values()); print("wings", nw, "share", round(k, 2)); prims, im = F.cherub_web(P, wl, {a: int(b * k) for a, b in T.items()}, len(np.load(SIM)["f"]) * 16)
+    core.reset(); P = parts(1); s, x, z = fit(P); wl = F.wings(1, wing, True); nw = 2 * len(wl[1]); T = {"robe": 7000, "flesh": 4600, "eyes": 160, "collar": 1500, "sash": 300, "hair": 5600, "fillet": 400}; k = (29200 - nw) / sum(T.values()); print("wings", nw, "share", round(k, 2)); prims, im = F.cherub_web(P, wl, {a: int(b * k) for a, b in T.items()}, len(np.load(SIM)["f"]) * 16)
     for p in prims: p["v"] = p["v"] * s
     for site, (comp, y0, z0) in SITES.items():
         N = []
         for sx in (1, -1): a = np.radians(90 * sx); N.append(("cherub", comp, "cherub", np.array([[np.cos(a), -np.sin(a), 0, sx * x], [np.sin(a), np.cos(a), 0, y0], [0, 0, 1, z0 + z], [0, 0, 0, 1]])))
-        F.write_glb(f"{NAME}_{site}", {"cherub": prims}, N, [F.GOLD_WEB], im, 60000)
+        F.write_glb(f"{NAME}_{site}", {"cherub": prims}, N, [F.GOLD_WEB], im, 60000, tight=True)
 
 
 VIEWS = {"side": ((-.1, 21.9, 2.9), (0, 25, 2.28), 62), "three": ((-2.6, 22.6, 3.6), (0, 25, 2.25), 62), "face": ((-.02, 24.55, 2.62), (-.80, 25, 2.62), 55), "hands": ((-.05, 24.1, 2.9), (-.80, 25, 2.05), 50), "back": ((-3.2, 26.2, 3.0), (-.7, 25, 2.4), 60), "feather": ((-1.6, 24.0, 3.1), (-.85, 24.85, 2.95), 80)}
