@@ -620,6 +620,16 @@
   ]
  },
  {
+  "file": "ppl_solomon.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "ppl.solomon",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "ppl_trumpeter.glb",
   "structure": "temple",
   "replaces": [
