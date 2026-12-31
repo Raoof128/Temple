@@ -560,6 +560,16 @@
   ]
  },
  {
+  "file": "ppl_bezalel.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "ppl.bezalel",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "ppl_ithamar.glb",
   "structure": "tabernacle",
   "replaces": [
