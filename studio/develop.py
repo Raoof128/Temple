@@ -4,6 +4,7 @@ script, in a new process without the scene, cleans each strip, applies the camer
 
   python studio/develop.py <folder>/<name> ...      reads <name>.exr or <name>.0.exr and so on, writes <name>.png and removes the raw files (--keep leaves them)
   python studio/develop.py --seam <folder>/<name>       lays <name>.seam.exr, from render_world.py --raw --seam, over the join of the finished picture
+  python studio/develop.py --patch <folder>/<name>-<who>~idle   lays that person, from render_world.py --only-poses --pose idle, over the finished picture
 """
 import json, pathlib, struct, sys, time
 import bpy
@@ -57,6 +58,16 @@ def seam(path, keep=False):
     if not keep: [q.unlink() for q in (f, f.with_suffix(".view.json"))]
 
 
+def patch(path, edge=24):
+    """Lay one person over the finished panorama again, when only the person changed. The piece fades out over `edge` pixels, inside the margin around the person."""
+    import numpy as np
+    from PIL import Image
+    path = pathlib.Path(path); st, who = path.name.split("~")[0].rsplit("-", 1); o = path.with_name(st + ".png"); a = np.asarray(Image.open(o).convert("RGB"), np.float32).copy(); b = np.asarray(Image.open(path.with_name(path.name + ".png")).convert("RGB"), np.float32)
+    H, W = a.shape[:2]; h, w = b.shape[:2]; x, y0, x1, y1 = json.loads(path.with_name(path.name + ".json").read_text()); y = H - y1; assert (x1 - x, y1 - y0) == (w, h), "the piece was rendered at another size"
+    ramp = lambda n: np.clip((np.minimum(np.arange(n), np.arange(n)[::-1]) + .5) / edge, 0, 1); k = np.minimum(ramp(h)[:, None], ramp(w)[None])[..., None]; k = k * k * (3 - 2 * k); part = a[y:y + h, x:x + w]
+    print(f"[develop] {who} laid over {o.name}, rim differs by {np.abs(part - b)[(k < .5)[..., 0]].mean():.1f} of 255", flush=True); a[y:y + h, x:x + w] = part * (1 - k) + b * k; Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)).save(o)
+
+
 def clean(path, out, w, h):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; im = bpy.data.images.load(str(path))
     g = bpy.data.node_groups.new("develop", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); s.compositing_node_group = g
@@ -72,4 +83,4 @@ def clean(path, out, w, h):
 
 
 if __name__ == "__main__":
-    for p in [x for x in sys.argv[1:] if not x.startswith("--")]: (seam if "--seam" in sys.argv else develop)(p, "--keep" in sys.argv)
+    for p in [x for x in sys.argv[1:] if not x.startswith("--")]: patch(p) if "--patch" in sys.argv else (seam if "--seam" in sys.argv else develop)(p, "--keep" in sys.argv)

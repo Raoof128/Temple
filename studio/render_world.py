@@ -18,6 +18,10 @@ ap.add_argument("--strip", type=int, help="with --raw: only this strip, so that 
 ap.add_argument("--seam", action="store_true", help="only a narrow strip across the join behind the viewer; develop.py lays it over the finished picture")
 ap.add_argument("--lod", type=int, default=0, help="with --lean: thin outdoor parts as if the picture were this wide")
 ap.add_argument("--lean", action="store_true", help="leave out the parts that cannot be seen from these stations, thin out what is far away, and load textures in tiles, to save memory")
+ap.add_argument("--pose", help="with --only-poses: this pose only. A second render in the same process needs about 2 GB more. `idle` gives a piece to lay over a finished panorama (develop.py --patch)")
+ap.add_argument("--who", help="with --only-poses: this person only")
+ap.add_argument("--fill", help="try another portrait light: watts,kelvin")
+ap.add_argument("--scene", help="a .blend file. If it is missing, build the scene, save it there and stop. If it is there, open it and render: a process that starts from the thinned scene never holds the full one")
 a = ap.parse_args(); out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 CAST = json.loads((core.ROOT.parent / "src/game/cast.json").read_text())[a.structure]
 S = json.loads((core.ROOT / "stations.json").read_text())[a.structure]; prefix = "tab." if a.structure == "tabernacle" else "tmp."
@@ -34,7 +38,26 @@ WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight 
          **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
 THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
 CENSER = {"t-most": (1.0, (.9, -.5, -1.3)), "s-debir": (12.0, (3.5, 1.5, 7.0))}  # strength and place, measured from the camera. In the Temple it hangs high: held low, the Ark mirrored it as a white patch
+# The lamp keeper faces the doors, so only cool daylight falls on his front, and a camera balanced for lamps in a room of gold turned
+# him teal, white linen included. A soft warm light in front of him, which touches nobody and nothing else, stands in for the one a photographer would set up.
+FILL = {"ppl.lamps": (95, 2700)}  # watts and kelvin
 optional = lambda n: importlib.import_module(n) if (core.ROOT / f"{n}.py").exists() else None
+
+
+def mem(what):
+    """Say how much memory this process holds, to find the step that fills it."""
+    if a.lean and sys.platform == "darwin": from tools.guard import footprint; import os; print(f"[mem] {what}: {footprint(os.getpid()):.1f} GB", flush=True)
+
+
+def scene(removed, stations):
+    f = pathlib.Path(a.scene) if a.scene else None
+    if f and f.exists():
+        bpy.ops.wm.open_mainfile(filepath=str(f.resolve()), load_ui=False); bpy.context.scene.cycles.device = "GPU" if core.gpu() else "CPU"; mem("scene opened"); return optional("sky")
+    sky = assemble(removed, stations)
+    if f:
+        bpy.data.orphans_purge(do_recursive=True); tmp = f.with_suffix(".part.blend"); bpy.ops.wm.save_as_mainfile(filepath=str(tmp.resolve()), copy=True, compress=False, relative_remap=False)
+        tmp.replace(f); mem("scene saved"); print(f"[scene] {f.name} {f.stat().st_size / 1e6:.0f} MB", flush=True); sys.exit()
+    return sky
 
 
 def assemble(removed, stations=()):
@@ -67,10 +90,19 @@ def assemble(removed, stations=()):
     if not any(n.startswith("env_") for n in names):  # stand-in ground until the landscape is built
         bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -0.01 if prefix == "tab." else -0.3)); bpy.context.object.data.materials.append(get("sand"))
         for l in bpy.context.object.data.uv_layers[0].data: l.uv *= 900
+    mem("parts")
     for c in CAST:
         n = "ppl_" + c["id"][4:]
         if a.no_assets or not (core.ASSETS / f"{n}.blend").exists(): continue
-        names.append(n); core.load_asset(n, material=get)
+        names.append(n); col = core.load_asset(n, material=get)
+        if a.lean and stations:  # one person at a time, so that nine full ones are never held together
+            here = c["station"] in stations and not a.no_poses
+            for o in [o for o in col.all_objects if not here and o.get("pose") not in (None, "idle")]: bpy.data.objects.remove(o)
+            bpy.data.orphans_purge(do_recursive=True)
+            if place == {"outside"} and not here:
+                import slim_asset
+                slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], a.lod or a.w, density=min([THIN.get(i, 1.) for i in stations]), only=("ppl.",)); bpy.data.orphans_purge(do_recursive=True)
+            mem(n)
     if a.lean and a.no_poses:
         for o in [o for o in bpy.data.objects if o.get("pose") not in (None, "idle")]: bpy.data.objects.remove(o)
     pose("idle"); bpy.data.orphans_purge(do_recursive=True) if a.lean else None
@@ -82,6 +114,7 @@ def assemble(removed, stations=()):
         import slim_asset
         slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096), least=2000, only=("priest_", "ppl.")); bpy.data.orphans_purge(do_recursive=True)
     print("[assets]", names, "left out:", hidden)
+    mem("thinned")
     if sky: sky.apply(a.time, a.structure); sky.lamps(a.structure)
     else: core.neutral_light()
     return sky
@@ -98,7 +131,7 @@ def poses(station, w, h):
     eye, r = station["position"], bpy.context.scene.render
     f = out / "poses.json"
     for c in CAST:
-        if c["station"] != station["id"]: continue
+        if c["station"] != station["id"] or a.who and c["id"] != "ppl." + a.who: continue
         mine = [o for o in bpy.data.objects if o.get("component") == c["id"] and o.get("pose")]
         if not mine: continue
         bpy.context.view_layer.update(); uv = []
@@ -107,11 +140,14 @@ def poses(station, w, h):
                 x, z, y = o.matrix_world @ Vector(q); d = Vector((x - eye[0], y - eye[1], -z - eye[2])).normalized(); uv.append((math.atan2(d.x, -d.z) / math.tau + .5, math.asin(d.y) / math.pi + .5))
         lo = [min(u[i] for u in uv) - .008 for i in (0, 1)]; hi = [max(u[i] for u in uv) + .008 for i in (0, 1)]
         if hi[0] - lo[0] > .5: print("[poses] crosses the seam of the panorama:", c["id"]); continue
+        if a.pose == "idle":  # a piece to lay over the finished picture: a polished floor mirrors the person, so take the floor in front of the feet too
+            lo = [lo[0] - .02, lo[1] - (.2 if station["place"] == "inside" else 0)]; hi = [hi[0] + .02, hi[1]]
         px = [max(0, math.floor(lo[0] * w)), max(0, math.floor(lo[1] * h)), min(w, math.ceil(hi[0] * w)), min(h, math.ceil(hi[1] * h))]
         r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = (px[0] + .01) / w, (px[1] + .01) / h, (px[2] + .01) / w, (px[3] + .01) / h
-        for k in sorted({o["pose"] for o in mine} - {"idle"}):
+        for k in [a.pose] if a.pose else sorted({o["pose"] for o in mine} - {"idle"}):
             pose(k, c["id"]); core.render(out / f"{station['id']}-{c['id'][4:]}~{k}.png", w, h, a.spp, a.noise, guiding=station["place"] == "inside" and not a.no_guiding, raw=a.raw)
         pose("idle", c["id"]); r.use_border = r.use_crop_to_border = False
+        if a.pose == "idle": (out / f"{station['id']}-{c['id'][4:]}~idle.json").write_text(json.dumps(px)); continue
         d = json.loads(f.read_text()) if f.exists() else {}
         d.setdefault(station["id"], {})[c["id"]] = {"box": [px[0] / w, px[1] / h, px[2] / w, px[3] / h], "poses": sorted({o["pose"] for o in mine} - {"idle"})}; f.write_text(json.dumps(d))
 
@@ -130,7 +166,20 @@ def meter(key=0.17):
 def im_rows(h): return slice(h // 6, h - h // 6)  # ignore the poles, which a panorama over-counts
 
 
+def fill(sky):
+    """Portrait lights for people in the gold rooms. Light linking keeps them off the room, so gold and floor do not change."""
+    for c in CAST:
+        if c["id"] not in FILL: continue
+        mine = [o for o in bpy.data.objects if o.get("component") == c["id"] and o.type in ("MESH", "CURVES")]
+        if not mine or bpy.data.objects.get("portrait_" + c["id"]): continue
+        watts, kelvin = map(float, a.fill.split(",")) if a.fill else FILL[c["id"]]; eye = next(s for s in S if s["id"] == c["station"])["position"]
+        l = bpy.data.lights.new("portrait_" + c["id"], "AREA"); l.shape = "DISK"; l.size = 5; l.energy = watts; l.color = sky.blackbody(kelvin); o = bpy.data.objects.new(l.name, l); bpy.context.scene.collection.objects.link(o)
+        at = core.V(*c["at"]) + Vector((0, 0, 3)); to = core.V(*eye) - at; to.z = 0; to.normalize(); o.location = at + to * 6 + Vector((-to.y, to.x, 0)) * 1.5 + Vector((0, 0, 3.5)); o.rotation_euler = (at - o.location).to_track_quat("-Z", "Y").to_euler()
+        only = bpy.data.collections.new(l.name); [only.objects.link(q) for q in mine]; o.light_linking.receiver_collection = only; o.visible_camera = o.visible_glossy = False
+
+
 def shoot(sky, name, place, w, h, exposure=0):
+    if sky and place == "inside": fill(sky)
     for o in [o for o in bpy.data.objects if o.name.startswith("censer")]: bpy.data.objects.remove(o)
     if sky and name in CENSER:
         l = bpy.data.lights.new("censer", "POINT"); l.energy, at = CENSER[name]; l.shadow_soft_size = .12; l.color = sky.blackbody(sky.LAMP if prefix == "tab." else sky.LAMP_TEMPLE); o = bpy.data.objects.new("censer", l); o.location = bpy.context.scene.camera.location + Vector(at); bpy.context.scene.collection.objects.link(o)
@@ -160,7 +209,7 @@ if a.what.startswith("still:"):
 else:
     todo = [s for s in S if a.what == "all" or s["id"] in a.what.split(",")]
     for removed in sorted({s.get("removed", 0) for s in todo}):
-        sky = assemble(removed, [s["id"] for s in todo if s.get("removed", 0) == removed])
+        sky = scene(removed, [s["id"] for s in todo if s.get("removed", 0) == removed])
         for s in todo:
             if s.get("removed", 0) != removed: continue
             core.camera(s["position"], pano=True); shoot(sky, s["id"], s["place"], a.w, a.w // 2, s.get("exposure", 0) + a.exposure)
