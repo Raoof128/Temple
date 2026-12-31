@@ -116,8 +116,8 @@
   ]
  },
  "assets/furniture_tab.blend": {
-  "bytes": 7526282,
-  "sha256": "7e88d430156448ab3b3c604b5ed473559d9afd93f68b1b6e329a20e93951a4f3",
+  "bytes": 7469818,
+  "sha256": "9bfbb69c435425df50b76fce9519d51e264ba4652f6fdacd2b872efe4b0d3844",
   "parts": [
    "assets/furniture_tab.blend"
   ]
@@ -130,8 +130,8 @@
   ]
  },
  "assets/furniture_tmp.blend": {
-  "bytes": 7613700,
-  "sha256": "65dce2e234a780100b0ebd4a1cc4a36059f0a2e6dc6837165c4ea0d356d03334",
+  "bytes": 7555912,
+  "sha256": "fb844f07b527ff3c643b5a6d92e3718c74aa470e35d7de9e7f77aa43fae0840e",
   "parts": [
    "assets/furniture_tmp.blend"
   ]
