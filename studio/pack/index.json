@@ -280,11 +280,179 @@
    "fire/tmp.vdb"
   ]
  },
+ "people/crowd/boy.npz": {
+  "bytes": 788808,
+  "sha256": "2706449d8b36ad1fa2814d3ecf658eaf093b301488f63b1fc770ce2b99dbae30",
+  "parts": [
+   "people/crowd/boy.npz"
+  ]
+ },
+ "people/crowd/elder.npz": {
+  "bytes": 1167240,
+  "sha256": "40b5d9b3bfcfd1a684ca779f319bb32c8c089115564ec379c26d7a4702ce62d7",
+  "parts": [
+   "people/crowd/elder.npz"
+  ]
+ },
+ "people/crowd/listener.npz": {
+  "bytes": 1685882,
+  "sha256": "486c77ba564a42b15d25ead0c4ac7444b58b8e6140a508fee4531ed031d26a80",
+  "parts": [
+   "people/crowd/listener.npz"
+  ]
+ },
+ "people/crowd/man1.npz": {
+  "bytes": 1072776,
+  "sha256": "dd75f499acf8b05c4c899109bba0525d6ec6cf1525a905dd330d9a0577821ece",
+  "parts": [
+   "people/crowd/man1.npz"
+  ]
+ },
+ "people/crowd/man2.npz": {
+  "bytes": 844680,
+  "sha256": "f338d8626858f00cacea11a36949d316967b6b5736ef203f98c20d614ddb8fba",
+  "parts": [
+   "people/crowd/man2.npz"
+  ]
+ },
+ "people/crowd/trader.npz": {
+  "bytes": 1055496,
+  "sha256": "91662d83ddd39a32afab9dfc1d47c42db27222feb724721d82d3e5757cee7fa8",
+  "parts": [
+   "people/crowd/trader.npz"
+  ]
+ },
+ "people/crowd/woman1.npz": {
+  "bytes": 1685882,
+  "sha256": "558622e3bf46de7e3597506408c40de4c3a9f0aaeda7bcc0a78759089e610d53",
+  "parts": [
+   "people/crowd/woman1.npz"
+  ]
+ },
+ "people/crowd/woman2.npz": {
+  "bytes": 1732250,
+  "sha256": "972c802119314e3d273212493160b7f46e5bc889619afb5341270d9a705f18ae",
+  "parts": [
+   "people/crowd/woman2.npz"
+  ]
+ },
+ "people/sim/bezalel.npz": {
+  "bytes": 465797,
+  "sha256": "e0d6971d1fad2cf3a9371bc84eb20076ce5bd1e1c0429fc02e376a45c8849d12",
+  "parts": [
+   "people/sim/bezalel.npz"
+  ]
+ },
+ "people/sim/bezalel_tunic.npy": {
+  "bytes": 289808,
+  "sha256": "2750760d0e0592a5675f3b9dc0d8948bf3ba6b21ac1983c3db8ab33671ced3f0",
+  "parts": [
+   "people/sim/bezalel_tunic.npy"
+  ]
+ },
+ "people/sim/huram.npz": {
+  "bytes": 500162,
+  "sha256": "6e84aaf1687fb1344e2f9e56af42157fd4329d454f29f3fe766174a31bea97f7",
+  "parts": [
+   "people/sim/huram.npz"
+  ]
+ },
+ "people/sim/huram_tunic.npy": {
+  "bytes": 312896,
+  "sha256": "7a4d9f42207b093d8785684ce16698ffe4af60aec84e2291d61546dee7753dca",
+  "parts": [
+   "people/sim/huram_tunic.npy"
+  ]
+ },
+ "people/sim/ithamar.npz": {
+  "bytes": 477430,
+  "sha256": "3ffbcc6acbd0260dbbae2ea5d6b669da87781054739709589efc70d22d44c51a",
+  "parts": [
+   "people/sim/ithamar.npz"
+  ]
+ },
+ "people/sim/ithamar_tunic.npy": {
+  "bytes": 346688,
+  "sha256": "1288970d2a1fe42af3214b7c80b1f7508fe94a0d2446707ba1c25bbf45bb7d96",
+  "parts": [
+   "people/sim/ithamar_tunic.npy"
+  ]
+ },
+ "people/sim/lamps.npz": {
+  "bytes": 479598,
+  "sha256": "2aa4d2b8a7641446c4f8becf05dfb149bb449c7f1859bcdc5675c5fe61704b42",
+  "parts": [
+   "people/sim/lamps.npz"
+  ]
+ },
+ "people/sim/lamps_tunic.npy": {
+  "bytes": 348608,
+  "sha256": "397f0fb02fde4db71c8bfe9e6f05f37182d4273ae8c65825dd46156deaf307aa",
+  "parts": [
+   "people/sim/lamps_tunic.npy"
+  ]
+ },
  "people/sim/mirror.npz": {
   "bytes": 572845,
   "sha256": "1cf3371eac3c72fe11ca0f5000f025e1ee4933a30e0a5ca4e0ebc2b3876f8691",
   "parts": [
    "people/sim/mirror.npz"
+  ]
+ },
+ "people/sim/oholiab.npz": {
+  "bytes": 515712,
+  "sha256": "04355b23cb2118e5a93c631b335d0f995edaf1f206d303cf65758376814fee1a",
+  "parts": [
+   "people/sim/oholiab.npz"
+  ]
+ },
+ "people/sim/oholiab_tunic.npy": {
+  "bytes": 374240,
+  "sha256": "17e38fb1a3e2cd7b576fc5613350b2f46b1a8a102ca1072f7acb2ac32ded3e2e",
+  "parts": [
+   "people/sim/oholiab_tunic.npy"
+  ]
+ },
+ "people/sim/porter.npz": {
+  "bytes": 514603,
+  "sha256": "26dcf68357c01b9bdbb6fbcc361b44822a8a5b5f93a50bbc74b3847f08451b39",
+  "parts": [
+   "people/sim/porter.npz"
+  ]
+ },
+ "people/sim/porter_tunic.npy": {
+  "bytes": 306656,
+  "sha256": "7269f7403ec8fc0cbd4b01d7d6eb1b95b44f59a708e4ad28f23463b5474e350d",
+  "parts": [
+   "people/sim/porter_tunic.npy"
+  ]
+ },
+ "people/sim/solomon.npz": {
+  "bytes": 650513,
+  "sha256": "a33f05f23aead51b6c668241b1cf80ee29545172edac28104c48285f4360b291",
+  "parts": [
+   "people/sim/solomon.npz"
+  ]
+ },
+ "people/sim/solomon_tunic.npy": {
+  "bytes": 410096,
+  "sha256": "2e10c1b0dae171a5c83bc807a86ff6b8b68d374dcb63f24d6fda01a6eba4cdfa",
+  "parts": [
+   "people/sim/solomon_tunic.npy"
+  ]
+ },
+ "people/sim/trumpeter.npz": {
+  "bytes": 451117,
+  "sha256": "33a1f49c202c92a068b343d55aa762eb2d10f0d8125eec633fe7a215f9045e40",
+  "parts": [
+   "people/sim/trumpeter.npz"
+  ]
+ },
+ "people/sim/trumpeter_tunic.npy": {
+  "bytes": 327392,
+  "sha256": "e4163e251684f3d156db3a6a5c3ac38c50a83d79a45f83416ad00e735d245b2c",
+  "parts": [
+   "people/sim/trumpeter_tunic.npy"
   ]
  },
  "sinai_relief.npz": {
