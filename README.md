@@ -25,6 +25,8 @@ npm run build      # static site in dist/ (needs a web server; it will not open 
 - **Model:** the live 3D model. Peel off the coverings, cut a section, change the time of day or the cubit length.
 - **Walk:** move through it yourself.
 
+Beside the Tabernacle, **Into the camp** takes you to the wilderness of Sinai, among the tents of the tribes, with people, flocks and hearths. Numbers 2 says which tribe camped where; the ways, the people and the number of tents are invented, and the page says so.
+
 Beside the Temple, **Into the city** takes you back to about 950 BC, into a crowded street of Jerusalem on the way to the feast, with donkeys, sheep and goats among the people. The text gives no plan of the city, so its streets, houses, people and animals are invented, and the page says so.
 
 ## For AI agents

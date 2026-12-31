@@ -57,4 +57,4 @@ Phones load about 120 people instead of 219, fewer animals, and leave out three 
 - From very close, a robe can come through the head cloth of a woman who walks.
 - Animals make no sound and never stop to eat while they are led.
 - Safari, Firefox and a real phone.
-- The desert camp round the Tabernacle has no crowd.
+- The desert camp has its own note: `camp.md`.

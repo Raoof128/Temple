@@ -10,7 +10,7 @@ State when the first machine was packed up. All paths are relative to the reposi
 | `veils` | Saved and usable. The script has newer settings than the saved file (see below) | `veil` of `tab.veil`, `screen` of `tab.door`, `half` of `tmp.veil` | 6,850 of 30,000 |
 | `tent_coverings` | Saved and usable. Seen in quick previews only, never in a path-traced picture | `curtain`, `clasp` of `tab.linen` and `tab.goat`, `cover` of `tab.ram` and `tab.tachash` | 57,214 of 90,000 |
 | `court_hangings` | Saved and usable, whole court. Only the south-east corner was looked at closely, and only in quick previews | five hangings of `tab.court`, `screen` of `tab.gate`, `cord` and `pin` of `tab.pins` | 50,336 of 70,000 |
-| `camp` | Interim. Tents and household goods only. No standards, no web copy | `tent` of `tab.camp` only | none yet |
+| `camp` | Interim. Tents and household goods only. No standards. The page has its own light copy with standards, see `camp.md` | `tent` of `tab.camp` only | in `public/assets/camp` |
 
 The simple poles and banners of `tab.standards` stay visible until the full camp build has run.
 

@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Raouf: The desert camp is alive in the browser model: **Into the camp** beside the Tabernacle. All 433 tents with ways between them, hearths, twelve standards, people and flocks, by day, dusk and night. Built by `studio/build_camp_web.py`, checked by `tests/camp.test.js`.
 - Raouf: Dusk and night for the 15 viewpoints that see the sky, each looked at before it went in. The camp has fires after sunset, gold stays gold in lamplit rooms, and the porch has its own exposure (`EVENING` in `studio/render_world.py`).
 - Raouf: The path before the gate of the court runs on into the road. It used to end in a straight line. The day views of the gate, the camp and the open tent are new.
 - Raouf: Bezalel stands in the day view from the tent door, where he was missing.
