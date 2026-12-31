@@ -21,7 +21,7 @@ SIM = P.HERE / "crowd"; SIM.mkdir(exist_ok=True); FRAMES = 24
 
 class Walker(B.Figure):
     """A figure without a station: it stands, is dressed, and walks on the spot."""
-    walk = {}; wrap = False; bearded = 0.0; grey = 0.0; faces = {k: ({}, {}) for k in B.POSES}; settle_cycles = 2; drag = 3.2; belted = True; stands = False; ease = 1.06; settle = .22; stiff = 7e-6; blouse = .02; chin = {}; belt_h = .050
+    walk = {}; wrap = False; bearded = 0.0; grey = 0.0; faces = {k: ({}, {}) for k in B.POSES}; settle_cycles = 2; drag = 3.2; belted = True; stands = False; extra = False; ease = 1.06; settle = .22; stiff = 7e-6; blouse = .02; chin = {}; belt_h = .050
     def __init__(self): self.p = P.Person({"warp": P.soften_chest, **self.spec}); self.st = {}; self.gait = (Stand if self.stands else Gait)(self.p, **self.walk); self.rng = np.random.default_rng(self.seed); self.poses()
     def poses(self):
         self.st = {"dress": P.arms_out(self.p)}; self.set(self.stand("L", 0, 2, 0, 0), 3)
@@ -114,8 +114,53 @@ class Woman2(Walker):
 @person
 class Boy(Walker):
     """A boy of about ten who has been told not to run."""
-    id = "boy"; seed = 16; paint = str(P.SYS / "skins/young_caucasian_male2/young_lightskinned_male_diffuse2.png"); tone = (.34, .195, .12); belt_z = .80; tunic = dict(cell=.020, half=.27, hem=.31, bottom=.26, sleeve=.38, cuff=.115, neck=.066); thatch = .9; belt_h = .035
-    spec = dict(sex=1, age=.19, muscle=.45, weight=.45, height=.5, metres=1.36, race=(.6, .2, .2)); walk = dict(speed=1.12, period=.90, arm=1.25, bob=.020, width=.065)
+    id = "boy"; seed = 16; paint = str(P.SYS / "skins/young_caucasian_male2/young_lightskinned_male_diffuse2.png"); tone = (.34, .195, .12); belt_z = .81; tunic = dict(cell=.020, half=.26, hem=.32, bottom=.19, sleeve=.38, cuff=.115, neck=.066); thatch = .9; belt_h = .035
+    spec = dict(sex=1, age=.20, muscle=.45, weight=.45, height=.5, metres=1.36, race=(.6, .2, .2)); walk = dict(speed=1.12, period=.90, arm=1.25, bob=.020, width=.065)
+
+
+@person
+class Man3(Walker):
+    """A porter of the market, dark and strong, with a cloth round his head."""
+    id = "man3"; seed = 17; tone = (.17, .088, .050); belt_z = 1.04; tunic = dict(MEN, bottom=.36, half=.36, sleeve=.40, cuff=.14); wrap = True; bearded = .7; paint = str(P.SYS / "skins/middleage_african_male/middleage_darkskinned_male_diffuse.png")
+    spec = dict(sex=1, age=.58, muscle=.80, weight=.58, height=.65, metres=1.77, race=(.2, .7, .1), shape={"nose/nose-scale-horiz-incr": .2}); walk = dict(speed=1.14, period=1.12, sway=.03)
+
+
+@person
+class Man4(Walker):
+    """A thin young scribe's boy grown tall, always a little late."""
+    id = "man4"; seed = 18; extra = True; tone = (.37, .225, .14); belt_z = 1.03; tunic = dict(MEN, bottom=.20, half=.325); thatch = .9; bearded = .25; paint = str(P.SYS / "skins/young_asian_male/young_lightskinned_male_diffuse3.png")
+    spec = dict(sex=1, age=.44, muscle=.42, weight=.34, height=.65, metres=1.76, race=(.6, .1, .3), shape={"nose/nose-hump-incr": .2, "head/head-fat-decr": .4}); walk = dict(speed=1.36, period=1.04, arm=1.0)
+
+
+@person
+class Woman3(Walker):
+    """A young woman who knows everybody in the street."""
+    id = "woman3"; seed = 19; paint = str(P.SYS / "skins/young_african_female/young_darkskinned_female_diffuse.png"); tone = (.205, .108, .062); belt_z = 1.02; tunic = dict(cell=.023, half=.33, hem=.46, bottom=.06, sleeve=.52, cuff=.14); belt_h = .035
+    spec = dict(sex=0, age=.48, muscle=.46, weight=.45, height=.55, metres=1.63, race=(.3, .6, .1)); walk = dict(speed=1.04, period=1.08, width=.062, arm=.75, sway=.022)
+    def layers(self): return [self.headcloth("shawl", -.58, .62, .70, cell=.023, bend=1.2e-5)]
+
+
+@person
+class Woman4(Walker):
+    """A grandmother. The street makes room."""
+    id = "woman4"; seed = 20; extra = True; paint = str(P.SYS / "skins/old_caucasian_female/old_lightskinned_female_diffuse.png"); tone = (.36, .22, .145); belt_z = .93; tunic = dict(cell=.023, half=.35, hem=.47, bottom=.05, sleeve=.55, cuff=.15); belt_h = .035
+    spec = dict(sex=0, age=.92, muscle=.35, weight=.60, height=.35, metres=1.51, race=(.6, .15, .25), shape={"nose/nose-hump-incr": .4}); walk = dict(speed=.66, period=1.24, width=.075, lean=9, arm=.45, crouch=.03)
+    def layers(self): return [self.headcloth("shawl", -.62, .68, .82, cell=.023, bend=1.2e-5)]
+
+
+@person
+class Girl(Walker):
+    """A girl of about eight, sent for bread."""
+    id = "girl"; seed = 23; paint = str(P.SYS / "skins/young_caucasian_female2/young_lightskinned_female_diffuse2.png"); tone = (.33, .19, .118); belt_z = .745; tunic = dict(cell=.020, half=.26, hem=.32, bottom=.12, sleeve=.36, cuff=.11, neck=.064); belt_h = .030
+    spec = dict(sex=0, age=.16, muscle=.42, weight=.46, height=.5, metres=1.27, race=(.6, .2, .2)); walk = dict(speed=1.02, period=.86, arm=1.1, bob=.020, width=.058)
+    def layers(self): return [self.headcloth("shawl", -.42, .42, .46, cell=.021, bend=1.0e-5)]
+
+
+@person
+class Small(Walker):
+    """A child of about six who keeps up, mostly."""
+    id = "small"; seed = 24; extra = True; paint = str(P.SYS / "skins/young_caucasian_male/young_lightskinned_male_diffuse.png"); tone = (.30, .168, .102); belt_z = .66; tunic = dict(cell=.019, half=.245, hem=.30, bottom=.16, sleeve=.31, cuff=.105, neck=.062); thatch = .9; belt_h = .028
+    spec = dict(sex=1, age=.115, muscle=.42, weight=.50, height=.5, metres=1.13, race=(.5, .3, .2)); walk = dict(speed=.98, period=.78, arm=1.2, bob=.020, width=.056)
 
 
 @person
@@ -275,7 +320,7 @@ def web(w):
     def put(a): at = len(blob); blob.extend(np.ascontiguousarray(a).tobytes()); blob.extend(b"\0" * (-len(blob) % 4)); return at
     for total in (6400, 1900, 480): l = level(total); n = len(l["uv"]); lods.append(dict(points=n, triangles=len(l["T"]), index=put(l["T"]), uv=put(l["uv"]), part=put(l["part"]), shade=put(l["ao"]), path=put(l["data"])))
     (out / f"{w.id}.bin").write_bytes(blob); Image.fromarray((sheet(w) * 255).astype(np.uint8)).save(out / f"{w.id}.jpg", quality=86, optimize=True); ix = out / "index.json"; d = json.loads(ix.read_text()) if ix.exists() else {"frames": FRAMES, "scale": SCALE, "lift": LIFT, "people": []}
-    d["people"] = sorted([q for q in d["people"] if q["id"] != w.id] + [dict(id=w.id, stands=w.stands, speed=g.speed, period=g.period, height=w.spec["metres"], lods=lods)], key=lambda q: q["id"]); ix.write_text(json.dumps(d, indent=1)); print(w.id, len(blob) // 1024, "KB,", [(l["points"], l["triangles"]) for l in lods], flush=True)
+    d["people"] = sorted([q for q in d["people"] if q["id"] != w.id] + [dict(id=w.id, stands=w.stands, speed=g.speed, period=g.period, height=w.spec["metres"], **({"extra": True} if w.extra else {}), lods=lods)], key=lambda q: q["id"]); ix.write_text(json.dumps(d, indent=1)); print(w.id, len(blob) // 1024, "KB,", [(l["points"], l["triangles"]) for l in lods], flush=True)
 
 
 if __name__ == "__main__":
