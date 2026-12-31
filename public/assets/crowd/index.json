@@ -11,31 +11,31 @@
    "height": 1.36,
    "lods": [
     {
-     "points": 3972,
-     "triangles": 6641,
+     "points": 3974,
+     "triangles": 6628,
      "index": 0,
-     "uv": 39848,
-     "part": 71624,
-     "shade": 75596,
-     "path": 79568
+     "uv": 39768,
+     "part": 71560,
+     "shade": 75536,
+     "path": 79512
     },
     {
-     "points": 1444,
-     "triangles": 2155,
-     "index": 842192,
-     "uv": 855124,
-     "part": 866676,
-     "shade": 868120,
-     "path": 869564
+     "points": 1451,
+     "triangles": 2159,
+     "index": 842520,
+     "uv": 855476,
+     "part": 867084,
+     "shade": 868536,
+     "path": 869988
     },
     {
-     "points": 480,
-     "triangles": 618,
-     "index": 1146812,
-     "uv": 1150520,
-     "part": 1154360,
-     "shade": 1154840,
-     "path": 1155320
+     "points": 483,
+     "triangles": 619,
+     "index": 1148580,
+     "uv": 1152296,
+     "part": 1156160,
+     "shade": 1156644,
+     "path": 1157128
     }
    ]
   },
@@ -638,6 +638,42 @@
      "part": 1302628,
      "shade": 1303152,
      "path": 1303676
+    }
+   ]
+  },
+  {
+   "id": "girl",
+   "stands": false,
+   "speed": 1.02,
+   "period": 0.86,
+   "height": 1.27,
+   "lods": [
+    {
+     "points": 3952,
+     "triangles": 6628,
+     "index": 0,
+     "uv": 39768,
+     "part": 71384,
+     "shade": 75336,
+     "path": 79288
+    },
+    {
+     "points": 1429,
+     "triangles": 2158,
+     "index": 838072,
+     "uv": 851020,
+     "part": 862452,
+     "shade": 863884,
+     "path": 865316
+    },
+    {
+     "points": 482,
+     "triangles": 618,
+     "index": 1139684,
+     "uv": 1143392,
+     "part": 1147248,
+     "shade": 1147732,
+     "path": 1148216
     }
    ]
   },
@@ -1316,6 +1352,79 @@
    ]
   },
   {
+   "id": "man3",
+   "stands": false,
+   "speed": 1.14,
+   "period": 1.12,
+   "height": 1.77,
+   "lods": [
+    {
+     "points": 4550,
+     "triangles": 7562,
+     "index": 0,
+     "uv": 45372,
+     "part": 81772,
+     "shade": 86324,
+     "path": 90876
+    },
+    {
+     "points": 1543,
+     "triangles": 2290,
+     "index": 964476,
+     "uv": 978216,
+     "part": 990560,
+     "shade": 992104,
+     "path": 993648
+    },
+    {
+     "points": 517,
+     "triangles": 682,
+     "index": 1289904,
+     "uv": 1293996,
+     "part": 1298132,
+     "shade": 1298652,
+     "path": 1299172
+    }
+   ]
+  },
+  {
+   "id": "man4",
+   "stands": false,
+   "speed": 1.36,
+   "period": 1.04,
+   "height": 1.76,
+   "extra": true,
+   "lods": [
+    {
+     "points": 3969,
+     "triangles": 6624,
+     "index": 0,
+     "uv": 39744,
+     "part": 71496,
+     "shade": 75468,
+     "path": 79440
+    },
+    {
+     "points": 1449,
+     "triangles": 2156,
+     "index": 841488,
+     "uv": 854424,
+     "part": 866016,
+     "shade": 867468,
+     "path": 868920
+    },
+    {
+     "points": 488,
+     "triangles": 620,
+     "index": 1147128,
+     "uv": 1150848,
+     "part": 1154752,
+     "shade": 1155240,
+     "path": 1155728
+    }
+   ]
+  },
+  {
    "id": "sheep",
    "animal": true,
    "skin": "sheep",
@@ -1882,6 +1991,43 @@
    ]
   },
   {
+   "id": "small",
+   "stands": false,
+   "speed": 0.98,
+   "period": 0.78,
+   "height": 1.13,
+   "extra": true,
+   "lods": [
+    {
+     "points": 3927,
+     "triangles": 6625,
+     "index": 0,
+     "uv": 39752,
+     "part": 71168,
+     "shade": 75096,
+     "path": 79024
+    },
+    {
+     "points": 1427,
+     "triangles": 2156,
+     "index": 833008,
+     "uv": 845944,
+     "part": 857360,
+     "shade": 858788,
+     "path": 860216
+    },
+    {
+     "points": 486,
+     "triangles": 620,
+     "index": 1134200,
+     "uv": 1137920,
+     "part": 1141808,
+     "shade": 1142296,
+     "path": 1142784
+    }
+   ]
+  },
+  {
    "id": "trader",
    "stands": true,
    "speed": 0.0,
@@ -1986,6 +2132,79 @@
      "part": 1153968,
      "shade": 1154444,
      "path": 1154920
+    }
+   ]
+  },
+  {
+   "id": "woman3",
+   "stands": false,
+   "speed": 1.04,
+   "period": 1.08,
+   "height": 1.63,
+   "lods": [
+    {
+     "points": 3984,
+     "triangles": 6641,
+     "index": 0,
+     "uv": 39848,
+     "part": 71720,
+     "shade": 75704,
+     "path": 79688
+    },
+    {
+     "points": 1443,
+     "triangles": 2153,
+     "index": 844616,
+     "uv": 857536,
+     "part": 869080,
+     "shade": 870524,
+     "path": 871968
+    },
+    {
+     "points": 481,
+     "triangles": 620,
+     "index": 1149024,
+     "uv": 1152744,
+     "part": 1156592,
+     "shade": 1157076,
+     "path": 1157560
+    }
+   ]
+  },
+  {
+   "id": "woman4",
+   "stands": false,
+   "speed": 0.66,
+   "period": 1.24,
+   "height": 1.51,
+   "extra": true,
+   "lods": [
+    {
+     "points": 3989,
+     "triangles": 6627,
+     "index": 0,
+     "uv": 39764,
+     "part": 71676,
+     "shade": 75668,
+     "path": 79660
+    },
+    {
+     "points": 1450,
+     "triangles": 2161,
+     "index": 845548,
+     "uv": 858516,
+     "part": 870116,
+     "shade": 871568,
+     "path": 873020
+    },
+    {
+     "points": 479,
+     "triangles": 620,
+     "index": 1151420,
+     "uv": 1155140,
+     "part": 1158972,
+     "shade": 1159452,
+     "path": 1159932
     }
    ]
   }
