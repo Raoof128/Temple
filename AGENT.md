@@ -26,7 +26,7 @@ Units are cubits. Model axes: +X north, +Y up, +Z east. The doors face east. In 
 | Rebuild a sculpted part | `node studio/export_scene.mjs <structure>`, `studio/build_<name>.py`, then `studio/check_assets.py <name>` and `python3 studio/index_assets.py` |
 | Render a viewpoint | `studio/render_world.py`, then `python3 studio/publish_panos.py` |
 | Run a heavy job on a Mac | `python studio/tools/guard.py --gb 5.5 -- python <script>`. It stops the job before memory runs out |
-| Render all viewpoints with little memory | `studio/tools/render_all.sh <folder>`, then `python studio/publish_panos.py <folder>` |
+| Render all viewpoints with little memory | `studio/tools/render_all.sh <folder> [temple:s-sea ...]`, then `python studio/publish_panos.py <folder> [s-sea,...]` |
 | Render on a graphics card | Set `TEMPLE_GPU=METAL` (Mac), `OPTIX` or `CUDA` (NVIDIA). Try `studio/speed_test.py` first |
 | Change the story | `src/game`, then `npm test` |
 | Change the city or its crowd | `studio/build_city.py`, `studio/build_crowd.py`, `src/app/city.js`, `src/app/crowd.js`, then `npm test` |
@@ -48,3 +48,4 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 - Raouf: 2026-12-31. All nine people are rendered; eight still have to be saved. In `studio/build_people.py`, a function that only measures the body must put its pose back. Faces of clear surfaces must point outward, or they mirror. The packed files in `studio/pack` are older than the models of this day: run `studio/pack.py pack` once the priest and the people are saved.
 - Raouf: 2026-12-31. The living city stands in the browser model: `src/app/city.js`, `crowd.js`, `arrive.js`, built by `studio/build_city.py` and `build_crowd.py`. Read `studio/notes/city.md` first. The crowd stays out of the holy places, and the label "reconstruction" stays on the arrival page. Check it with motion on (`motion: true` in `scripts/browser.mjs`), because reduced motion stands everybody still.
 - Raouf: 2026-12-31. All nine people and the priest are saved. After a change to a person's light copy only, run `build_people.py <id> idle web` (about a minute), then `index_assets.py`.
+- Raouf: 2026-12-31. The 14 viewpoints with people are new, with talking and reacting poses. After changing a person, render the pieces again with `POSES=only PATCH=1 studio/tools/render_all.sh <folder> <view>` and publish that view alone. Small bright specks on skin need more samples (`SPP=192 NOISE=.006`). After changing a game panel, look at the pictures of `check_game.mjs --3d` at phone size: the checks do not notice a head that is cut off.

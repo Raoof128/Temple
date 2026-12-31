@@ -36,6 +36,12 @@
 - Raouf: Saved all nine people and the high priest with clear eyes. The people stand in the browser model in place of the plain stand-ins. The rendered viewpoints still show the old state.
 - Raouf: Silver, bronze and gold that people carry now shine like metal in the browser. Solomon has more strands of hair there.
 - Raouf: `studio/check_assets.py` compares people with the floors of their building. The lamp keeper stands on a raised floor and was reported as floating.
+- Raouf: Rendered the 14 viewpoints that show people again, at 4096 x 2048. All nine people and the high priest stand in them as they are now, and the nine talk and react there. Each view was looked at before it went in.
+- Raouf: `studio/tools/render_all.sh` builds and thins a scene once, saves it, and opens it in a new process for every strip and pose. Views that needed more than 7 GB before now fit on a Mac with 8 GB. `SPP`, `NOISE`, `GB`, `WIDTHS`, `POSES=only` and `PATCH=1` steer it.
+- Raouf: `studio/publish_panos.py <folder> <views>` publishes single views and leaves the others alone.
+- Raouf: The lamp keeper has a soft warm light of his own. Only cool daylight reached him, and in a room balanced for gold he looked teal. This is not true to life; the notes say so.
+- Raouf: A white speck above the Porter's lip is gone. It was sunlight on skin, drawn with too few samples.
+- Raouf: In the game, tall panels no longer cut off the heads of people in the photoreal view, on phones above all. The view looks higher and wider when little of it shows, and aims again when the panel changes.
 
 ## 2026-12-30
 
