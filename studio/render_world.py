@@ -39,6 +39,7 @@ DRESS = {("tab.boards", "board"): "goldWall"}  # sheet gold nailed over wood (Ex
 EVENING = {"s-porch": {"dusk": 1.1, "night": 1.8}}
 WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight outweighs the lamps, so the camera is set between the two
          **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
+CITY = {"s-air", "s-open"}  # the views from above, which look over the wall of the court into the city (build_city_asset.py)
 THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
 CENSER = {"t-most": (1.0, (.9, -.5, -1.3)), "s-debir": (12.0, (3.5, 1.5, 7.0))}  # strength and place, measured from the camera. In the Temple it hangs high: held low, the Ark mirrored it as a white patch
 # The lamp keeper faces the doors, so only cool daylight falls on his front, and a camera balanced for lamps in a room of gold turned
@@ -58,6 +59,7 @@ def scene(removed, stations):
         bpy.ops.wm.open_mainfile(filepath=str(f.resolve()), load_ui=False); bpy.context.scene.cycles.device = "GPU" if core.gpu() else "CPU"; mem("scene opened"); sky = optional("sky")
         if sky and bpy.context.scene.world.name.split(".")[0] != f"sky_{a.time}": sky.apply(a.time, a.structure)  # one saved scene serves every time of day
         if sky: sky.hearths(a.time)
+        if bpy.data.objects.get("city_lamps"): optional("build_city_asset").evening(a.time)
         return sky
     sky = assemble(removed, stations); mend()
     if f:
@@ -99,6 +101,7 @@ def assemble(removed, stations=()):
             if other or 0 < layers.get(k, o.get("layer", 0)) <= removed:
                 o.hide_render = True
                 if a.lean: bpy.data.objects.remove(o)
+    if prefix == "tmp." and stations and set(stations) <= CITY and not a.no_assets and (core.ASSETS / "city.blend").exists(): names.append("city"); core.load_asset("city", material=get)
     if not any(n.startswith("env_") for n in names):  # stand-in ground until the landscape is built
         bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -0.01 if prefix == "tab." else -0.3)); bpy.context.object.data.materials.append(get("sand"))
         for l in bpy.context.object.data.uv_layers[0].data: l.uv *= 900
@@ -121,13 +124,15 @@ def assemble(removed, stations=()):
     full = set(stations) == {"s-debir"}  # four gold figures in one room do not fit in 8 GB either, but here nothing goes below what a 4096 pixel picture shows
     if a.lean and (place == {"outside"} or full):
         import slim_asset
-        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096) if full else a.lod or a.w, density=min([THIN.get(i, 1.) for i in stations])); bpy.data.orphans_purge(do_recursive=True)
+        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096) if full else a.lod or a.w, least=3000 if set(stations) <= CITY else 20000, density=min([THIN.get(i, 1.) for i in stations])); bpy.data.orphans_purge(do_recursive=True)
     elif a.lean:  # rooms keep every carving; the people outside the door need only the points that can be seen
         import slim_asset
         slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096), least=2000, only=("priest_", "ppl.")); bpy.data.orphans_purge(do_recursive=True)
+    if "city" in names: optional("build_city_asset").settle()  # after the thinning, which may bring a stored copy of the whole hill
     print("[assets]", names, "left out:", hidden)
     mem("thinned")
     if sky: sky.apply(a.time, a.structure); sky.lamps(a.structure)
+    if "city" in names: optional("build_city_asset").evening(a.time)
     else: core.neutral_light()
     return sky
 
