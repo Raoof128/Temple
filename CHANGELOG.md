@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Raouf: The view above the court looks over a living Jerusalem, by day, dusk and night: 160 footprints, about 490 people and animals, neighbours on the roofs, lamps after sunset. A reconstruction, as the page says. See `studio/notes/city-from-above.md`.
+- Raouf: Rendered views can be 8192 x 4096. The page shows the small picture first, then 4096, then the large one on computers with room for it. Phones stay with 4096. `tests/photo.test.js` checks the files.
 - Raouf: The desert camp is alive in the browser model: **Into the camp** beside the Tabernacle. All 433 tents with ways between them, hearths, twelve standards, people and flocks, by day, dusk and night. Built by `studio/build_camp_web.py`, checked by `tests/camp.test.js`.
 - Raouf: Dusk and night for the 15 viewpoints that see the sky, each looked at before it went in. The camp has fires after sunset, gold stays gold in lamplit rooms, and the porch has its own exposure (`EVENING` in `studio/render_world.py`).
 - Raouf: The path before the gate of the court runs on into the road. It used to end in a straight line. The day views of the gate, the camp and the open tent are new.
