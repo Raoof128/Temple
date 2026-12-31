@@ -455,8 +455,8 @@
   ]
  },
  "people/crowd/boy.npz": {
-  "bytes": 788808,
-  "sha256": "2706449d8b36ad1fa2814d3ecf658eaf093b301488f63b1fc770ce2b99dbae30",
+  "bytes": 780168,
+  "sha256": "a0f92f48480670f420a69f5b54fe055e1f0cef75dc9a4f82fa962045d4c7e1e5",
   "parts": [
    "people/crowd/boy.npz"
   ]
@@ -466,6 +466,13 @@
   "sha256": "40b5d9b3bfcfd1a684ca779f319bb32c8c089115564ec379c26d7a4702ce62d7",
   "parts": [
    "people/crowd/elder.npz"
+  ]
+ },
+ "people/crowd/girl.npz": {
+  "bytes": 1021178,
+  "sha256": "7f6d078404be647ad7887bb12d1ff5a3c96b9f60b7d90d7d3537081ddcf4aa82",
+  "parts": [
+   "people/crowd/girl.npz"
   ]
  },
  "people/crowd/listener.npz": {
@@ -489,6 +496,27 @@
    "people/crowd/man2.npz"
   ]
  },
+ "people/crowd/man3.npz": {
+  "bytes": 948360,
+  "sha256": "b14246fd85173b34b3d0316cbdbb3f3b598455756635683422777992f05e8e4c",
+  "parts": [
+   "people/crowd/man3.npz"
+  ]
+ },
+ "people/crowd/man4.npz": {
+  "bytes": 1030152,
+  "sha256": "e5ad8716414e89f39b519c01ed8bed82f5ded4711fb9563418d66f2d80b94f1c",
+  "parts": [
+   "people/crowd/man4.npz"
+  ]
+ },
+ "people/crowd/small.npz": {
+  "bytes": 652296,
+  "sha256": "a1e630f8f9476d7bf3de549340a8e9a3107257c9f24ef755c9ceddf401a50330",
+  "parts": [
+   "people/crowd/small.npz"
+  ]
+ },
  "people/crowd/trader.npz": {
   "bytes": 1055496,
   "sha256": "91662d83ddd39a32afab9dfc1d47c42db27222feb724721d82d3e5757cee7fa8",
@@ -508,6 +536,20 @@
   "sha256": "972c802119314e3d273212493160b7f46e5bc889619afb5341270d9a705f18ae",
   "parts": [
    "people/crowd/woman2.npz"
+  ]
+ },
+ "people/crowd/woman3.npz": {
+  "bytes": 1520570,
+  "sha256": "2872a670b2fc8dc8e42de3ed7d34dc03311cfb279e37832df02f364b9dafaf4d",
+  "parts": [
+   "people/crowd/woman3.npz"
+  ]
+ },
+ "people/crowd/woman4.npz": {
+  "bytes": 1642106,
+  "sha256": "466432a9e2f3e91caca46b9c5f22f2b861fe8622b3af3e1d196bae3bea1ad894",
+  "parts": [
+   "people/crowd/woman4.npz"
   ]
  },
  "people/sim/bezalel.npz": {
