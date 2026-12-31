@@ -570,6 +570,16 @@
   ]
  },
  {
+  "file": "ppl_huram.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "ppl.huram",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "ppl_ithamar.glb",
   "structure": "tabernacle",
   "replaces": [
