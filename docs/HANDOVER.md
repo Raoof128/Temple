@@ -48,14 +48,14 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
 | High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
 | The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
-| The living city | A street with houses, stalls and a walking crowd, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
+| The living city | A street with houses, stalls, a walking crowd of fourteen different bodies, donkeys, sheep and goats, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
 | Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. The 14 that show people were rendered again with the finished ones. No dusk or night yet | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
-1. Bring more life into the city: animals, water carriers, children, more faces (`studio/notes/city.md`). Then the desert camp in the same way.
+1. Bring the desert camp to life in the same way as the city (`studio/notes/city.md`): walking people and animals between the tents.
 2. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
 3. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
 4. Play both chapters by hand, on a computer and on a phone.
