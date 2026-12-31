@@ -39,3 +39,15 @@ test('stored walks are whole, light and close on themselves', () => {
 });
 
 test('the city stays light enough to load', () => { assert.ok(statSync(at('city/city.bin')).size < 15e6); assert.ok(city.parts.reduce((a, p) => a + p.triangles, 0) < 480000); });
+
+test('animals have a place to stand: out of the way, off the walls and outside the court', () => {
+  const kinds = new Set(crowd.people.filter((p) => p.animal && p.stands).map((p) => p.id)), long = { donkey: 4.3, sheep: 2.9, goat: 2.9 }; assert.ok(city.tethers.length >= 12);
+  for (const [x, z, yaw, who] of city.tethers) {
+    assert.ok(kinds.has(`${who}_rest`), who); assert.ok(z > 107 || Math.abs(x) > 66, `a ${who} stands in the court at ${x}, ${z}`);
+    for (const s of [-0.5, 0, 0.5]) { const px = x + Math.sin(yaw) * long[who] * s, pz = z + Math.cos(yaw) * long[who] * s; assert.ok(!city.blocks.some((c) => inside(c, px, pz, 0.1)), `a ${who} stands in a wall at ${x}, ${z}`); }
+  }
+});
+
+test('an animal shares one hide between walking and standing, and says where its load and its halter go', () => {
+  for (const p of crowd.people.filter((q) => q.animal)) { assert.ok(statSync(at(`crowd/${p.skin}.jpg`)).size > 2e4); for (const k of ['mount', 'muzzle']) { assert.equal(p[k].length, crowd.frames); for (const v of p[k]) assert.ok(v[1] > 0.1 && v[1] < p.height * 1.05, `${p.id}: ${k} at ${v}`); } assert.ok(p.stands ? p.speed === 0 : p.speed > 0.4 && p.speed < 1.6, `${p.id} walks at ${p.speed}`); }
+});
