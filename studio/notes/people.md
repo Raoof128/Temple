@@ -2,17 +2,17 @@
 
 ## State in one line
 
-**All nine have been path traced in three poses and looked at from close by (2026-12-31). Only the woman of the mirrors is saved and stands in the game.**
-Her saved files (`work/assets/ppl_mirror.blend`, the web copy and the view `t-laver`) are older than the eye fix below, so she must be saved and rendered again.
-The other eight still have to be saved (`save web`) and rendered into the views they stand in.
+**All nine have been path traced in three poses and looked at from close by (2026-12-31). They are saved, and their web copies stand in the browser model.**
+The rendered viewpoints are older: `t-laver` shows the woman of the mirrors with the old eyes, and the other eight are not in their views yet.
+For a new light copy alone: `python build_people.py <id> idle web`, about a minute, then `python3 index_assets.py`.
 
 ## Per person
 
 | id | three poses rendered and seen | clothes simulated | saved, web copy, in the views |
 |---|---|---|---|
-| mirror | yes; the talking mouth is a little stiff | yes | yes, but from before the eye fix |
-| porter, huram, ithamar, bezalel, lamps, oholiab, trumpeter | yes, with all fixes below | yes | no |
-| solomon | yes; not yet looked at with the eye fix | yes | no |
+| mirror | yes; the talking mouth is a little stiff | yes | saved and web copy; the view has the old eyes |
+| porter, huram, ithamar, bezalel, lamps, oholiab, trumpeter | yes, with all fixes below | yes | saved and web copy; not in the views |
+| solomon | yes; with the eye fix only seen in the browser | yes | saved and web copy; not in the views |
 
 ## Commands (run from `studio/`, with the Python of `requirements.txt` plus scipy 1.18.1; a C compiler named `gcc` must exist)
 
