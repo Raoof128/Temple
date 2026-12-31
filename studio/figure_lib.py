@@ -190,7 +190,7 @@ def heat(v, f, segs, c=1.0):
     for a in range(3):
         i, j, k = t[:, a], t[:, (a + 1) % 3], t[:, (a + 2) % 3]; e1, e2 = v[i] - v[k], v[j] - v[k]; cr = np.linalg.norm(np.cross(e1, e2), axis=1); cot = np.clip((e1 * e2).sum(1) / np.maximum(cr, 1e-12), 0.02, 10) / 2; I += [i, j]; K += [j, i]; X += [cot, cot]; area += np.bincount(k, cr / 6, n)
     A = coo_matrix((np.concatenate(X), (np.concatenate(I), np.concatenate(K))), (n, n)).tocsr(); L = diags(np.asarray(A.sum(1)).ravel()) - A
-    D = np.stack([np.linalg.norm(v - (h + np.clip(((v - h) @ (e - h)) / ((e - h) @ (e - h)), 0, 1)[:, None] * (e - h)), axis=1) for h, e in segs], 1); j = D.argmin(1); H = area * c / np.maximum(D.min(1), 0.004) ** 2
+    D = np.stack([np.linalg.norm(v - (h + np.clip(((v - h) @ (e - h)) / ((e - h) @ (e - h)), 0, 1)[:, None] * (e - h)), axis=1) for h, e in segs], 1); j = D.argmin(1); H = np.maximum(area, 1e-10) * c / np.maximum(D.min(1), 0.004) ** 2
     lu = splu((L + diags(H)).tocsc()); W = np.stack([lu.solve(H * (j == k)) for k in range(len(segs))], 1); W[W < 0.004] = 0; return W / W.sum(1, keepdims=True)
 
 
