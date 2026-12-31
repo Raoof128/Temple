@@ -620,6 +620,16 @@
   ]
  },
  {
+  "file": "ppl_trumpeter.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "ppl.trumpeter",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "priest_tab.glb",
   "structure": "tabernacle",
   "replaces": [
