@@ -171,6 +171,21 @@
    "assets/pillars.json"
   ]
  },
+ "assets/ppl_ithamar.blend": {
+  "bytes": 105624920,
+  "sha256": "74c2b6ac229e23f44bd1d731001aae5e20a82c79830aebdf305325b2769199de",
+  "parts": [
+   "assets/ppl_ithamar.blend.part01",
+   "assets/ppl_ithamar.blend.part02"
+  ]
+ },
+ "assets/ppl_ithamar.json": {
+  "bytes": 118,
+  "sha256": "eb3e22eb7bf164ecd769038b77152e2171f79ae17f4772de821a781356cdcdb7",
+  "parts": [
+   "assets/ppl_ithamar.json"
+  ]
+ },
  "assets/ppl_mirror.blend": {
   "bytes": 79479953,
   "sha256": "6d16b08e1a35d18d3fa68b2f31d8bb79fea92865bd805c9fc7ac48895d89d97f",
