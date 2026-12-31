@@ -3,16 +3,16 @@
 ## State in one line
 
 **All nine have been path traced in three poses and looked at from close by (2026-12-31). They are saved, and their web copies stand in the browser model.**
-The rendered viewpoints are older: `t-laver` shows the woman of the mirrors with the old eyes, and the other eight are not in their views yet.
+They also stand in the rendered viewpoints, in three poses each, and were looked at there and in the page.
 For a new light copy alone: `python build_people.py <id> idle web`, about a minute, then `python3 index_assets.py`.
 
 ## Per person
 
 | id | three poses rendered and seen | clothes simulated | saved, web copy, in the views |
 |---|---|---|---|
-| mirror | yes; the talking mouth is a little stiff | yes | saved and web copy; the view has the old eyes |
-| porter, huram, ithamar, bezalel, lamps, oholiab, trumpeter | yes, with all fixes below | yes | saved and web copy; not in the views |
-| solomon | yes; with the eye fix only seen in the browser | yes | saved and web copy; not in the views |
+| mirror | yes; the talking mouth is a little stiff | yes | saved, web copy, in the views |
+| porter, huram, ithamar, bezalel, lamps, oholiab, trumpeter | yes, with all fixes below | yes | saved, web copy, in the views |
+| solomon | yes | yes | saved, web copy, in the views |
 
 ## Commands (run from `studio/`, with the Python of `requirements.txt` plus scipy 1.18.1; a C compiler named `gcc` must exist)
 
@@ -28,8 +28,6 @@ For a new light copy alone: `python build_people.py <id> idle web`, about a minu
 `fetch_people.py` was checked by unpacking the archives already here and comparing them with the folders in use; the download step itself was
 not repeated. The scans `caban`, `rough_linen`, `hessian_380`, `wool_boucle` and `Leather029` must be in `work/textures`.
 Do not copy `work/people/cache` to another computer: it holds a compiled library for one processor. It is made again by itself.
-
-**Never run so far:** `web` for anyone but the woman of the mirrors.
 
 **Why new cloth slipped (found 2026-12-31).** The solver was compiled with `-ffast-math`. With Apple's compiler every robe then slid about 7 cm to one side
 (four runs of four, each with another order of the constraints). Without that flag it stayed in the middle (six of six), 4 to 9 cm on average from the stored cloth,
@@ -47,6 +45,9 @@ with a neckline about 1.5 cm lower. Which calculation goes wrong was not traced.
 - The faces of the cornea pointed inwards. Seen from behind, a surface with a refractive index mirrors everything beyond about 47 degrees, so eyes seen at a slant turned white. `eye_mesh` now turns them outward. A clear surface that looks too bright is worth this check first.
 - `cut()` wrote the poses anew each time a tunic was put on, so heads that `cloth()` had raised sank again in every pose but the first.
 - `torso()` and `cut()` left the body in another pose, and a cap made after the sash was fitted to that one. Both now put the pose back. Anything that only measures must do the same.
+
+**The lamp keeper's own light (2026-12-31).** He faces the doors, so only cool daylight reached his front, and a camera balanced for lamps in a room of gold
+turned him teal. In `render_world.py` a soft warm light (`FILL`, 95 W at 2700 K) falls on him alone, like the lamp of a portrait photographer. It is a cheat, and the only one of its kind.
 
 ## How it works
 
@@ -86,10 +87,10 @@ pattern in the code, draped by the solver. The Human Base Meshes bundle is not u
 
 ## Next steps
 
-1. `save web` for all nine, one at a time under `tools/guard.py`, then `check_assets.py ppl_<id>` and `index_assets.py`. Look at each copy in the game.
-2. Render the viewpoints where they stand (`src/game/cast.json`), with their other two poses, and look at them before publishing.
+1. Rendered again after a change: `POSES=only studio/tools/render_all.sh <folder> temple:s-sea` gives the talking and reacting poses, `PATCH=1` with it also lays the idle pose over the finished picture. Then `publish_panos.py <folder> s-sea`.
+2. The trumpeter's tunic is hitched up on one side while he talks.
 
 ## Not checked
 
 - Whether all three poses of a person stay under about 400 MB when loaded.
-- Whether each standing point works inside the building, and whether any face resembles a real person.
+- Whether any face resembles a real person.
