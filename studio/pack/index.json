@@ -57,6 +57,20 @@
    "assets/cherub_ark_tmp.json"
   ]
  },
+ "assets/cherubim_debir.blend": {
+  "bytes": 64401436,
+  "sha256": "6384603eada3ee81e487e8d8d3b730cbdd1c74be07755a765c76998706eaa76e",
+  "parts": [
+   "assets/cherubim_debir.blend"
+  ]
+ },
+ "assets/cherubim_debir.json": {
+  "bytes": 371,
+  "sha256": "1ef73f791060c47db45f788ddb7c1eba26d8afba377348b93f2c6373fe744ea4",
+  "parts": [
+   "assets/cherubim_debir.json"
+  ]
+ },
  "assets/court_hangings.blend": {
   "bytes": 75189551,
   "sha256": "3cf72439d04a7c47a79507e195e1e3aa325f2446639a431929a696cb7a85d98f",
