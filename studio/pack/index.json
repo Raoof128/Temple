@@ -171,6 +171,20 @@
    "assets/pillars.json"
   ]
  },
+ "assets/ppl_mirror.blend": {
+  "bytes": 79479953,
+  "sha256": "6d16b08e1a35d18d3fa68b2f31d8bb79fea92865bd805c9fc7ac48895d89d97f",
+  "parts": [
+   "assets/ppl_mirror.blend"
+  ]
+ },
+ "assets/ppl_mirror.json": {
+  "bytes": 117,
+  "sha256": "45de295f67b4611950e5deb85a6396818e179b9e3a15a17976ca7c7ec1559b90",
+  "parts": [
+   "assets/ppl_mirror.json"
+  ]
+ },
  "assets/ppl_porter.blend": {
   "bytes": 81408384,
   "sha256": "728f77dd920add6a95b79dbce7bddf84628d37f0d9c7af3e71a228b5edc8f072",
