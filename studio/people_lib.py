@@ -50,9 +50,9 @@ def add(v, name, w):
 
 
 def macro(sex, age, muscle, weight, height, proportions=0.5, race=(0.6, 0.15, 0.25)):
-    """Weighted list of macro targets. sex 0 female 1 male, age 0.5 young adult .. 1 very old, the rest 0..1; race = caucasian, asian, african part shapes."""
+    """Weighted list of macro targets. sex 0 female 1 male, age 0 a baby, 0.1875 a child of about ten, 0.4 to 0.5 young adult .. 1 very old, the rest 0..1; race = caucasian, asian, african part shapes."""
     half = lambda x, a, b, c: [(a, 1 - x * 2), (b, x * 2)] if x < 0.5 else [(b, 2 - x * 2), (c, x * 2 - 1)]
-    S = [("female", 1 - sex), ("male", sex)]; A = [("young", 2 - age * 2), ("old", age * 2 - 1)]
+    S = [("female", 1 - sex), ("male", sex)]; A = [("young", 2 - age * 2), ("old", age * 2 - 1)] if age >= .4 else [("child", (.5 - age) / .3125), ("young", 1 - (.5 - age) / .3125)] if age >= .1875 else [("baby", 1 - age / .1875), ("child", age / .1875)]
     M = half(muscle, "minmuscle", "averagemuscle", "maxmuscle"); W = half(weight, "minweight", "averageweight", "maxweight")
     H = [("minheight", max(0, 1 - height * 2)), ("maxheight", max(0, height * 2 - 1))]; P = [("uncommonproportions", max(0, 1 - proportions * 2)), ("idealproportions", max(0, proportions * 2 - 1))]
     out = []
