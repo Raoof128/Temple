@@ -413,7 +413,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   // ---- People ----
   const poseNow = new Map(); let talkT = 0;
   const people = () => CAST[state.structure] ?? [], person = (id) => people().find((p) => p.id === id);
-  const laid = (id, pose) => { const p = patches[state.station]?.[id]; if (state.mode !== 'photo' || !p) return false; if (!p.poses.includes(pose)) { photo.poses.clear(`${state.station}-${id.slice(4)}`); return false; } photo.poses.show(`${state.station}-${id.slice(4)}~${pose}`, p.box).then(() => (dirty = true)); return true; };
+  const laid = (id, pose) => { const p = patches[state.station]?.[id]; if (state.mode !== 'photo' || !p) return false; if (!p.poses.includes(pose) || shotKey(state.station) !== state.station) { photo.poses.clear(`${state.station}-${id.slice(4)}`); return false; } photo.poses.show(`${state.station}-${id.slice(4)}~${pose}`, p.box).then(() => (dirty = true)); return true; };
   const hidePeople = (off) => { for (const id of Object.keys(patches[state.station] ?? {})) laid(id, off ? 'none' : 'idle'); };
   function setPose(id, pose) { if (!person(id)) return; poseNow.clear(); if (pose !== 'idle') poseNow.set(id, pose); laid(id, pose); talkT = performance.now() + 700; dirty = true; }
   function stepPeople(now, dt) {
