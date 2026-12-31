@@ -28,7 +28,7 @@ out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 CAST = json.loads((core.ROOT.parent / "src/game/cast.json").read_text())[a.structure]
 S = json.loads((core.ROOT / "stations.json").read_text())[a.structure]; prefix = "tab." if a.structure == "tabernacle" else "tmp."
 # Parts outside the rooms. The sky still lights the scene, and the measured model still stands in for walls and coverings.
-OUTDOOR = {"tab.": {"env_sinai", "camp", "court_hangings", "bronzework"}, "tmp.": {"env_moriah", "sea", "stands", "bronzework"}}
+OUTDOOR = {"tab.": {"env_sinai", "camp", "standards", "court_hangings", "bronzework"}, "tmp.": {"env_moriah", "sea", "stands", "bronzework"}}
 VEILED = {"tab.": ({"t-door", "t-holy"}, {"cherub_ark_tab"}), "tmp.": ({"s-porch", "s-hall", "s-mid", "s-inner"}, {"cherub_ark_tmp"})}  # stations from which the veil hides the Ark
 INDOOR = {"tab.": {"cherub_ark_tab"}, "tmp.": {"cherub_ark_tmp", "furniture_tmp", "reliefs", "veils"}}  # not seen from the court
 COVERED = {"tab.veil", "tab.ark", "tab.table", "tab.lampstand", "tab.incense", "tab.linen"}  # inside the tent: from the court the door screen and the covers hide them
@@ -73,6 +73,9 @@ def mend():
     """Small repairs to stored landscapes that do not need the landscape built again."""
     for me in bpy.data.meshes:
         if me.name.split(".")[0] == "court_ground" and "dust" in me.attributes: import build_env_sinai; build_env_sinai.join_road(me); print("[mend] the path runs on into the road", flush=True)
+    g, l = (next((o.data for o in bpy.data.objects if o.name.split(".")[0] == n), None) for n in ("court_ground", "land"))
+    if g and l: import build_env_sinai; build_env_sinai.join_ground(g, l)
+    import terrain_lib; terrain_lib.cut_out()
 
 
 def assemble(removed, stations=()):

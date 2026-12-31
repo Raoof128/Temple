@@ -26,6 +26,8 @@ def ph(kind, id, res):
         g = files["gltf"][res]["gltf"]; (d / f"{id}.gltf").write_bytes(get(g["url"]))
         for rel, f in g["include"].items():
             q = (d / rel).resolve(); assert q.is_relative_to(d.resolve()); q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(get(f["url"]))
+        for k, v in files.items():  # the glTF points at JPG pictures, which cannot hold the cut-out of the leaves
+            if k.lower().endswith("alpha") and "png" in v.get(res, {}): u = v[res]["png"]["url"]; (d / "textures" / u.rsplit("/", 1)[1]).write_bytes(get(u))
     credit(id, "Poly Haven", f"https://polyhaven.com/a/{id}"); print(d, sorted(x.name for x in d.iterdir()))
 
 def acg(id, res="2K"):

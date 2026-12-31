@@ -120,6 +120,15 @@ def join_road(me):
     me.attributes["dust"].data.foreach_set("value", d.astype(np.float32)); me.update()
 
 
+def join_ground(me, land):
+    """The trodden path goes on over the join of the fine ground round the court and the land outside. The land's own points at the join had no path, so it stopped at a line there. Safe to repeat."""
+    if land.get("joined"): return
+    n = len(land.vertices); q = np.empty(n * 3, np.float32); land.vertices.foreach_get("co", q); X, Y = q.reshape(-1, 3)[:, :2].T.copy(); q[2::3] -= .035 * ((np.abs(X) < 31.6) & (Y > -73.6) & (Y < 55.6)); land.vertices.foreach_set("co", q); land["joined"] = True  # its cut edge goes under the fine ground, whose own edge goes under the land: they cross and leave no gap
+    at = (np.abs(X) < 32) & (Y >= -74) & (Y < -55); x, y = X[at], Y[at]; k = smooth(-57, -73.5, y); a = land.attributes["dust"].data; d = np.empty(n, np.float32); a.foreach_get("value", d)
+    d[at] = trampled(x, y) * (1 - k) + road(x - 3 * np.sin(y / 31) + 3 * np.sin(-74.01 / 31), np.full_like(y, -74.01)) * k; a.foreach_set("value", d)
+    f = me.attributes["fine"].data; e = np.empty(len(f), np.float32); f.foreach_get("value", e); f.foreach_set("value", np.maximum(e, 1)); land.update(); me.update()  # full relief up to the join, as on the land
+
+
 def court_height(X, Y, step=None):
     z = fbm(X / 16, Y / 16, 4, 81) * .06 + drift(X, Y); t = trampled(X, Y); z -= t * .035; z += gnoise(X / .7, Y / .7, 83) * .018 * t
     if step is not None:

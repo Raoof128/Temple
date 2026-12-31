@@ -300,6 +300,25 @@ def import_gltf(asset, join_all=False):
     return out
 
 
+def cut_out():
+    """Give leaves and twigs their real outline. The glTF files point at JPG pictures, which hold no transparency, so whole cards were drawn, black ground and all. fetch.py brings the masks. Safe to repeat."""
+    done = []
+    for m in bpy.data.materials:
+        if not m.node_tree or m.node_tree.nodes.get("cut_out"): continue
+        t = m.node_tree; b = next((n for n in t.nodes if n.type == "BSDF_PRINCIPLED"), None); pic = next((n for n in t.nodes if n.type == "TEX_IMAGE" and n.image and "_diff" in n.image.name), None)
+        if not b or not pic or not b.inputs["Alpha"].links: continue
+        n = pic.image.name.split(".")[0]; n = n.split("-")[1] if "-" in n else n.replace("_diff", "_alpha"); f = next(iter(sorted(TEX.glob(f"*/textures/{n}_[0-9]k.png"))), None)
+        if not f: continue
+        q = t.nodes.new("ShaderNodeTexImage"); q.name = "cut_out"; q.image = bpy.data.images.load(str(f), check_existing=True); q.image.colorspace_settings.name = "Non-Color"; q.interpolation = pic.interpolation
+        if pic.inputs["Vector"].links: t.links.new(pic.inputs["Vector"].links[0].from_socket, q.inputs["Vector"])
+        t.links.new(q.outputs["Color"], b.inputs["Alpha"]); done.append(m.name)
+        if "twigs" in m.name: continue
+        out = [l.to_socket for l in b.outputs[0].links]; lit, glow, clear, cut = (t.nodes.new(k) for k in ("ShaderNodeMixShader", "ShaderNodeBsdfTranslucent", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))  # a leaf lets part of the light through: seen against the sun it is bright, not black
+        lit.inputs[0].default_value = .45; t.links.new(b.inputs["Base Color"].links[0].from_socket, glow.inputs["Color"]); t.links.remove(b.inputs["Alpha"].links[0]); t.links.new(b.outputs[0], lit.inputs[1]); t.links.new(glow.outputs[0], lit.inputs[2])
+        t.links.new(q.outputs["Color"], cut.inputs[0]); t.links.new(clear.outputs[0], cut.inputs[1]); t.links.new(lit.outputs[0], cut.inputs[2]); [t.links.new(cut.outputs[0], o) for o in out]
+    print("[mend] leaves cut out:", ", ".join(sorted(done)) or "none", flush=True)
+
+
 def web_land(name, comp, H, colour, rings, r0, size=2048, limit=900_000, haze=((.50, .58, .68), 100000), near=420, detail="sand", warp=None):
     """Terrain of a setting for the browser: ring mesh to the skyline and its log-polar picture, with the air of the distance
     mixed into the picture (day haze as a colour that takes the light). Two meshes: `near`, which the page dresses with a scan's
