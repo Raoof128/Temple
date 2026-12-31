@@ -12,6 +12,8 @@ import { VIEWS, OVERVIEW, SECTION_VIEW } from './views.js';
 import { createPhoto } from './photo.js';
 import { createDresser } from './dress.js';
 import { buildPeople, HEAD } from '../model/people.js';
+import { createCity } from './city.js';
+import { createCrowd } from './crowd.js';
 import STATIONS from '../../studio/stations.json';
 import CAST from '../game/cast.json';
 
@@ -141,8 +143,17 @@ export async function createWorld(canvas, { components, base = './' }) {
   };
   const flameHeights = (geo) => { if (geo.attributes.flameH) return; geo.computeBoundingBox(); const { min, max } = geo.boundingBox, p = geo.attributes.position, h = new Float32Array(p.count); for (let i = 0; i < p.count; i++) h[i] = (p.getY(i) - min.y) / (max.y - min.y || 1); geo.setAttribute('flameH', new T.BufferAttribute(h, 1)); };
   let land3D = null; // measured skyline and ground, once it has loaded
-  const dresser = createDresser({ mats, cut, base, anisotropy: renderer.capabilities.getMaxAnisotropy(), setting: (g, s) => { if (s !== state.structure) return; if (land3D) env.remove(land3D); land3D = g; env.add(g); ground.visible = false; dirty = true; } });
+  const dresser = createDresser({ mats, cut, base, anisotropy: renderer.capabilities.getMaxAnisotropy(), setting: (g, s) => { if (s !== state.structure) return; if (land3D) env.remove(land3D); land3D = g; env.add(g); ground.visible = false; showCity(); dirty = true; } });
   let root = null, collide = [], floorAt = () => 0;
+  // ---- The city outside the court, and the people in its streets ---------------------------
+  const city = createCity({ base, anisotropy: renderer.capabilities.getMaxAnisotropy() }), crowd = createCrowd({ base, city, cubit: CUBITS.common.m }); scene.add(city.group, crowd.group);
+  const outside = (x, z) => state.structure === 'temple' && city.ready && (z > 107 || Math.abs(x) > 65.5);
+  const small = globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) < 6;
+  function showCity() {
+    const on = state.structure === 'temple' && state.mode !== 'photo'; city.group.visible = on && city.ready; crowd.group.visible = city.group.visible && state.people;
+    if (on && !city.ready) return city.load().then((j) => { if (j) showCity(); return crowd.load(small ? 60 : 150); }).then((n) => { if (n) { showCity(); emit('city', n); } return city.ready; });
+    if (land3D && city.ready && !land3D.userData.cleared) { land3D.userData.cleared = true; const a = new T.Matrix4(), at = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0); land3D.updateMatrixWorld(true); land3D.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && /near/.test(o.material.name) && !o.geometry.userData.sunk) { o.geometry.userData.sunk = true; const P = o.geometry.attributes.position, back = o.matrixWorld.clone().invert(); for (let i = 0; i < P.count; i++) { at.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const k = at.z > 107 || at.x < -66 ? city.cover(at.x, at.z) : 0; if (!k) continue; at.y -= 2.4 * k; at.applyMatrix4(back); P.setXYZ(i, at.x, at.y, at.z); } P.needsUpdate = true; } if (!o.isInstancedMesh) return; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, a); at.setFromMatrixPosition(a).applyMatrix4(o.matrixWorld); if (city.holds(at.x, at.z)) o.setMatrixAt(i, none); } o.instanceMatrix.needsUpdate = true; }); } renderer.shadowMap.needsUpdate = true; return Promise.resolve(city.ready);
+  }
   const box3 = new T.Box3();
 
   const componentOf = (o) => { while (o && !o.userData.component) o = o.parent; return o; };
@@ -180,12 +191,21 @@ export async function createWorld(canvas, { components, base = './' }) {
     scene.fog = new T.Fog(t.fog, 260, 1150);
     cloudMat.color.set(state.time === 'night' ? 0xff9a3c : state.time === 'dusk' ? 0xffdcc0 : 0xffffff);
     cloudMat.blending = state.time === 'night' ? T.AdditiveBlending : T.NormalBlending; cloudMat.opacity = state.time === 'night' ? 0.42 : 0.6; cloudMat.needsUpdate = true;
-    fitSun(); applyInside(true);
+    city.setTime(state.time); fitSun(); applyInside(true);
   }
   function fitSun() {
     const t = TIMES[state.time], tab = state.structure === 'tabernacle', c = tab ? [0, 0, 0] : [0, 6, 8], R = tab ? 72 : 122;
     sun.target.position.set(...c); sun.position.set(...c).add(V3(t.dir).normalize().multiplyScalar(260));
     Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 60, far: 460 }); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true;
+  }
+  // In the streets the sun's shadows are drawn round the visitor, again for every picture, because the people move.
+  const sunX = new T.Vector3(), sunY = new T.Vector3(), sunZ = new T.Vector3(); let following = false, beat = 0;
+  const grain = (n) => { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; };
+  function followSun() {
+    const on = state.mode === 'walk' && crowd.group.visible && inside < 0.5; if (!on) { if (following) { following = false; grain(4096); fitSun(); } return; } if (!following) { following = true; grain(2048); }
+    const R = 46, step = (2 * R) / sun.shadow.mapSize.x, p = camera.position, d = sunZ.fromArray(TIMES[state.time].dir).normalize(); camera.getWorldDirection(look); look.y = 0; look.normalize().multiplyScalar(26).add(p); look.y -= 3;
+    sunX.set(0, 1, 0).cross(d).normalize(); sunY.crossVectors(d, sunX); const a = look.dot(sunX), b = look.dot(sunY); look.addScaledVector(sunX, Math.round(a / step) * step - a).addScaledVector(sunY, Math.round(b / step) * step - b); // whole steps, so that edges do not shimmer
+    sun.target.position.copy(look); sun.position.copy(look).addScaledVector(d, 260); sun.target.updateMatrixWorld(); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 60, far: 460 }); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = (beat ^= 1) === 1; // every second picture is enough
   }
   function insideAmount() {
     if (state.peel > (state.structure === 'temple' ? 0 : 3) || state.section) return 0;
@@ -226,7 +246,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     const wallsS = [[10, 26, -76, 6, 4], [-26, -10, -76, 6, 4], [-26, 26, -76, -60, 4], [2.5, 10, 0, 6, 4], [-10, -2.5, 0, 6, 4], [2, 10, -40.4, -39.4, 5], [-10, -2, -40.4, -39.4, 5], [10, 13, 6, 17.5, 4], [-13, -10, 6, 17.5, 4], [7, 13, 16, 17.5, 4], [-13, -7, 16, 17.5, 4], [-10.2, 10.2, 51.8, 72.2, 9], [-7.4, -3.4, 18.5, 22.5, 9], [3.4, 7.4, 18.5, 22.5, 9], [-62, -7, 104, 107, 9], [7, 62, 104, 107, 9], [62, 65, -99, 107, 9], [-65, -62, -99, 107, 9], [-62, 62, -99, -96, 9], [-1.4, 1.4, -52, -50, 9], [-0.7, 0.7, -37.5, -36, 9]];
     collide = structure === 'tabernacle' ? wallsT(state.boards === 'cubit' ? 1 : 0.3) : wallsS;
     floorAt = structure === 'tabernacle' ? () => 0 : (x, z) => (Math.abs(x) <= 28 && z <= 8 && z >= -78) || (Math.abs(x) <= 16 && z <= 26 && z > 0) ? PODIUM : Math.abs(x) <= 8 && z > 26 && z < 32 ? PODIUM * (1 - (z - 26) / 6) : 0;
-    applyMaterials(); applyCubit(); applyTime();
+    applyMaterials(); applyCubit(); applyTime(); showCity();
     emit('loaded', structure);
   }
 
@@ -315,20 +335,28 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (mode === 'walk') {
       fly?.done(); fly = null; controls.enabled = false;
       camera.getWorldDirection(look); if (from !== 'photo') walk.yaw = Math.atan2(-look.x, -look.z); walk.pitch = 0;
-      const out = Math.abs(camera.position.x) > 60 || Math.abs(camera.position.z) > 110 || camera.position.y > 14;
+      const p0 = camera.position, h0 = outside(p0.x, p0.z) ? city.height(p0.x, p0.z) : null, street = h0 != null && p0.y - h0 < 12 && !city.blocked(p0.x, p0.z);
+      const out = !street && (Math.abs(camera.position.x) > 60 || Math.abs(camera.position.z) > 110 || camera.position.y > 14);
       if (out) { camera.position.set(0, 0, state.structure === 'tabernacle' ? 58 : 96); walk.yaw = 0; if (state.structure === 'temple') camera.position.set(14, 0, 96); }
-      camera.position.y = floorAt(camera.position.x, camera.position.z) + eye();
+      camera.position.y = stand(camera.position.x, camera.position.z) + eye();
     } else { camera.getWorldDirection(look); controls.target.copy(camera.position).addScaledVector(look, 6); controls.enabled = true; if (!quiet) controls.update(); }
-    emit('mode', mode);
+    showCity(); emit('mode', mode);
   }
-  const blocked = (x, z) => collide.some(([x0, x1, z0, z1, layer]) => (layer === 9 || layer > state.peel) && x > x0 - 0.45 && x < x1 + 0.45 && z > z0 - 0.45 && z < z1 + 0.45);
+  const stand = (x, z) => (outside(x, z) ? city.height(x, z) ?? 0 : floorAt(x, z));
+  /** Put the visitor in the street, `along` cubits from the east gate, looking up it or down it. */
+  async function visitCity({ along = 250, look: way = 'temple' } = {}) {
+    if (state.structure !== 'temple' || !(await showCity()) && !city.ready) return false; if (state.mode !== 'walk') setMode('walk'); for (const t of [0, 6, -6, 12, -12, 18, -18, 24]) { const [x, z] = city.info.line[Math.max(0, Math.min(99, Math.round((along + t) / Math.hypot(city.info.line[1][0] - city.info.line[0][0], city.info.line[1][1] - city.info.line[0][1]))))]; if (!city.info.posts.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5.5)) { along += t; break; } } // not in the middle of someone's talk
+    const L = city.info.line, at = (k) => L[T.MathUtils.clamp(Math.round(k), 0, L.length - 1)], step = Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]), i = along / step, a = at(i), b = way === 'house' ? [0, -20] : at(way === 'temple' ? i - 5 : i + 5);
+    crowd.clear(a[0], a[1], 5); camera.position.set(a[0], stand(...a) + eye(), a[1]); walk.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); walk.pitch = 0; walk.vel.set(0, 0, 0); dirty = true; return true;
+  }
+  const blocked = (x, z) => (outside(x, z) ? city.height(x, z) == null || city.blocked(x, z, 0.55) : false) || collide.some(([x0, x1, z0, z1, layer]) => (layer === 9 || layer > state.peel) && x > x0 - 0.45 && x < x1 + 0.45 && z > z0 - 0.45 && z < z1 + 0.45);
   function stepWalk(dt) {
     const k = walk.keys, f = (k.has('w') || k.has('arrowup')) - (k.has('s') || k.has('arrowdown')) + walk.my, s = (k.has('d') || k.has('arrowright')) - (k.has('a') || k.has('arrowleft')) + walk.mx;
     const sp = (k.has('shift') ? 5.5 : 2.2) / CUBITS[state.cubit].m, sin = Math.sin(walk.yaw), cos = Math.cos(walk.yaw), n = Math.max(1, Math.hypot(f, s));
     look.set((-sin * f + cos * s) / n, 0, (-cos * f - sin * s) / n).multiplyScalar(sp); walk.vel.lerp(look, 1 - Math.exp(-dt * 9));
     const p = camera.position, stuck = blocked(p.x, p.z), nx = p.x + walk.vel.x * dt, nz = p.z + walk.vel.z * dt;
-    if (stuck || !blocked(nx, p.z)) p.x = T.MathUtils.clamp(nx, -200, 200); if (stuck || !blocked(p.x, nz)) p.z = T.MathUtils.clamp(nz, -200, 200);
-    p.y += (floorAt(p.x, p.z) + eye() - p.y) * (1 - Math.exp(-dt * 10));
+    if (stuck || !blocked(nx, p.z)) p.x = T.MathUtils.clamp(nx, -425, 200); if (stuck || !blocked(p.x, nz)) p.z = T.MathUtils.clamp(nz, -200, 262);
+    p.y += (stand(p.x, p.z) + eye() - p.y) * (1 - Math.exp(-dt * 10));
     camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
   }
 
@@ -359,7 +387,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (was && state.station === id && photo.key === key) { turnTo(to, zoom); return true; }
     let tex = await photo.texture(key, false).catch(() => null) ?? await photo.texture(key); if (mine !== hopToken) return false;
     const u = photo.uniforms, quick = reduced || !was || duration <= 0;
-    if (!was) { walk.yaw = to.yaw; walk.pitch = to.pitch; fly?.done(); fly = null; controls.enabled = false; state.mode = 'photo'; }
+    if (!was) { walk.yaw = to.yaw; walk.pitch = to.pitch; fly?.done(); fly = null; controls.enabled = false; state.mode = 'photo'; showCity(); }
     const from = { p: camera.position.clone(), yaw: walk.yaw, pitch: walk.pitch, fov };
     u.mapB.value = tex; u.eyeB.value.set(...s.position); u.mixAB.value = 0; state.station = id; photo.key = key;
     photo.poses.reset(); poseNow.clear(); applyMaterials(); drawMarks(); emit('station', s); if (!was) emit('mode', 'photo');
@@ -450,14 +478,17 @@ export async function createWorld(canvas, { components, base = './' }) {
   addEventListener('keyup', (e) => walk.keys.delete(e.key.toLowerCase())); addEventListener('blur', () => walk.keys.clear());
 
   // ---- Frame ----------------------------------------------------------------------------------
-  let ratio = Math.min(devicePixelRatio || 1, 2), slow = 0, last = performance.now();
+  let ratio = Math.min(devicePixelRatio || 1, 2), slow = 0, last = performance.now(), busy = false, calmRatio = ratio;
   function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; if (state.mode !== 'photo') camera.fov = w < h ? 60 : 48; dirty = true; applyInsets(); camera.updateProjectionMatrix(); }
   let insets = { top: 0, right: 0, bottom: 0, left: 0 };
   function applyInsets() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight, x = (insets.right - insets.left) / 2, y = (insets.bottom - insets.top) / 2; if (x || y) camera.setViewOffset(w, h, x, y, w, h); else camera.clearViewOffset(); }
   new ResizeObserver(resize).observe(canvas); resize();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (dt > 0.045 && !document.hidden) { if (++slow > 50 && ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.8); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
+    const street = state.mode === 'walk' && crowd.group.visible; // the crowd costs more, so the picture starts a little softer there and gives way sooner
+    if (street !== busy) { if (street) calmRatio = ratio; busy = street; ratio = street ? Math.min(ratio, 1.5) : calmRatio; slow = 0; resize(); }
+    if (busy) { if (dt > 0.0215 && !document.hidden) { if (++slow > 24 && ratio > 1) { ratio = Math.max(1, ratio * 0.86); slow = 0; resize(); } } else slow = Math.max(0, slow - 0.5); }
+    else if (dt > 0.045 && !document.hidden) { if (++slow > 50 && ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.8); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (fly) { const k = Math.min(1, (now - fly.at) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); camera.position.y += Math.sin(k * Math.PI) * fly.lift; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.lookAt(controls.target); if (k >= 1) { const f = fly; fly = null; controls.enabled = true; f.done(); } }
     else if (state.mode === 'photo') stepPhoto(now, dt); else if (state.mode === 'walk') stepWalk(dt); else controls.update();
     const want = insideAmount(); if (Math.abs(want - inside) > 0.002) { inside += (want - inside) * (1 - Math.exp(-dt * 5)); applyInside(); } else if (inside > 0.5 && ROOM[state.structure](camera.position.z) !== envKey) applyInside();
@@ -466,7 +497,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     for (const s of smokes) { const { o, h, r0, r1, speed, p, a } = s.userData, k = (p + (reduced ? 0 : now * 0.001 * speed)) % 1, r = r0 + (r1 - r0) * k; s.position.set(o[0] + Math.sin(a + k * 5) * r * 0.22, o[1] + k * h, o[2] + Math.cos(a * 1.3 + k * 4) * r * 0.22); s.scale.setScalar(r); }
     cloud.visible = inside < 0.5;
     haloMat.opacity = (state.mode === 'photo' ? 0.0 : 0.05) + 0.24 * Math.max(0, 1 - (now - haloAt) / 1600);
-    sky.position.copy(camera.position); stepPeople(now, dt);
+    sky.position.copy(camera.position); stepPeople(now, dt); city.step(camera.position, now, reduced); crowd.step(dt, camera, state.mode === 'walk', reduced); followSun();
     const cv = veil.material.uniforms; if (cv.k.value !== cloudTo) cv.k.value += Math.sign(cloudTo - cv.k.value) * Math.min(Math.abs(cloudTo - cv.k.value), dt / (reduced ? 0.6 : 5)); veil.visible = cv.k.value > 0; if (veil.visible) { cv.t.value = reduced ? 0 : now * 0.001; cv.a.value = camera.aspect; dirty = true; }
     const inPhoto = state.mode === 'photo', glow = now - haloAt < 1700;
     if (inPhoto && !dirty && !hop && !glow) return; dirty = false;
@@ -492,12 +523,13 @@ export async function createWorld(canvas, { components, base = './' }) {
   const setter = (k, f) => (v) => { state[k] = v; f(v); };
   return {
     state, load, select, flyTo, goTo, setMode, exportGLB,
+    visitCity, city, crowd, eye: () => camera,
     setMove(x, y) { walk.mx = x; walk.my = y; },
     setPeel: setter('peel', () => { applyMaterials(); select(state.selected); }),
     setSection: setter('section', (v) => { applyMaterials(); select(state.selected); if (v && state.mode === 'orbit' && !state.selected) flyTo('overview'); }),
     setTime: setter('time', () => { applyTime(); if (state.mode === 'photo') { const s = state.station, d = new T.Vector3(); camera.getWorldDirection(d); if (photo.key !== shotKey(s)) goStation(s, { look: camera.position.clone().add(d).toArray(), zoom: fov, duration: 700 }); } }),
     get stations() { return stations(); }, get people() { return people().map(({ id, name, station: st }) => ({ id, name, station: st })); }, focusPerson, setPose, wideShot, effect(name, k) { if (name === 'cloud') { cloudTo = T.MathUtils.clamp(k, 0, 1); dirty = true; } },
-    setPeople: setter('people', (v) => { applyMaterials(); hidePeople(!v); }), goStation, photoTimes: (id = state.station) => shots[id] ?? [], hasPhotos: (s) => stations(s).length > 0,
+    setPeople: setter('people', (v) => { applyMaterials(); showCity(); hidePeople(!v); }), goStation, photoTimes: (id = state.station) => shots[id] ?? [], hasPhotos: (s) => stations(s).length > 0,
     setCubit: setter('cubit', () => { applyCubit(); drawDims(); }),
     setEvidence: setter('evidence', applyMaterials),
     setDimensions: setter('dimensions', drawDims),
