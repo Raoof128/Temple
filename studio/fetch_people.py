@@ -20,7 +20,7 @@ def main():
         if (x / probe).exists(): print("have", folder, name); continue
         x.mkdir(parents=True, exist_ok=True)
         if not z.exists():
-            print("fetching", url); q = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}); t = z.with_suffix(".part")
+            print("fetching", url); q = urllib.request.Request(url, headers={"User-Agent": "asset-fetch/1.0"}); t = z.with_suffix(".part")
             with urllib.request.urlopen(q, timeout=120) as r, open(t, "wb") as f: shutil.copyfileobj(r, f)
             t.rename(z)
         h = hashlib.sha256()

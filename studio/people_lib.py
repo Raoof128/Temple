@@ -216,11 +216,16 @@ class Person:
 
     def deform(self, v, W=None): return F.deform(v, self.W[:len(v)] if W is None else W, self.mats())
 
+    def lift(self, tgt):
+        """Angle (radians) by which the eyes would have to look up from the posed head to meet a world target."""
+        i = self.ix["head"]; c = self.h[i] + self.R[i] @ ((self.eye["L"] + self.eye["R"]) / 2 - self.H[i]); return math.asin(np.clip(unit(self.R[i].T @ (np.asarray(tgt) - c))[2], -1, 1))
+
     def gaze(self, tgt, spread=0.0):
         """World rotations that point each eye at a world target from its posed place."""
         i = self.ix["head"]; out = {}
         for s in "LR":
-            c = self.h[i] + self.R[i] @ (self.eye[s] - self.H[i]); d = self.R[i].T @ (np.asarray(tgt) - c); out[s] = np.array(Vector((0, -1, 0)).rotation_difference(Vector(d)).to_matrix())
+            c = self.h[i] + self.R[i] @ (self.eye[s] - self.H[i]); d = unit(self.R[i].T @ (np.asarray(tgt) - c)); up = np.clip(math.asin(np.clip(d[2], -1, 1)), -.32, .20); yaw = np.clip(math.atan2(d[0], -d[1]), -.50, .50); d = np.array([math.sin(yaw) * math.cos(up), -math.cos(yaw) * math.cos(up), math.sin(up)])  # an eye turns only so far; past that the head must do it
+            out[s] = np.array(Vector((0, -1, 0)).rotation_difference(Vector(d)).to_matrix())
         return out
 
     def part(self, name, vx, rot=None):
@@ -484,9 +489,10 @@ int drape(I n,F*x,F*v,const F*w,I nc,const I*e,const F*rest,const F*comp,I nct,c
 
 
 def _cc():
+    """The solver, compiled on first use. Never with -ffast-math: with Apple's compiler every robe then slid 7 cm to one side (four runs of four)."""
     import ctypes, subprocess
-    so = CACHE / f"drape_{hashlib.md5(_CC.encode()).hexdigest()[:8]}.so"
-    if not so.exists(): c = so.with_suffix(".c"); c.write_text(_CC); subprocess.run(["gcc", "-O3", "-ffast-math", "-march=native", "-shared", "-fPIC", str(c), "-o", str(so), "-lm"], check=True)
+    how = ["-O3", "-march=native", "-ffp-contract=off", "-fwrapv"]; so = CACHE / f"drape_{hashlib.md5((_CC + ' '.join(how)).encode()).hexdigest()[:8]}.so"
+    if not so.exists(): c = so.with_suffix(".c"); c.write_text(_CC); subprocess.run(["gcc", *how, "-shared", "-fPIC", str(c), "-o", str(so), "-lm"], check=True)
     return ctypes.CDLL(str(so))
 
 
@@ -524,6 +530,11 @@ class Drape:
         c = lambda a, t: np.ascontiguousarray(np.concatenate(a), t); self.x, self.u, self.i, self.r, self.c, self.w, self.g, self.b, self.vf = c(self.X, np.float32), c(self.U, np.float32), c(self.I, np.int32), c(self.R, np.float32), c(self.C, np.float32), c(self.W, np.float32), c(self.G, np.float32), c(self.B, np.float32), c(self.V_, np.int32)
         o = np.random.default_rng(seed).permutation(len(self.i)); self.i, self.r, self.c = np.ascontiguousarray(self.i[o]), np.ascontiguousarray(self.r[o]), np.ascontiguousarray(self.c[o]); self.v = np.zeros_like(self.x); self.k = _cc(); self.t = 0.0; self.pin = {}; return self
 
+    over = None
+    def wear_over(self, f, path):
+        """Lay these cloths over a garment that was simulated before: its faces (normals outward) and its points at every tick."""
+        self.over = (f, path, [0]); t = tris(f).astype(np.int32) + NBODY; self.cf = np.ascontiguousarray(np.concatenate([self.cf, t]), np.int32); self.tf = np.ascontiguousarray(np.r_[self.tf, np.zeros(len(t), np.int32)], np.int32)
+
     def body(self):
         v = self.p.deform(self.p.v0)[:NBODY]
         if self.hair is not None: v = v + F.vnormals(v, self.p.f) * self.hair[:, None]
@@ -531,7 +542,10 @@ class Drape:
 
     def step(self, a, b, frames=1, sub=11, damp=1.2, sthick=.0062, lay=.0098, grav=9.81, smu=.12, depth=.03):
         import ctypes; P_ = lambda q: q.ctypes.data_as(ctypes.c_void_p); fl = ctypes.c_float; na, nb = (np.ascontiguousarray(F.vnormals(q, self.p.f), np.float32) for q in (a, b)); dt = 1 / 60 / sub
-        self.belt(b); pa = self.x.copy(); pb = pa.copy()
+        self.belt(b)
+        if self.over:
+            f, path, k = self.over; q0, q1 = (path[min(j, len(path) - 1)].astype(np.float32) for j in (k[0], k[0] + 1)); k[0] += 1; a, b = np.ascontiguousarray(np.concatenate([a, q0])), np.ascontiguousarray(np.concatenate([b, q1])); na, nb = (np.ascontiguousarray(np.concatenate([n, F.vnormals(q, f).astype(np.float32)])) for n, q in ((na, q0), (nb, q1)))
+        pa = self.x.copy(); pb = pa.copy()
         for i, fn in self.pin.items(): pb[i] = fn()
         self.k.drape(self.n, P_(self.x), P_(self.v), P_(self.w), len(self.i), P_(self.i), P_(self.r), P_(self.c), len(self.cf), P_(self.cf), len(a), P_(a), P_(b), P_(na), P_(nb), P_(self.g), P_(self.b), fl(self.mu), sub, 6, 5, fl(dt), fl(damp), fl(grav), fl(sthick), fl(lay), P_(self.u), P_(pa), P_(pb), fl(depth), fl(smu), P_(self.tf), P_(self.vf)); self.t += 1 / 60
 
@@ -703,7 +717,7 @@ def mouth_mats():
 def hair_mat(name, melanin=.85, redness=.35, grey=0.0, rough=.32):
     """Hair by melanin; `grey` turns that share of the strands white. The strand attribute `grey` adds more where a beard or temple has turned."""
     import materials as M
-    g = M.G(name); r = g.attr("rnd", "Fac"); k = g.attr("grey", "Fac"); w = g.m("LESS_THAN", r, k + grey); r2 = g.m("FRACT", r * 37.3); mel = g.mixf(melanin * (.8 + .35 * r2), .055 + r2 * .10, w)
+    g = M.G(name); r = g.attr("rnd", "Fac"); k = g.attr("grey", "Fac"); w = g.m("LESS_THAN", r, k + grey); r2 = g.m("FRACT", r * 37.3); mel = g.mixf(melanin * (.8 + .35 * r2), .02 + r2 * .06, w)
     n = g.t.nodes.new("ShaderNodeBsdfHairPrincipled"); n.model = "CHIANG"; n.parametrization = "MELANIN"
     for a, b in {"Melanin": mel, "Melanin Redness": redness, "Roughness": rough, "Radial Roughness": .45, "Random Roughness": .2, "IOR": 1.55, "Coat": .0}.items():
         if a in n.inputs: g.put(n.inputs[a], b)
@@ -760,6 +774,28 @@ def clear_of(v, bv, bf, gap):
     n = F.vnormals(bv, bf); d, i = cKDTree(bv).query(v, k=4); w = 1 / np.maximum(d, 1e-5) ** 2; w /= w.sum(1, keepdims=True); o = np.einsum("ij,ijk->ik", w, bv[i]); m = unit(np.einsum("ij,ijk->ik", w, n[i])); h = ((v - o) * m).sum(1); push = np.where((h < gap) & (d[:, 0] < .03), gap - h, 0); return v + m * push[:, None]
 
 
+def outward(ov, of, centre):
+    """Normals of a cloth laid round something, all on the outer side. One sign for the whole sheet: judged point by point, the inside of a fold comes out wrong."""
+    n = F.vnormals(ov, of); return n if ((ov - centre) * n).sum() > 0 else -n
+
+
+def tuck(v, ov, of, gap, centre, reach=.045, rim=.03, lost=.09):
+    """The reverse of clear_of: bring points that stick out through a cloth laid over them, by up to `reach`, back to `gap` below it. What lies
+    within `rim` of its border is left alone: there the lower cloth may well be in front. Also returns the points that still stick out, by
+    up to `lost`; they can be left away, since the upper cloth hides them."""
+    n = outward(ov, of, centre); b = cKDTree(ov[np.unique(F.boundary(of))]).query(ov)[0] < rim; K = cKDTree(ov); v = np.asarray(v, float)
+    for k in range(4):
+        d, i = K.query(v); h = ((v - ov[i]) * n[i]).sum(1); m = (d < (reach if k < 3 else lost)) & (h > (-gap if k < 3 else .001)) & ~b[i]
+        if k < 3: v = v - n[i] * ((h + gap) * m)[:, None]
+    return v, m
+
+
+def end_under(S, ov, of, gap, centre, reach=.05):
+    """Hairs (m, n, 3) end where they would come out through a cloth laid over them. Pushing them back instead leaves bald gaps."""
+    n = outward(ov, of, centre); v = S.reshape(-1, 3); d, i = cKDTree(ov).query(v); out = ((d < reach) & (((v - ov[i]) * n[i]).sum(1) > -gap)).reshape(S.shape[:2])
+    keep = ~out[:, 0]; S, out = S[keep], np.logical_or.accumulate(out[keep], 1); last = np.maximum((~out).sum(1) - 1, 0); j = np.minimum(np.arange(S.shape[1])[None], last[:, None]); return S[np.arange(len(S))[:, None], j], keep
+
+
 def finish(name, v, f, uv, mat, thick=.0014, levels=1, hem=.012, body=None, attrs=None, low=None, smooth=2, stitch=None, relief=None):
     """Simulated sheet to finished cloth: finer, thick, hemmed. uv per corner in metres. Returns object(s), plus points for later layers."""
     v = F.relax(v, f, smooth, .35); V, Q, uq = F.subdivide(v, f, uv, levels)
@@ -798,7 +834,8 @@ def flat_mat(name, col, rough=.6, metal=0.0, bump=.001, vary=.25, scale=60., spe
 # ---------------------------------------------------------------- feet
 def sandal(p, side, mats, seed=0, sole=.009):
     """Leather sole cut round the foot, a toe thong and straps over the instep. Works on the posed foot, sole on the ground."""
-    i = p.ix[f"foot.{side}"]; b = base(); m = np.unique(p.f[(p.vt[p.ft][:, :, 1] < .17).all(1) & (p.vt[p.ft][:, :, 0] < .372).all(1)]); v = p.cur[m]; v = v[(v[:, 0] > 0) == (p.v0[m][:, 0] > 0)] if False else v[p.v0[m][:, 0] * (1 if side == "L" else -1) > 0]
+    i = p.ix[f"foot.{side}"]; b = base(); m = np.unique(p.f[(p.vt[p.ft][:, :, 1] < .17).all(1) & (p.vt[p.ft][:, :, 0] < .372).all(1)]); m = m[p.v0[m][:, 2] < .25]; v = p.cur[m];  # that part of the skin map also holds a patch of the right hand
+    v = v[(v[:, 0] > 0) == (p.v0[m][:, 0] > 0)] if False else v[p.v0[m][:, 0] * (1 if side == "L" else -1) > 0]
     from scipy.spatial import ConvexHull
     q = v[v[:, 2] < sole + .016][:, :2]; h = q[ConvexHull(q).vertices]; c = h.mean(0); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[h, h[:1]], axis=0), axis=1))]; s = np.linspace(0, d[-1], 72, endpoint=False); o = np.stack([np.interp(s, d, np.r_[h, h[:1]][:, k]) for k in (0, 1)], 1); o = o + unit(o - c) * .0045
     for _ in range(3): o = (np.roll(o, 1, 0) + 2 * o + np.roll(o, -1, 0)) / 4
