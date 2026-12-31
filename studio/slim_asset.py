@@ -88,10 +88,10 @@ def hair(eyes, near=6., only=""):
     """People further away than `near` cubits keep a share of their strands, falling with distance; the rest grow thicker to cover the same skin."""
     from mathutils import Vector
     for o in bpy.context.scene.objects:
-        if o.type != "CURVES" or o.hide_render or not chosen(o, only) or len(o.data.curves) < 500: continue
+        if o.type != "CURVES" or o.hide_render or o.get("thinned") or not chosen(o, only) or len(o.data.curves) < 500: continue
         c = np.array([o.matrix_world @ Vector(q) for q in o.bound_box]); d = min(np.linalg.norm(np.maximum(np.maximum(c.min(0) - e, e - c.max(0)), 0)) for e in eyes)
         if d <= near: continue
-        n = len(o.data.curves); share = max(near / d * .6, .1); drop = np.nonzero(np.random.default_rng(1).random(n) > share)[0]; o.data.remove_curves(indices=drop.tolist())
+        n = len(o.data.curves); share = max(near / d * .6, .1); drop = np.nonzero(np.random.default_rng(1).random(n) > share)[0]; o.data.remove_curves(indices=drop.tolist()); o["thinned"] = share
         r = o.data.attributes.get("radius")
         if r: v = np.empty(len(r.data), np.float32); r.data.foreach_get("value", v); r.data.foreach_set("value", v * share ** -.7)
         print(f"[lod] {o.name}: {n} -> {len(o.data.curves)} strands at {d:.0f} cubits")
