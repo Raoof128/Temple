@@ -3,6 +3,9 @@
 import * as T from 'three';
 import { findComponent } from '../core/measure.js';
 
+// Brings the ground to the colour it has in the rendered views: the page's tone curve makes dry earth too orange.
+const LAND = { tabernacle: new T.Color(1.4, 1.62, 2.1), temple: new T.Color(1.5, 1.85, 2.8) };
+
 export function createDresser({ mats, cut, base, anisotropy, setting }) {
   const json = async (u) => { try { const r = await fetch(base + u); return r.ok ? await r.json() : null; } catch { return null; } };
   let index, loader; const files = new Map(), texLoader = new T.TextureLoader();
@@ -40,15 +43,15 @@ export function createDresser({ mats, cut, base, anisotropy, setting }) {
         if (!files.has(a.file)) files.set(a.file, loader.loadAsync(`${base}assets/${a.file}`));
         const g = (await files.get(a.file).catch((e) => { console.warn(a.file, e); return null; }))?.scene.clone(true); if (!g) return;
         if (a.setting) { // the land around: it stands in for the plain ground and hills
-          g.traverse((o) => { if (!o.isMesh) return; const m = o.material, d = mats[m.userData.detail]; m.fog = false; if (d?.normalMap && !m.normalMap) { m.normalMap = d.normalMap; m.normalScale.copy(d.normalScale); m.needsUpdate = true; } o.receiveShadow = true; });
+          g.traverse((o) => { if (!o.isMesh) return; const m = o.material, d = mats[m.userData.detail]; m.fog = false; if (/_(near|far)$/.test(m.name) && !m.userData.toned) { m.userData.toned = true; m.color.multiply(LAND[structure]); } if (d?.normalMap && !m.normalMap) { m.normalMap = d.normalMap; m.normalScale.copy(d.normalScale); m.needsUpdate = true; } o.receiveShadow = true; });
           setting?.(g, structure); n++; return;
         }
         g.updateMatrixWorld(true); const layers = new Map(), put = new Set(), picked = [];
         root.traverse((o) => { if (o.isMesh && o.userData.part) { let c = o; while (!c.userData.component) c = c.parent; layers.set(`${c.userData.component}|${o.userData.part}`, o); } });
         g.traverse((o) => { if (!o.isMesh) return; let q = o; while (q && !q.userData.component) q = q.parent; if (q) picked.push([o, q.userData.component, q.userData.part ?? o.userData.part]); });
-        for (const [o, id, part] of picked) {
+        for (const [o, id, part] of picked) { // a part that brings its own relief keeps it: the page's plain material would wipe the carving away
           const comp = findComponent(root, id), old = layers.get(`${id}|${part}`); if (!comp) continue;
-          const m = new T.Mesh(o.geometry, o.material), lib = o.material.userData.own ? null : mats[o.material.name.split('.')[0]]; if (lib) m.material = lib;
+          const m = new T.Mesh(o.geometry, o.material), lib = o.material.userData.own || o.material.normalMap ? null : mats[o.material.name.split('.')[0]]; if (lib) m.material = lib;
           else if (o.material.emissiveIntensity > 1 && !o.material.emissiveMap) { o.material.emissive.setRGB(1, 0.16, 0.02); o.material.emissiveIntensity = 0.02; if (!o.material.map) o.material.color.setRGB(0.035, 0.022, 0.015); } // glow painted by a Blender-only shader
           m.matrixAutoUpdate = false; m.matrix.copy(comp.matrixWorld).invert().multiply(o.matrixWorld); m.matrix.decompose(m.position, m.quaternion, m.scale);
           m.userData = { part, layer: old?.userData.layer ?? 0, dressed: true }; m.castShadow = m.receiveShadow = m.material !== mats.flame; comp.add(m); put.add(`${id}|${part}`); n++;

@@ -112,6 +112,36 @@
   ]
  },
  {
+  "file": "cherub_ark_tab.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "tab.ark",
+    "cherub"
+   ]
+  ]
+ },
+ {
+  "file": "cherub_ark_tmp.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.ark",
+    "cherub"
+   ]
+  ]
+ },
+ {
+  "file": "cherubim_debir.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.cherubim",
+    "cherub"
+   ]
+  ]
+ },
+ {
   "file": "court_hangings.glb",
   "structure": "tabernacle",
   "replaces": [
@@ -526,6 +556,156 @@
    [
     "tmp.boaz",
     "wreath"
+   ]
+  ]
+ },
+ {
+  "file": "ppl_mirror.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "ppl.mirror",
+    "person"
+   ]
+  ]
+ },
+ {
+  "file": "priest_tab.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "tab.priest",
+    "tunic"
+   ],
+   [
+    "tab.priest",
+    "robe"
+   ],
+   [
+    "tab.priest",
+    "sleeve"
+   ],
+   [
+    "tab.priest",
+    "body"
+   ],
+   [
+    "tab.priest",
+    "bell"
+   ],
+   [
+    "tab.priest",
+    "pomegranate"
+   ],
+   [
+    "tab.priest",
+    "ephod"
+   ],
+   [
+    "tab.priest",
+    "band"
+   ],
+   [
+    "tab.priest",
+    "shoulderStrap"
+   ],
+   [
+    "tab.priest",
+    "shoulderStone"
+   ],
+   [
+    "tab.priest",
+    "breastpiece"
+   ],
+   [
+    "tab.priest",
+    "stone"
+   ],
+   [
+    "tab.priest",
+    "chain"
+   ],
+   [
+    "tab.priest",
+    "beard"
+   ],
+   [
+    "tab.priest",
+    "turban"
+   ],
+   [
+    "tab.priest",
+    "crown"
+   ]
+  ]
+ },
+ {
+  "file": "priest_tmp.glb",
+  "structure": "temple",
+  "replaces": [
+   [
+    "tmp.priest",
+    "tunic"
+   ],
+   [
+    "tmp.priest",
+    "robe"
+   ],
+   [
+    "tmp.priest",
+    "sleeve"
+   ],
+   [
+    "tmp.priest",
+    "body"
+   ],
+   [
+    "tmp.priest",
+    "bell"
+   ],
+   [
+    "tmp.priest",
+    "pomegranate"
+   ],
+   [
+    "tmp.priest",
+    "ephod"
+   ],
+   [
+    "tmp.priest",
+    "band"
+   ],
+   [
+    "tmp.priest",
+    "shoulderStrap"
+   ],
+   [
+    "tmp.priest",
+    "shoulderStone"
+   ],
+   [
+    "tmp.priest",
+    "breastpiece"
+   ],
+   [
+    "tmp.priest",
+    "stone"
+   ],
+   [
+    "tmp.priest",
+    "chain"
+   ],
+   [
+    "tmp.priest",
+    "beard"
+   ],
+   [
+    "tmp.priest",
+    "turban"
+   ],
+   [
+    "tmp.priest",
+    "crown"
    ]
   ]
  },

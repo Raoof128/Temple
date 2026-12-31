@@ -54,17 +54,17 @@ export async function createWorld(canvas, { components, base = './' }) {
 
   // ---- Sky, ground, light -----------------------------------------------------------------
   const TIMES = {
-    day: { top: 0x2c66ad, mid: 0x86b4dc, low: 0xd9d2c0, sun: 0xfff1dd, sunI: 3.4, hemi: 0.1, env: 1.5, dir: [-62, 96, 74], stars: 0, exp: 0.88, fog: 0xc6ccd0 },
-    dusk: { top: 0x2b3a68, mid: 0xb87a72, low: 0xf2b476, sun: 0xffb06a, sunI: 2.9, hemi: 0.1, env: 1.0, dir: [-48, 26, -96], stars: 0.35, exp: 1.02, fog: 0xc99a7c },
+    day: { top: 0x2c66ad, mid: 0x86b4dc, low: 0xd9d2c0, sun: 0xfffaf0, sunI: 4.6, hemi: 0.5, env: 1.45, sky: 2, dir: [-62, 96, 74], stars: 0, exp: 1.25, fog: 0xc6ccd0 },
+    dusk: { top: 0x2b3a68, mid: 0xb87a72, low: 0xf2b476, sun: 0xffb06a, sunI: 3.2, hemi: 0.45, env: 1.7, dir: [-48, 26, -96], stars: 0.35, exp: 1.25, fog: 0xc99a7c },
     night: { top: 0x070c1c, mid: 0x111b36, low: 0x26304c, sun: 0x9fb6e8, sunI: 0.55, hemi: 0.2, env: 0.9, dir: [58, 92, 40], stars: 1, exp: 1.25, fog: 0x182038 },
   };
-  const skyU = { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, stars: { value: 0 }, pic: { value: null }, usePic: { value: 0 } };
+  const skyU = { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, sunC: { value: new T.Color() }, sunD: { value: new T.Vector3(0, 1, 0) }, stars: { value: 0 }, pic: { value: null }, usePic: { value: 0 }, gain: { value: 1 } };
   const sky = new T.Mesh(new T.SphereGeometry(1300, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunC, sunD; uniform float stars, usePic; uniform sampler2D pic;
+    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunC, sunD; uniform float stars, usePic, gain; uniform sampler2D pic;
       float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7))) * 43758.5453); }
       void main(){ vec3 n = normalize(d);
-        if (usePic > .5) { gl_FragColor = vec4(textureLod(pic, vec2(atan(n.x, -n.z) * .15915494 + .5, asin(clamp(n.y, -1., 1.)) * .31830989 + .5), 0.).rgb, 1.);
+        if (usePic > .5) { gl_FragColor = vec4(textureLod(pic, vec2(atan(n.x, -n.z) * .15915494 + .5, asin(clamp(n.y, -1., 1.)) * .31830989 + .5), 0.).rgb, 1.); gl_FragColor.rgb *= gain / (1. + (gain - 1.) * gl_FragColor.rgb); // brighter, with white left white
         #include <colorspace_fragment>
         return; }
         float y = max(n.y, 0.); vec3 c = mix(low, mid, smoothstep(0., .22, y)); c = mix(c, top, smoothstep(.15, .8, y));
@@ -88,11 +88,22 @@ export async function createWorld(canvas, { components, base = './' }) {
 
   const sun = new T.DirectionalLight(); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
   scene.add(sun, sun.target);
-  const hemi = new T.HemisphereLight(0xdfeaff, 0xb8925c, 1); scene.add(hemi);
+  const hemi = new T.HemisphereLight(0xe6eeff, 0xc9b18c, 1); scene.add(hemi);
   const pmrem = new T.PMREMGenerator(renderer), envMaps = {};
+  // Gold is only as good as what it reflects, so indoors it reflects the rendered view of the room it stands in.
+  const ROOM = { tabernacle: (z) => (z > -20 ? 't-holy' : 't-most'), temple: (z) => (z > -40 ? 's-mid' : 's-debir') }, roomPics = {};
+  function roomPhoto(id) {
+    if (roomPics[id]) return roomPics[id].isTexture ? roomPics[id] : null; roomPics[id] = 'loading';
+    new T.TextureLoader().loadAsync(`${base}photo/${id}-small.webp`).then((q) => { q.colorSpace = T.SRGBColorSpace; q.generateMipmaps = false; q.minFilter = T.LinearFilter; roomPics[id] = q; applyInside(true); dirty = true; }).catch(() => {}); return null;
+  }
+  const roomSphere = (pic) => new T.Mesh(new T.SphereGeometry(50, 64, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { pic: { value: pic } },
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // the picture stops at white: lamps and doorways get back the brightness it cut off, and the walls lose some of their colour, which the gold adds again
+    fragmentShader: 'uniform sampler2D pic; varying vec3 d; void main() { vec3 n = normalize(d); vec3 c = textureLod(pic, vec2(atan(n.x, -n.z) * 0.15915494 + 0.5, asin(n.y) * 0.31830989 + 0.5), 0.0).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(mix(c, vec3(l), 0.3) * (0.55 + 2.4 * l * l), 1.0); }' }));
   function envFor(key) {
     if (envMaps[key]) return envMaps[key];
     const s = new T.Scene();
+    if (roomPics[key]?.isTexture) { s.add(roomSphere(roomPics[key])); return (envMaps[key] = pmrem.fromScene(s, 0, 0.1, 200).texture); }
     if (key === 'inside') { // a dim gilded room with lamps along both sides, so gold has something warm to reflect
       s.add(new T.Mesh(new T.BoxGeometry(20, 14, 40), new T.MeshBasicMaterial({ color: 0x2c1a09, side: T.BackSide })));
       for (const x of [-7, 7]) for (let z = -16; z <= 16; z += 8) { const l = new T.Mesh(new T.SphereGeometry(0.9, 12, 8), new T.MeshBasicMaterial({ color: new T.Color(1, 0.62, 0.26).multiplyScalar(26) })); l.position.set(x, 0.5, z); s.add(l); }
@@ -100,7 +111,7 @@ export async function createWorld(canvas, { components, base = './' }) {
       const c = new T.Mesh(new T.PlaneGeometry(16, 34).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0x7a5524 })); c.position.y = 6.9; s.add(c);
     } else {
       const k = sky.clone(); k.scale.setScalar(0.05); s.add(k);
-      s.add(new T.Mesh(new T.CircleGeometry(60, 32).rotateX(-Math.PI / 2).translate(0, -2, 0), new T.MeshBasicMaterial({ color: new T.Color(TIMES[key].low).multiply(new T.Color(0xc2a070)).multiplyScalar(0.42) })));
+      s.add(new T.Mesh(new T.CircleGeometry(60, 32).rotateX(-Math.PI / 2).translate(0, -2, 0), new T.MeshBasicMaterial({ color: new T.Color(TIMES[key].low).multiply(new T.Color(0xc4b094)).multiplyScalar(0.42) })));
     }
     return (envMaps[key] = pmrem.fromScene(s, key === 'inside' ? 0.03 : 0, 0.1, 200).texture);
   }
@@ -164,7 +175,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   }
   function applyTime() {
     const t = TIMES[state.time];
-    skyU.top.value.set(t.top); skyU.mid.value.set(t.mid); skyU.low.value.set(t.low); skyU.sunC.value.set(t.sun); skyU.sunD.value.set(...t.dir); skyU.stars.value = t.stars; skyPhoto(state.time);
+    skyU.top.value.set(t.top); skyU.mid.value.set(t.mid); skyU.low.value.set(t.low); skyU.sunC.value.set(t.sun); skyU.sunD.value.set(...t.dir); skyU.stars.value = t.stars; skyU.gain.value = t.sky ?? 1; skyPhoto(state.time);
     sun.color.set(t.sun); sun.intensity = t.sunI;
     scene.fog = new T.Fog(t.fog, 260, 1150);
     cloudMat.color.set(state.time === 'night' ? 0xff9a3c : state.time === 'dusk' ? 0xffdcc0 : 0xffffff);
@@ -188,7 +199,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   // (photo mode ignores all of this: its light is already in the render)
   function applyInside(force) {
     const t = TIMES[state.time], k = inside;
-    const key = k > 0.5 ? 'inside' : state.time;
+    const id = k > 0.5 && ROOM[state.structure](camera.position.z), key = id ? (roomPhoto(id) ? id : 'inside') : state.time;
     if (force || key !== envKey) { envKey = key; scene.environment = envFor(key); }
     scene.environmentIntensity = k > 0.5 ? T.MathUtils.lerp(0.7, 1.0, k) : t.env * (1 - k * 0.6);
     hemi.intensity = t.hemi * (1 - k * 0.95);
@@ -204,11 +215,11 @@ export async function createWorld(canvas, { components, base = './' }) {
     root = (structure === 'tabernacle' ? buildTabernacle(mats, { boards: state.boards }) : buildTemple(mats, { porch: state.porch })).root;
     const folk = buildPeople(mats, CAST[structure], STATIONS[structure]); root.add(folk); root.updateMatrixWorld(true);
     scene.add(root);
-    const token = (loadToken = {}); dresser.dress(root, structure, state).then((n) => { if (n && token === loadToken) { applyMaterials(); emit('dressed', n); } }).catch((e) => console.warn('assets', e));
+    const token = (loadToken = {}); dresser.dress(root, structure, state).then((n) => { if (n && token === loadToken) { applyMaterials(); drawHalo(); emit('dressed', n); } }).catch((e) => console.warn('assets', e));
     root.traverse((o) => { if (o.isInstancedMesh) { o.computeBoundingBox(); o.computeBoundingSphere(); } if (o.isMesh) { o.geometry.computeBoundingSphere(); if (componentOf(o).userData.component === 'tab.camp') o.castShadow = false; } });
     if (land3D) { env.remove(land3D); land3D = null; } ground.visible = true; shapeLand(structure);
     lampLights.clear();
-    for (const [x, y, z, i, d] of LAMPS[structure]) { const l = new T.PointLight(0xffb566, i, d, 1.6); l.position.set(x, y, z); l.userData.i = i; lampLights.add(l); }
+    for (const [x, y, z, i, d] of LAMPS[structure]) { const l = new T.PointLight(0xffd2a0, i, d, 1.6); l.position.set(x, y, z); l.userData.i = i; lampLights.add(l); }
     cloud.clear(); smokes.length = 0;
     if (structure === 'tabernacle') { puffs(46, cloudMat, [0, 13, -25], 74, 9, 26, 0.012); puffs(14, smokeMat, [0, 4.6, 27], 26, 2, 11, 0.05); } else puffs(22, smokeMat, [0, 14, 62], 60, 5, 24, 0.03);
     const wallsT = (t) => [[4.95, 5.7 + t, -30.6, 0.1, 5], [-5.7 - t, -4.95, -30.6, 0.1, 5], [-5.6, 5.6, -31 - t, -29.95, 5], [24.6, 25.4, -50, 50, 9], [-25.4, -24.6, -50, 50, 9], [-25, 25, -50.4, -49.6, 9], [10, 25, 49.6, 50.4, 9], [-25, -10, 49.6, 50.4, 9], [-2.9, 2.9, 24.1, 29.9, 9], [-1.5, 1.5, -26.2, -23.9, 9], [-0.8, 0.8, -18.3, -16.9, 9], [2.3, 3.5, -15.7, -13.3, 9], [-3.4, -2.4, -16, -13, 9], [-2.7, -0.3, 8.8, 11.2, 9]];
@@ -251,16 +262,20 @@ export async function createWorld(canvas, { components, base = './' }) {
     }
     if (pts.length) { const l = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), lineMat); l.renderOrder = 29; l.raycast = () => {}; dims.add(l); }
   }
-  function select(id) {
-    dirty = true;
-    halo.clear(); state.selected = id && root && findComponent(root, id) ? id : null;
+  // Drawn again when the detailed copies arrive, or the outline of the plain part would stay round the new one.
+  function drawHalo() {
+    halo.clear();
     if (state.selected) {
-      const comp = findComponent(root, id); comp.updateWorldMatrix(true, true);
+      const comp = findComponent(root, state.selected); comp.updateWorldMatrix(true, true);
       let tris = 0; comp.traverse((o) => { if (o.isMesh) tris += o.geometry.attributes.position.count * (o.count ?? 1); });
       haloMat.clippingPlanes = state.section ? [plane] : [];
       if (tris < 1.2e6) comp.traverse((o) => { if (!o.isMesh || !o.visible) return; const h = o.isInstancedMesh ? new T.InstancedMesh(o.geometry, haloMat, o.count) : new T.Mesh(o.geometry, haloMat); if (o.isInstancedMesh) h.instanceMatrix = o.instanceMatrix; h.matrixAutoUpdate = false; h.matrix.copy(o.matrixWorld); h.raycast = () => {}; h.renderOrder = 5; h.frustumCulled = false; halo.add(h); });
-      haloAt = performance.now();
     }
+  }
+  function select(id) {
+    dirty = true;
+    state.selected = id && root && findComponent(root, id) ? id : null;
+    drawHalo(); if (state.selected) haloAt = performance.now();
     drawDims();
   }
   let haloAt = 0;
@@ -445,7 +460,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (dt > 0.045 && !document.hidden) { if (++slow > 50 && ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.8); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
     if (fly) { const k = Math.min(1, (now - fly.at) / fly.dur), e = ease(k); camera.position.lerpVectors(fly.p0, fly.p1, e); camera.position.y += Math.sin(k * Math.PI) * fly.lift; controls.target.lerpVectors(fly.t0, fly.t1, e); camera.lookAt(controls.target); if (k >= 1) { const f = fly; fly = null; controls.enabled = true; f.done(); } }
     else if (state.mode === 'photo') stepPhoto(now, dt); else if (state.mode === 'walk') stepWalk(dt); else controls.update();
-    const want = insideAmount(); if (Math.abs(want - inside) > 0.002) { inside += (want - inside) * (1 - Math.exp(-dt * 5)); applyInside(); }
+    const want = insideAmount(); if (Math.abs(want - inside) > 0.002) { inside += (want - inside) * (1 - Math.exp(-dt * 5)); applyInside(); } else if (inside > 0.5 && ROOM[state.structure](camera.position.z) !== envKey) applyInside();
     const fl = reduced ? 1 : 0.92 + 0.06 * Math.sin(now * 0.011) + 0.05 * Math.sin(now * 0.027 + 1.3), open = state.time === 'day' && want < 0.5 ? 0.35 : 1;
     mats.flame.emissiveIntensity = 1.7 * fl; for (const l of lampLights.children) l.intensity = l.userData.i * fl * open;
     for (const s of smokes) { const { o, h, r0, r1, speed, p, a } = s.userData, k = (p + (reduced ? 0 : now * 0.001 * speed)) % 1, r = r0 + (r1 - r0) * k; s.position.set(o[0] + Math.sin(a + k * 5) * r * 0.22, o[1] + k * h, o[2] + Math.cos(a * 1.3 + k * 4) * r * 0.22); s.scale.setScalar(r); }
