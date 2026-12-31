@@ -25,6 +25,8 @@ Units are cubits. Model axes: +X north, +Y up, +Z east. The doors face east. In 
 | Move a viewpoint | `studio/stations.json`, then render it again |
 | Rebuild a sculpted part | `node studio/export_scene.mjs <structure>`, `studio/build_<name>.py`, then `studio/check_assets.py <name>` and `python3 studio/index_assets.py` |
 | Render a viewpoint | `studio/render_world.py`, then `python3 studio/publish_panos.py` |
+| Run a heavy job on a Mac | `python studio/tools/guard.py --gb 5.5 -- python <script>`. It stops the job before memory runs out |
+| Render all viewpoints with little memory | `studio/tools/render_all.sh <folder>`, then `python studio/publish_panos.py <folder>` |
 | Render on a graphics card | Set `TEMPLE_GPU=METAL` (Mac), `OPTIX` or `CUDA` (NVIDIA). Try `studio/speed_test.py` first |
 | Change the story | `src/game`, then `npm test` |
 
@@ -34,6 +36,12 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 
 - Raouf: 2026-12-30. Built the measured model, search, MCP server, explorer, photoreal pipeline and game. Details in `CHANGELOG.md`.
 - Raouf: 2026-12-30. Added `studio/check_assets.py`. Run it after rebuilding any sculpted part.
-- Raouf: 2026-12-30. Renders can use a graphics card through `TEMPLE_GPU`. Metal is untested so far.
+- Raouf: 2026-12-30. Renders can use a graphics card through `TEMPLE_GPU`.
 - Raouf: 2026-12-30. Packed the project to move to another computer. Start from `docs/HANDOVER.md`. Working files travel in `studio/pack`; run `python3 studio/pack.py pack` before pushing changed ones.
 - Raouf: 2026-12-30. Added `CLAUDE.md` with the first steps on a Mac and the routine for each session.
+- Raouf: 2026-12-31. First night on the Mac: gold, cherub faces, one finished person, memory guard, panoramas in strips. On a Mac start heavy jobs through `studio/tools/guard.py` and render viewpoints with `studio/tools/render_all.sh`. New cloth simulations come out worse than the stored one; read `studio/notes/people.md` before simulating anyone.
+- Raouf: 2026-12-31. All 20 viewpoints are in the page at 4096 x 2048, with the great cherubim in place. After moving a wall stone or a gold sheet, check that no stone comes through: the gold is only .05 cubits thick.
+- Raouf: 2026-12-31. The page keeps a part's own material when the part brings a normal map (`src/app/dress.js`), so do not strip normal maps from web copies. The ground is toned there by `LAND` to match the renders. Look at day, dusk and night after changing the light in `src/app/world.js`.
+- Raouf: 2026-12-31. The high priest is built. Cloth in `studio/figure_lib.py` now meets the body from outside only; anything used with `collider()` needs normals that face outward.
+- Raouf: 2026-12-31. Never compile the solver in `studio/people_lib.py` with `-ffast-math`. The page hides a plain part only if the web copy has a part of the same name, so give every replaced part a node.
+- Raouf: 2026-12-31. All nine people are rendered; eight still have to be saved. In `studio/build_people.py`, a function that only measures the body must put its pose back. Faces of clear surfaces must point outward, or they mirror. The packed files in `studio/pack` are older than the models of this day: run `studio/pack.py pack` once the priest and the people are saved.

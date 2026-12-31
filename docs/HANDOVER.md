@@ -1,6 +1,6 @@
 # Handover
 
-Written 30 December 2026, when the project moved to another computer. Read this first, then `AGENT.md`, then the note for the part you work on.
+Written 30 December 2026, when the project moved to another computer. Brought up to date on 31 December, after the first night of work on a MacBook Air M2 with 8 GB. Read this first, then `AGENT.md`, then the note for the part you work on.
 
 ## Start
 
@@ -38,33 +38,33 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Part | State | Note |
 |---|---|---|
 | Measured model, verses, search, MCP server | Done and tested | `docs/RECONSTRUCTION.md` |
-| Explorer page | Works in Chromium. Safari, Firefox and screen readers untested | `docs/GAME.md` |
+| Explorer page | Works in Chromium, on Linux and on a Mac. Safari, Firefox and screen readers untested | `docs/GAME.md` |
 | Game | Every job works in the test run. Nobody has played it through by hand | `docs/GAME.md` |
-| Bronze Sea, stands, pillars, wall carvings | Built. Carvings never rendered | `studio/notes/bronze-and-reliefs.md` |
-| Stonework, Sinai, Jerusalem hills, skies | Built. The two landscapes have never been seen in a render | `studio/notes/landscape.md` |
-| Gold, bronze, furniture, altars | Built. Gold looks like copper in lamplight. Most pieces never rendered | `studio/notes/materials-and-furniture.md` |
+| Bronze Sea, stands, pillars, wall carvings | Built, and seen in small panoramas | `studio/notes/bronze-and-reliefs.md` |
+| Stonework, Sinai, Jerusalem hills, skies | Built, and seen in small panoramas | `studio/notes/landscape.md` |
+| Gold, bronze, furniture, altars | Built. Gold stays gold in lamplight. Few pieces seen from close by | `studio/notes/materials-and-furniture.md` |
 | Veils, coverings, court hangings, camp | First versions. The camp has no standards yet | `studio/notes/textiles.md` |
-| Ark cherubim | First version. The faces blur in gold | `studio/notes/figures.md` |
-| Great cherubim, high priest | Scripts only | `studio/notes/figures.md` |
-| The nine people of the game | Scripts only. The game uses plain stand-ins | `studio/notes/people.md` |
-| Photoreal viewpoints | None finished out of 20 | below |
+| Ark cherubim | The faces are sharp now. Hands and sides not seen from close by | `studio/notes/figures.md` |
+| Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
+| High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
+| The nine people of the game | All nine rendered in three poses and looked at. Only the woman of the mirrors is saved; the game uses plain stand-ins for the other eight | `studio/notes/people.md` |
+| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. No dusk or night yet | below |
 
-The only full scene render so far is `studio/notes/renders/temple_first_test.png` (800 pixels, 16 samples).
+The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
-1. Run the speed test and choose where to render. A view of the Temple needs several GB of memory.
-2. Correct the gold in lamplight. It affects every indoor view. The holy place first came out badly overexposed; `render_world.py` now meters the light, which has not been checked on a finished picture.
-3. Correct the faces of the Ark cherubim. The likely cause is the edge softening in the shared gold, which is too wide for a figure one cubit tall.
-4. Finish one person, the woman of the mirrors, before starting the others. A few excellent people beat nine poor ones.
-5. Run `web` for `build_env_sinai.py`, `build_env_moriah.py` and `build_masonry.py`. Their browser copies are older than the studio files.
-6. Render one small view of each viewpoint, look at every one, correct, then render the final panoramas: `studio/render_world.py`, then `studio/publish_panos.py`.
-7. Play both chapters by hand, on a computer and on a phone.
-8. Ask someone who did not build it for a hard review of the look.
+1. Save the nine people with `build_people.py <id> save web`, one at a time, then render the viewpoints where they stand (`src/game/cast.json`). The woman of the mirrors too: her saved files have the old eyes (`studio/notes/people.md`).
+2. Build the high priest again (`build`, then `web`): his saved files still have the old eyes. After any change to him, render the viewpoints that show him again: t-laver, t-side, t-open, t-altar, t-air, s-steps, s-sea, s-porch, s-hall, s-open, s-air. Copy them into `studio/work/pano` before `publish_panos.py`, which lists only what is in the folder it is given.
+3. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures. The people there are still simple stand-ins, except the one at the mirror basin.
+4. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
+5. Play both chapters by hand, on a computer and on a phone.
+6. Ask someone who did not build it for a hard review of the look.
 
 ## What we learned the hard way
 
-- **Memory runs out before time does.** With 16 GB, several Blender jobs at once were killed four times. `core.py` now waits for free memory (on Linux only) and lets one render run at a time. On a smaller computer, run one Blender job at a time.
+- **Memory runs out before time does.** With 16 GB, several Blender jobs at once were killed four times. `core.py` waits for free memory on Linux and lets one render run at a time. On a Mac, start every heavy job through `studio/tools/guard.py`, which stops it before the computer chokes, and render viewpoints with `--lean`. With both, all 20 viewpoints fit in 8 GB.
+- **Other apps cost more than heat.** The same speed test on the M2 ended at 0.69 million samples a second with a large app open in the background, and at 1.54 million after it was closed.
 - **A small test took 50 seconds** at 800 x 500 and 16 samples, on four shared processor cores. By that measure 20 panoramas at 4096 x 2048 and 32 samples need roughly 12 hours there. This is an estimate, not a measurement.
 - **Path guiding does not run on a graphics card.** Dark gold rooms may need more samples there.
 - **Check sizes after every rebuild:** `python studio/check_assets.py <name>`.

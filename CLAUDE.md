@@ -6,7 +6,7 @@ The rules for every change are in @AGENT.md. Follow them.
 
 ## First time on this computer
 
-The project was built on a cloud Linux machine and now continues on a MacBook Air M2. Nothing here had run on a Mac when this was written.
+The project was built on a cloud Linux machine and now continues on a MacBook Air M2. The explorer, the game and the studio have all run on it since.
 
 1. Read `docs/HANDOVER.md`. It says what is finished, what is not, and what to do next, in order.
 2. Look at what is installed before you install anything: `sw_vers`, `sysctl -n hw.memsize`, `df -h .`, `node -v`, `python3.13 --version`, `xcode-select -p`. Say what is missing and ask before you install it.
@@ -34,7 +34,7 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 
 - Use `TEMPLE_GPU=METAL` in front of every render command. Without it, Blender uses the processor.
 - The speed test takes about four minutes and reports the speed after the Mac has warmed up. This Mac has no fan, so trust the last figure, not the first.
-- **Watch the memory.** The guard in `studio/core.py` that waits for free memory works on Linux only. On the Mac, run one Blender job at a time and close other large apps. A Temple view was stopped at 5 GB on the old machine. With 8 GB of memory, start with single parts, not whole scenes.
+- **Watch the memory.** The guard in `studio/core.py` that waits for free memory works on Linux only. On the Mac, start heavy jobs through `studio/tools/guard.py`, run one Blender job at a time and quit other large apps (closing the window is not enough). A Temple view was stopped at 5 GB on the old machine. With 8 GB of memory, start with single parts, not whole scenes.
 - Start small: 800 pixels, 16 samples, one view. Look at the picture before you render anything larger.
 - Tell the user before a job that will run longer than about ten minutes, and keep the Mac plugged in.
 
@@ -50,4 +50,4 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 
 ## What to do next
 
-The full list is in `docs/HANDOVER.md`. In short: run the speed test, correct the gold that looks like copper in lamplight, correct the faces of the Ark cherubim, then finish one person completely before starting the other eight.
+The full list is in `docs/HANDOVER.md`. In short: save the nine people and render the viewpoints where they stand.

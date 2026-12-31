@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026-12-31
+
+- Raouf: Ran the explorer, the game and the studio on a MacBook Air M2 with 8 GB. Added `studio/tools/guard.py`, which stops a heavy job before memory runs out.
+- Raouf: Gold no longer looks like copper in lamplight. Lamps burn whiter than real flames, more so in the Temple, and the camera is balanced for them. `studio/sky.py` says what is not true to life.
+- Raouf: The faces of the Ark cherubim are sharp. The edge softening of the gold was wider than an eyelid.
+- Raouf: Finished the woman of the mirrors in three poses, with a browser copy that stands in the game. Fixed eyelids that did not follow the eyes, cloth that passed through other cloth, a gap at the wrist and sandals that caught points of the right hand.
+- Raouf: Browser copies of people no longer hang. Triangles were stored as faces that use one corner twice, and Blender never came back from those.
+- Raouf: `studio/render_world.py --lean` leaves out what a viewpoint cannot see and thins what is far away (`studio/slim_asset.py`). `studio/tools/render_all.sh` renders large panoramas in strips and `studio/develop.py` cleans and joins them. No step holds the whole picture.
+- Raouf: `scripts/check_explorer.mjs` now uses the right shortcut on a Mac, and the browser checks draw on its graphics card.
+- Raouf: The oil in the lamps no longer cuts through the bowls.
+- Raouf: Rendered all 20 viewpoints at 4096 x 2048 and put them in the page. Each was looked at before it went in.
+- Raouf: Built the great cherubim of the inner room (1 Kings 6:23-28) in place of plain stand-ins. They measure ten cubits by ten.
+- Raouf: Thirteen wall stones came through the gold at the two ends of the house, one as a black patch beside the hall door. They now keep behind it.
+- Raouf: Panoramas no longer show a line behind the viewer. `render_world.py --seam` renders a strip across the join and `develop.py --seam` lays it over.
+- Raouf: Distant parts are thinned by what a pixel can show, so the view without coverings fits in 5 GB instead of 7.
+- Raouf: The carvings on the Temple walls, the bronze Sea, the stands and the pillars show their relief in the browser. The page used to swap their material for a plain one and lose it.
+- Raouf: Gold in the browser model reflects the rendered view of the room it stands in, and lamps there are less orange.
+- Raouf: Browser copies of the great cherubim and the Ark cherubim, and new ones of the stonework and both landscapes.
+- Raouf: Day and dusk in the browser model are lit closer to the rendered views: a brighter sky and sun, shadows that are not black, and ground in the colour it has in the renders.
+- Raouf: Built the high priest: face, beard, both layers of cloth, ephod, breastpiece with twelve stones, bells and gold plate. He stands in the model, and the eleven viewpoints that show him were rendered again.
+- Raouf: His robes no longer sink into his body. Cloth now meets the body from outside only (`collider()` in `studio/figure_lib.py`).
+- Raouf: Found why new robes of the people came out crooked. The cloth solver was compiled with `-ffast-math`, and with Apple's compiler every robe slid 7 cm to one side.
+- Raouf: The glow round a chosen item follows its detailed copy. It used to keep the outline of the plain part.
+- Raouf: Renders thin people who stand far away, hair included, also when seen from indoors. `guard.py` lets a peak of a second or two pass.
+- Raouf: Rendered the other eight people of the game in three poses each. They are not saved yet, so the game still shows plain stand-ins for them.
+- Raouf: Aprons and the Porter's head cloth are draped over the finished tunic, fresh in every pose. They used to fall off or get caught in its folds.
+- Raouf: Eyes no longer turn white when seen at a slant. The faces of the cornea pointed inwards and mirrored the surroundings. The high priest had the same fault. His script is fixed, but his saved model and the one of the woman of the mirrors are not built again yet.
+- Raouf: Heads stay raised in all three poses, and wound caps fit the head they sit on. Measuring the body used to leave it in another pose.
+- Raouf: Teeth are ivory instead of grey, legs are no longer missing below short tunics, and the dye on Oholiab's hands is uneven.
+
 ## 2026-12-30
 
 - Raouf: Built the Tabernacle and Solomon's Temple from the text, in cubits, with 50 items that cite their verses.
