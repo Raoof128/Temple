@@ -94,16 +94,16 @@ def priest_face(v, eyes):
     crease([(.0068, 1.590), (.0075, 1.597), (.0062, 1.605)], .0021, .0006)
     for z, a in ((1.619, .00045), (1.630, .0005), (1.642, .0004)): crease([(.0, z + .001), (.020, z + .002), (.045, z - .002)], .0024, a)
     # nobody's face matches side to side
-    v[:, 0] += .0011 * F.near(v, (0, -.17, 1.54 + dz), (.03, .05, .03)); push((.036, -.125, 1.600 + 0), (.02, .02, .008), (0, 0, .0008), False); return F.lids(v, eyes, 5, 1)
+    v[:, 0] += .0011 * F.near(v, (0, -.17, 1.54 + dz), (.03, .05, .03)); push((.036, -.125, 1.600 + 0), (.02, .02, .008), (0, 0, .0008), False); return F.lids(v, eyes, 13, 5)
 
 
 def turban(sk, Rm, org, rng, low=False):
     """Fine linen wound round and round: soft rolls laid at changing slants, gathered into folds along their length, closed at the crown."""
-    C = np.array([0, -.040, 1.600]); out = []; place = lambda p: p @ Rm.T + org; n = 60 if low else 420
+    C = np.array([0, -.040, 1.600]); out = []; place = lambda p: p @ Rm.T + org; n = 60 if low else 280
     rows = [(.024, .0165, .000, .10, .3), (.030, .0165, .004, -.13, 2.6), (.044, .0170, .006, .14, -.4), (.047, .0165, .010, -.12, 3.6), (.060, .0170, .008, .13, .5), (.066, .0170, .012, -.11, 2.7), (.080, .0170, .004, .12, .1), (.085, .0165, .006, -.13, 3.3), (.098, .0165, -.006, .11, .8), (.103, .0160, -.006, -.10, 2.2), (.114, .0155, -.020, .10, .4), (.120, .0150, -.024, -.09, 3.0), (.130, .0140, -.038, .08, .9)]
     for k, (h, r, grow, tilt, psi) in enumerate(rows):
         a = np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(0, 6.28); base = np.sqrt(np.clip(1 - np.clip(h - .045, 0, None) ** 2 / .125 ** 2, .12, 1)); ax = (.0835 + grow) * base; ay = (.1035 + grow) * base; wob = .0016 * np.sin(2 * a + rng.uniform(0, 6)) + .0010 * np.sin(5 * a + rng.uniform(0, 6))
-        P = np.stack([(ax + wob) * np.sin(a), -(ay + wob) * np.cos(a) + .006, h + tilt * ax * np.cos(a - psi) * .55 + .0015 * np.sin(3 * a + rng.uniform(0, 6))], 1) + C; m = 12 if low else 144; th = np.linspace(0, 2 * np.pi, m, endpoint=False)
+        P = np.stack([(ax + wob) * np.sin(a), -(ay + wob) * np.cos(a) + .006, h + tilt * ax * np.cos(a - psi) * .55 + .0015 * np.sin(3 * a + rng.uniform(0, 6))], 1) + C; m = 12 if low else 72; th = np.linspace(0, 2 * np.pi, m, endpoint=False)
         T = F.unit(np.roll(P, -2, 0) - np.roll(P, 2, 0)); outw = F.unit((P - C) * [1, 1, .25]); outw = F.unit(outw - T * (outw * T).sum(1)[:, None]); up = np.cross(outw, T); up *= np.sign(up[:, 2:].mean())
         # folds: ridges that run along the roll, drift round it and die out
         R = np.full((n, m), r)
@@ -285,7 +285,9 @@ def garments(B, sim, rng, low=False):
     L = loops(sim["rv"], sim["rf"]); rims = [(np.array(l), sim["rv"][l]) for l in L]; hem = min(rims, key=lambda x: x[1][:, 2].mean())[1]; neck = min((x for x in rims if x[1][:, 2].mean() > 1.2), key=lambda x: np.abs(x[1][:, 0].mean()) + (0 if len(x[0]) > 12 else 9))[1]; arms = [x[1] for x in rims if np.abs(x[1][:, 0].mean()) > .08 and len(x[0]) > 12]
     P = cyc(neck, 200); P = np.array(P); 
     for _ in range(6): P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
-    add(("collar", "priest_blue"), rope(np.concatenate([P, P[:1]]), .0052, 4, 7, 8, .5, True)); add(("collar", "gold"), rope(np.concatenate([P, P[:1]]) + [0, 0, -.0060], .0016, 2, 7, 6, .7, True))
+    ring = np.concatenate([P, P[:1]])
+    if low: ring = F.resample(ring, 64); add(("collar", "priest_blue"), [F.tube(ring, .0055, 6, False)]); add(("collar", "gold"), [F.tube(ring + [0, 0, -.0060], .0018, 4, False)])
+    else: add(("collar", "priest_blue"), rope(ring, .0052, 4, 7, 8, .5, True)); add(("collar", "gold"), rope(ring + [0, 0, -.0060], .0016, 2, 7, 6, .7, True))
     for q in arms: P = cyc(q, 150); P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4; add(("robe", "priest_blue"), rope(np.concatenate([P, P[:1]]), .0030, 3, 7, 7, .6, True))
     # hem ornaments, a bell and a pomegranate by turns all the way round (28:33-34)
     n = int(round(np.linalg.norm(np.diff(np.concatenate([hem, hem[:1]]), axis=0), axis=1).sum() / .0262 / 2)) * 2; P = cyc(hem, n); C = P.mean(0); poms = [pomegranate(rng, low) for _ in range(1 if low else 5)]; bl = [bell(rng, low) for _ in range(1 if low else 3)]
@@ -449,7 +451,9 @@ def mats(gold):
 def skin_tint(B, target=(.300, .158, .092)):
     """Colour per point: the painted head moved to an olive, sun-browned complexion; hands and feet follow it with their own reddening."""
     from PIL import Image
-    im = np.asarray(Image.open(F.mh_source("middleage_caucasian_male")).convert("RGB"), np.float32) / 255; im = np.where(im <= .04045, im / 12.92, ((im + .055) / 1.055) ** 2.4); v, uv = B["rest"], B["huv"]; on = uv[:, 0] >= 0; c = np.zeros((len(v), 3)); c[on] = F.sample(im, uv[on]); dz = v[:, 2].max() - 1.6819; face = on & (v[:, 1] < -.10) & (v[:, 2] - dz > 1.50) & (v[:, 2] - dz < 1.62); ref = np.median(c[face], 0); t = np.array(target); c = t * np.clip(c / ref, .12, 1.9) ** [.95, 1.02, 1.05]
+    im = np.asarray(Image.open(F.mh_source("middleage_caucasian_male")).convert("RGB"), np.float32) / 255; im = np.where(im <= .04045, im / 12.92, ((im + .055) / 1.055) ** 2.4); v, uv = B["rest"], B["huv"]; on = uv[:, 0] >= 0; c = np.zeros((len(v), 3)); c[on] = F.sample(im, uv[on]); dz = v[:, 2].max() - 1.6819; skin = np.max([F.near(v, np.array(p) + [0, 0, dz], (.016, .02, .012)) for p in ((.045, -.125, 1.552), (-.045, -.125, 1.552), (0, -.165, 1.545), (0, -.14, 1.63))], 0) > .3
+    ref = np.median(c[skin & on], 0)   # bare skin only: the whole face takes in the red inside of the mouth, and turns the rest green beside it
+    t = np.array(target); c = np.clip(c / ref, .12, 1.9); g = c.mean(1, keepdims=True); c = t * (g + .8 * (c - g))
     rng = np.random.default_rng(4); w = F.smoothstep(1.375, 1.43, v[:, 2] - dz) * on; base = np.tile(t * [.92, .90, .88], (len(v), 1)); n = F.vnormals(v, B["f"]); hand = B["W"][:, [i for i, k in enumerate(B["names"]) if any(q in k for q in ("index", "middle", "ring", "pinky", "thumb"))]].sum(1); foot = B["W"][:, [i for i, k in enumerate(B["names"]) if "foot" in k or "toes" in k]].sum(1); base *= 1 + (hand + .5 * foot)[:, None] * np.array([.10, -.02, -.04]); sole = foot * F.smoothstep(-.5, -.9, n[:, 2]); base *= 1 + sole[:, None] * np.array([.25, .3, .3]); base *= 1 + .07 * np.sin(v[:, :1] * 71 + 3 * np.sin(v[:, 2:] * 53)) * np.sin(v[:, 2:] * 61 + 2 * np.sin(v[:, 1:2] * 47)) * [.5, 1, 1.1]
     c = c * w[:, None] + base * (1 - w[:, None])
     # sun on the brow, nose and cheekbones; cooler beard shadow under the hair
@@ -459,12 +463,12 @@ def skin_tint(B, target=(.300, .158, .092)):
 
 def eyes(B, rng, low=False):
     """Eyeball with a painted brown iris under a clear cornea."""
-    out = []; Rm, org = B["Rm"], B["org"]; n = 26 if low else 150; m = 32 if low else 220; r = .0139
+    out = []; Rm, org = B["Rm"], B["org"]; n = 26 if low else 70; m = 32 if low else 110; r = .0139
     for k, sx in (("L", 1), ("R", -1)):
         look = F.unit(np.array([-.018 * sx + .02, -1, -.025])); x = F.unit(np.cross(look, (0, 0, 1))); y = np.cross(x, look); a = np.r_[np.linspace(0, .62, n), np.linspace(.66, np.pi * .75, n // 4)]; b = np.linspace(0, 2 * np.pi, m); A, Bb = np.meshgrid(a, b, indexing="ij"); q = np.sin(A) * r; D = lambda R: (R[..., None] * (np.cos(A)[..., None] * look + np.sin(A)[..., None] * (np.cos(Bb)[..., None] * x + np.sin(Bb)[..., None] * y)))
-        iris = .0058; R = np.full(A.shape, r) - .0010 * F.smoothstep(iris, iris * .75, q); f = F.grid_faces(len(a), m); V = D(R).reshape(-1, 3); c = np.cross(V[f[9, 1]] - V[f[9, 0]], V[f[9, 2]] - V[f[9, 0]]); f = f if c @ V[f[9, 0]] > 0 else f[:, ::-1]
-        t = q / iris; rad = .5 + .5 * np.sin(Bb * 46 + 3 * np.sin(Bb * 7 + 2 * sx)) * np.sin(Bb * 29 + 5 * t); col = np.zeros(A.shape + (3,)); br = np.array([.085, .036, .014]); lt = np.array([.20, .095, .035]); g = np.clip(.25 + .55 * rad * F.smoothstep(.35, .6, t) + .25 * np.exp(-((t - .52) / .09) ** 2), 0, 1)[..., None]; col = br * (1 - g) + lt * g; col = col * (1 - .75 * F.smoothstep(.84, 1.0, t))[..., None]; col = col * F.smoothstep(.34, .39, t + .012 * rad)[..., None] + .002; wh = np.array([.60, .55, .49]) * (1 - .16 * F.smoothstep(1.2, 2.3, t)[..., None] * [0.3, 1, 1.15]); vein = np.clip(np.sin(Bb * 13 + 4 * np.sin(t * 3 + Bb * 2)) - .93, 0, 1)[..., None] * 9 * F.smoothstep(1.25, 1.9, t)[..., None]; wh = wh * (1 - np.clip(vein, 0, 1) * [.05, .42, .42]); s = F.smoothstep(.97, 1.06, t)[..., None]; col = col * (1 - s) + wh * s
-        pos = lambda P: (P + B["eyes"][k] + [0, .0005, 0]) @ Rm.T + org; C = D(np.full(A.shape, r + .00015) + .0011 * F.smoothstep(1.12, .2, t)).reshape(-1, 3); out.append((pos(V), f, col.reshape(-1, 3), pos(C)))
+        iris = .0058; R = np.full(A.shape, r) - .0010 * F.smoothstep(iris, iris * .75, q); f = F.grid_faces(len(a), m); V = D(R).reshape(-1, 3); j = 5 * m + 9; c = np.cross(V[f[j, 1]] - V[f[j, 0]], V[f[j, 2]] - V[f[j, 0]]); f = f if c @ V[f[j, 0]] > 0 else f[:, ::-1]  # not a face of the first ring: those have no area at the pole
+        t = q / iris; rad = .5 + .5 * np.sin(Bb * 46 + 3 * np.sin(Bb * 7 + 2 * sx)) * np.sin(Bb * 29 + 5 * t); col = np.zeros(A.shape + (3,)); br = np.array([.085, .036, .014]); lt = np.array([.20, .095, .035]); g = np.clip(.25 + .55 * rad * F.smoothstep(.35, .6, t) + .25 * np.exp(-((t - .52) / .09) ** 2), 0, 1)[..., None]; col = br * (1 - g) + lt * g; col = col * (1 - .75 * F.smoothstep(.84, 1.0, t))[..., None]; col = col * F.smoothstep(.34, .39, t + .012 * rad)[..., None] + .002; wh = np.array([.30, .255, .215]) * (1 - .35 * F.smoothstep(1.1, 2.2, t)[..., None] * [.75, 1, 1.1]); vein = np.clip(np.sin(Bb * 13 + 4 * np.sin(t * 3 + Bb * 2)) - .93, 0, 1)[..., None] * 9 * F.smoothstep(1.25, 1.9, t)[..., None]; wh = wh * (1 - np.clip(vein, 0, 1) * [.05, .42, .42]); s = F.smoothstep(.97, 1.06, t)[..., None]; col = col * (1 - s) + wh * s
+        pos = lambda P: (P + B["eyes"][k] + [0, .0020, 0]) @ Rm.T + org; C = D(np.full(A.shape, r + .00015) + .0011 * F.smoothstep(1.12, .2, t)).reshape(-1, 3); out.append((pos(V), f, col.reshape(-1, 3), pos(C)))
     return out
 
 
@@ -480,7 +484,7 @@ def figure(site, at, gold, seed=3, beard=26000):
         P = {i: a for i, a in enumerate(L)}; V, Q, U, n = [], [], [], 0
         for v, f, uv in L: V.append(v); Q.append(f + n); U.append(F.box_uv(v, f) if uv is None else (uv[f.ravel()] if len(uv) == len(v) else uv)); n += len(v)
         V, Q, U = np.concatenate(V), np.concatenate(Q), np.concatenate(U); Q, U = F.degenerate_free(Q, U * (k if mat == "gold" else 1)); o = F.obj(own(part + "_" + mat), F.mesh(part, V * k + off, Q, U), M[mat]); out.append(o)
-    c, sh = skin_tint(B); keep = F.skin_faces(B["f"], B["W"], B["names"]); ids, q = np.unique(keep, return_inverse=True); me = F.mesh("skin", B["v"][ids] * k + off, q.reshape(keep.shape)); o = F.obj(own("skin"), me, M["priest_skin"]); out.append(o)
+    c, sh = skin_tint(B); keep = F.skin_faces(B["f"], B["W"], B["names"]); keep = np.unique(np.concatenate([keep, B["f"][(B["v"][B["f"]][..., 2] < .18).all(1)]]), axis=0); ids, q = np.unique(keep, return_inverse=True); me = F.mesh("skin", B["v"][ids] * k + off, q.reshape(keep.shape)); o = F.obj(own("skin"), me, M["priest_skin"]); out.append(o)
     for n, a in (("tint", c[ids]), ("sheen", np.repeat(sh[ids, None], 3, 1))): t = me.attributes.new(n, "FLOAT_COLOR", "POINT"); t.data.foreach_set("color", np.concatenate([a, np.ones((len(a), 1))], 1).astype(np.float32).ravel())
     for i, (v, f, col, cv) in enumerate(eyes(B, rng)):
         me = F.mesh("eye", v * k + off, f); t = me.attributes.new("tint", "FLOAT_COLOR", "POINT"); t.data.foreach_set("color", np.concatenate([col, np.ones((len(col), 1))], 1).astype(np.float32).ravel()); out += [F.obj(own(f"eye{i}"), me, M["priest_eye"]), F.obj(own(f"cornea{i}"), F.mesh("cornea", cv * k + off, f), M["priest_cornea"])]
@@ -495,7 +499,11 @@ NOTES = "Garments follow Exodus 28 and 39. The breastpiece is one span (half a c
 
 
 def build():
-    for site, (comp, at) in SITES.items(): core.reset(); o = figure(site, at, core.shared("gold")); lo, hi = core.bounds([x for x in o if x.type == "MESH"]); print("[bounds]", site, lo.round(3), hi.round(3)); core.save_asset(f"{NAME}_{site}", o, [(comp, p) for p in PARTS], NOTES)
+    for site, (comp, at) in SITES.items():
+        core.reset(); o = figure(site, at, core.shared("gold")); lo, hi = core.bounds([x for x in o if x.type == "MESH"]); print("[bounds]", site, lo.round(3), hi.round(3))
+        for x in o:   # who it is and which part, for the page and for check_assets.py
+            p = x.name.split("_")[2].rstrip("01"); x["component"], x["part"] = comp, {"skin": "body", "eye": "body", "cornea": "body", "brows": "beard", "nape": "beard", "collar": "robe"}.get(p, p)
+        core.save_asset(f"{NAME}_{site}", o, [(comp, p) for p in PARTS], NOTES)
 
 
 VIEWS = {"front": ((-2.2, -10.5, 2.6), (0, 0, 2.05), 62), "face": ((-.75, -2.6, 3.72), (0, -.18, 3.58), 85), "chest": ((-.5, -3.3, 2.95), (0, -.2, 2.72), 80), "side": ((-9, -4.0, 2.6), (0, 0, 2.05), 62), "hem": ((-1.2, -3.6, 1.0), (0, 0, .48), 62), "back": ((4.5, 9, 2.8), (0, 0, 2.05), 62), "hand": ((2.6, -2.6, 2.3), (.68, -.2, 1.95), 75), "eyes": ((-.35, -1.9, 3.72), (0, -.25, 3.70), 110)}
@@ -538,15 +546,19 @@ def web():
     allv, allf = [low[0]], [low[1]]; at = 0; M = [{"name": "priest_cloth", "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": .9}, "normalTexture": {"index": 0}, "doubleSided": True}, {"name": "priest_skin", "pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": .52}, "normalTexture": {"index": 0}}, {"name": "gold", "pbrMetallicRoughness": {"baseColorFactor": [.95, .66, .26, 1], "metallicFactor": 1, "roughnessFactor": .28}, "normalTexture": {"index": 0}, "doubleSided": True},
         {"name": "gold.plain", "pbrMetallicRoughness": {"baseColorFactor": [.95, .66, .26, 1], "metallicFactor": 1, "roughnessFactor": .3}}, {"name": "priest_stones", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .12}}, {"name": "priest_hair", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .55}, "doubleSided": True}, {"name": "priest_yarn", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .95}}, {"name": "priest_eye", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .06}}]; idx = {"priest_cloth": 0, "priest_skin": 1, "gold": 2}
     ao = np.clip(F.shade(low[0], low[1], None, 30, .5), .12, 1)[:, None] ** [.8, .85, .9]; P = {}
-    for (name, m, _), v, u, f in zip(tags, V, U, Q): P.setdefault(name, []).append(F.prim(v * k, f, u, ao[at:at + len(v)], idx[m])); at += len(v)
+    for (name, m, _), v, u, f in zip(tags, V, U, Q):
+        c = v[f].mean(1); arm = (np.abs(c[:, 0]) > .21) & (c[:, 2] > .75) if name == "tunic" else np.zeros(len(f), bool)  # the page hides a plain part only if the copy has one of that name, so the sleeves need theirs
+        for n_, g in ((name, ~arm), ("sleeve", arm)):
+            if g.any(): P.setdefault(n_, []).append(F.prim(v * k, f[g], u.reshape(-1, 4, 2)[g].reshape(-1, 2), ao[at:at + len(v)], idx[m], F.vnormals(v, f)))
+        at += len(v)
     lin = {"yarn_blue": (.020, .046, .22), "yarn_purple": (.13, .016, .13), "yarn_scarlet": (.42, .02, .015), "priest_blue": (.016, .038, .18), "stone_shoham": (.10, .045, .025)}; lin.update({"stone_" + a: b for a, b, _ in STONES})
     for (name, m), a in G.items():
         if m.startswith("priest_e") or m in ("priest_turban", "priest_linen", "priest_breast") or (name, m) in (("crown", "gold"), ("robe", "priest_blue")): continue
         v, f = F.join("x", [(b[0], b[1], zero(b[0])) for b in a])[:2]; c = None if m == "gold" else np.tile(lin[m], (len(v), 1)); c = c if c is None or not m.startswith("yarn") else c * np.random.default_rng(1).uniform(.8, 1.15, (len(v), 1)); P.setdefault(name, []).append(F.prim(v * k, f, None, c, 3 if m == "gold" else 4 if m.startswith("stone") else 6))
     for v, f, c, _ in eyes(B, rng, True): P["skin"].append(F.prim(v * k, f, None, c, 7))
-    pos_ = lambda o: (np.array([q for q in F_attr(o, "position", 3)]) / k).reshape(len(o.data.curves), -1, 3); used = sum(len(q["t"]) for a in P.values() for q in a); print("before hair", used); bx = pos_(H["beard"]); bs = F_attr(H["beard"], "shade", 1); room = 69500 - used; nb = min(1500, int((room - 3600) / 20)); v, f, c = beard_ribbons(bx, bs, nb, .0021, rng); P["beard"] = [F.prim(v * k, f, None, c, 5)]; q = pos_(H["brows"]); v, f, c = beard_ribbons(q, F_attr(H["brows"], "shade", 1), min(420, len(q)), .00030, rng, 3); P["beard"].append(F.prim(v * k, f, None, c, 5)); q = pos_(H["nape"]); v, f, c = beard_ribbons(q, F_attr(H["nape"], "shade", 1), 200, .0018, rng, 3); P["beard"].append(F.prim(v * k, f, None, c, 5))
-    im = [F.jpeg_bytes(nor, 80), F.jpeg_bytes(col, 82)]; name = {"skin": "body"}
-    for site, (comp, at) in SITES.items(): X = np.eye(4); X[:3, 3] = at; F.write_glb(f"{NAME}_{site}", P, [(n, comp, name.get(n, n), X) for n in P], M, im, 70000)
+    pos_ = lambda o: (np.array([q for q in F_attr(o, "position", 3)]) / k).reshape(len(o.data.curves), -1, 3); used = sum(len(q["t"]) for a in P.values() for q in a); print("before hair", used); bx = pos_(H["beard"]); bs = F_attr(H["beard"], "shade", 1); room = 68000 - used; nb = min(1500, int((room - 3600) / 20)); v, f, c = beard_ribbons(bx, bs, nb, .0021, rng); P["beard"] = [F.prim(v * k, f, None, c, 5)]; q = pos_(H["brows"]); v, f, c = beard_ribbons(q, F_attr(H["brows"], "shade", 1), min(420, len(q)), .00030, rng, 3); P["beard"].append(F.prim(v * k, f, None, c, 5)); q = pos_(H["nape"]); v, f, c = beard_ribbons(q, F_attr(H["nape"], "shade", 1), 200, .0018, rng, 3); P["beard"].append(F.prim(v * k, f, None, c, 5))
+    im = [F.fit_jpeg(nor, .84e6, 82, 50), F.fit_jpeg(col, .5e6, 82, 60)]; name = {"skin": "body", "collar": "robe"}
+    for site, (comp, at) in SITES.items(): X = np.eye(4); X[:3, 3] = at; F.write_glb(f"{NAME}_{site}", P, [(n, comp, name.get(n, n), X) for n in P], M, im, 70000, tight=True)
 
 
 def F_attr(o, n, w):
