@@ -200,6 +200,21 @@
    "assets/ppl_mirror.json"
   ]
  },
+ "assets/ppl_oholiab.blend": {
+  "bytes": 112706682,
+  "sha256": "98c090872218a2649d427070cfd4eafd70dabd309a683d46211f6d65683b2d8b",
+  "parts": [
+   "assets/ppl_oholiab.blend.part01",
+   "assets/ppl_oholiab.blend.part02"
+  ]
+ },
+ "assets/ppl_oholiab.json": {
+  "bytes": 118,
+  "sha256": "065fdf6148ce8ad528ce32db7a230df4903c1fd9151b16a5795271e78896a3e1",
+  "parts": [
+   "assets/ppl_oholiab.json"
+  ]
+ },
  "assets/ppl_porter.blend": {
   "bytes": 81408384,
   "sha256": "728f77dd920add6a95b79dbce7bddf84628d37f0d9c7af3e71a228b5edc8f072",
