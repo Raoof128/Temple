@@ -700,15 +700,15 @@
   ]
  },
  "sky/dusk.hdr": {
-  "bytes": 3837823,
-  "sha256": "4063a0b8c57929ca7652c09f582d50d2236c021dd96adb45609603cb14250436",
+  "bytes": 4255845,
+  "sha256": "513c5d0c4d94a62b187177c3c3c99b2fb34125d561ab305f6cbe3e1bc63d7956",
   "parts": [
    "sky/dusk.hdr"
   ]
  },
  "sky/dusk.json": {
-  "bytes": 322,
-  "sha256": "0c95784e0b8bfa59d1c23a3fd8711b36234038381e9f3e7ecafeaf386d390333",
+  "bytes": 323,
+  "sha256": "80354be417ccc140b6cc2a712024404c17623fb6aa0f90734e70901eccd4b98e",
   "parts": [
    "sky/dusk.json"
   ]
