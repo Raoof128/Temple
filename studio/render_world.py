@@ -57,11 +57,17 @@ def scene(removed, stations):
         if sky and bpy.context.scene.world.name.split(".")[0] != f"sky_{a.time}": sky.apply(a.time, a.structure)  # one saved scene serves every time of day
         if sky: sky.hearths(a.time)
         return sky
-    sky = assemble(removed, stations)
+    sky = assemble(removed, stations); mend()
     if f:
         bpy.data.orphans_purge(do_recursive=True); tmp = f.with_suffix(".part.blend"); bpy.ops.wm.save_as_mainfile(filepath=str(tmp.resolve()), copy=True, compress=False, relative_remap=False)
         tmp.replace(f); mem("scene saved"); print(f"[scene] {f.name} {f.stat().st_size / 1e6:.0f} MB", flush=True); sys.exit()
     return sky
+
+
+def mend():
+    """Small repairs to stored landscapes that do not need the landscape built again."""
+    for me in bpy.data.meshes:
+        if me.name.split(".")[0] == "court_ground" and "dust" in me.attributes: import build_env_sinai; build_env_sinai.join_road(me); print("[mend] the path runs on into the road", flush=True)
 
 
 def assemble(removed, stations=()):

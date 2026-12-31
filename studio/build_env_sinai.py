@@ -109,6 +109,17 @@ def footprints(n=2600):
     return np.array(out)
 
 
+def road(X, Y):
+    """The way out of the gate through the camp, 0..1."""
+    return .55 * smooth(3.5, .6, np.abs(np.where(Y < -74, X - 3 * np.sin(Y / 31), 99)) + gnoise(X / 4, Y / 4, 97)) * smooth(-420, -300, Y)
+
+
+def join_road(me):
+    """Let the trodden ground before the gate run over into the road outside. Without it the path ends in a straight line where the fine ground stops. Safe to repeat, also on a saved scene."""
+    n = len(me.vertices); q = np.empty(n * 3, np.float32); me.vertices.foreach_get("co", q); X, Y = q.reshape(-1, 3)[:, :2].T; k = smooth(-57, -73.5, Y); far = np.minimum(Y, -74.01); d = trampled(X, Y) * (1 - k) + road(X - 3 * np.sin(Y / 31) + 3 * np.sin(far / 31), far) * k
+    me.attributes["dust"].data.foreach_set("value", d.astype(np.float32)); me.update()
+
+
 def court_height(X, Y, step=None):
     z = fbm(X / 16, Y / 16, 4, 81) * .06 + drift(X, Y); t = trampled(X, Y); z -= t * .035; z += gnoise(X / .7, Y / .7, 83) * .018 * t
     if step is not None:
@@ -211,7 +222,7 @@ def build():
     st = .10; x, y = np.arange(-32, 32 + st, st), np.arange(-74, 56 + st, st); X, Y = np.meshgrid(x, y, indexing="ij"); X, Y = X.astype(np.float32), Y.astype(np.float32); edge = np.minimum(32 - np.abs(X), np.minimum(Y + 74, 56 - Y)); k = smooth(0, 5, edge)
     Z = court_height(X, Y, st) * k + coarse(X, Y) * (1 - k) - .05 * smooth(1.2, 0, edge); me = tl.grid_mesh("court_ground", X, Y, Z)
     dr, tr = drift(X, Y), trampled(X, Y); at = lambda nm, v: tl.attribute(me, nm, v.ravel()); at("dust", tr); at("sand", np.clip(dr / .09, 0, 1)); at("fine", .25 + .75 * k); tl.attribute(me, "tint", np.ones((X.size, 3), np.float32))
-    me.materials.append(mat); tag(bpy.data.objects.new("court_ground", me), "ground")
+    join_road(me); me.materials.append(mat); tag(bpy.data.objects.new("court_ground", me), "ground")
     # everything else: rings from the court to the skyline
     H = lambda X, Y: macro(X, Y) + joints(X, Y, rockness(X, Y)[0])[0]; rr = tl.polar_radii(H, 24, 15000 * M, 580); naz = 1600; az = np.linspace(0, 2 * np.pi, naz, endpoint=False)
     rows = []
@@ -219,7 +230,7 @@ def build():
     X, Y, Z, rock, sc, cl, dy, fine, wa, *se = (np.concatenate([q[i] for q in rows]).astype(np.float32) for i in range(15)); del rows; me = tl.grid_mesh("land", X, Y, Z, wrap=True); inside = (np.abs(X) < 31) & (Y > -73) & (Y < 55)
     f = np.empty(len(me.polygons) * 4, np.int32); me.loops.foreach_get("vertex_index", f); keep = ~inside.ravel()[f.reshape(-1, 4)].all(1); co = np.stack([X, Y, Z], -1).reshape(-1, 3); old = me; me = tl.poly_mesh("land", co, f.reshape(-1, 4)[keep][:, ::-1]); bpy.data.meshes.remove(old)
     for nm, v in (("rock", rock), ("scree", sc), ("cleft", cl), ("dyke", dy), ("fine", fine), ("wash", wa), ("seen", np.stack(se[:3], -1).reshape(-1, 3)), ("tint", np.stack(se[3:], -1).reshape(-1, 3))): tl.attribute(me, nm, v if v.shape[-1] == 3 else v.ravel())
-    tl.attribute(me, "dust", (.55 * smooth(3.5, .6, np.abs(np.where(Y < -74, X - 3 * np.sin(Y / 31), 99)) + gnoise(X / 4, Y / 4, 97)) * smooth(-420, -300, Y)).ravel()); me.materials.append(mat); tag(bpy.data.objects.new("land", me), "land")
+    tl.attribute(me, "dust", road(X, Y).ravel()); me.materials.append(mat); tag(bpy.data.objects.new("land", me), "land")
     ground = lambda X, Y: np.where((np.abs(X) < 30) & (Y > -72) & (Y < 54), court_height(X, Y), full(X, Y)[0] + coarse(X, Y) * smooth(FLAT * 1.5, FLAT, np.hypot(X, Y)))
     # stones: many small, few large, thinned where feet pass
     small = [unit(reduce_to(o, 260), .30) for a in ("namaqualand_stones_01", "namaqualand_rocks_01") for o in tl.import_gltf(a)]; big = [unit(reduce_to(o, 6000), .16) for a in ("namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_05", "namaqualand_boulder_06", "namaqualand_boulders_01") for o in tl.import_gltf(a)]
