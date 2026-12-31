@@ -294,8 +294,40 @@ def build():
     print(f"[city] {sum(p['triangles'] for p in parts)} triangles in {len(parts)} pieces, {len(blob) / 1e6:.1f} MB, pictures {sum(f.stat().st_size for f in OUT.glob('*.webp')) / 1e6:.1f} MB, {time.time() - t0:.0f} s", flush=True)
 
 
+
+def tethers():
+    """Standing animals beside the main street: donkeys along the walls and small pens of sheep and goats. Works on the stored plan with its own dice, so the streets stay as they are."""
+    d = json.loads((OUT / "city.json").read_text()); r = np.random.default_rng(77); W = np.array(next(q for q in d["paths"] if q["kind"] == "street")["points"], float); seg = np.linalg.norm(np.diff(W, axis=0), axis=1); at = np.r_[0, np.cumsum(seg)]; ways = [(np.array(q["points"], float), q["half"]) for q in d["paths"]]; found = []
+    def away(P, c):  # distance from points to a closed or open line of points
+        a, b = c[:-1], c[1:]; t = np.clip(((P[:, None] - a) * (b - a)).sum(2) / ((b - a) ** 2).sum(1), 0, 1); return np.linalg.norm(P[:, None] - a - t[..., None] * (b - a), axis=2).min(1)
+    def within(P, c): e = np.roll(c, -1, 0) - c; q = P[:, None] - c; k = e[:, 0] * q[..., 1] - e[:, 1] * q[..., 0]; return (k > 0).all(1) | (k < 0).all(1)
+    walls = [np.array(b, float) for b in d["blocks"]]; posts = np.array([q[:2] for q in d["posts"]], float)
+    def free(x, z, yaw, long, wide):
+        f = np.array([math.sin(yaw), math.cos(yaw)]); g = np.array([f[1], -f[0]]); P = np.array([[x, z] + f * a * long / 2 + g * b * wide / 2 for a in (-1, -.5, 0, .5, 1) for b in (-1, 0, 1)])
+        if any((away(P, w) < h + .15).any() for w, h in ways) or (np.linalg.norm(posts - [x, z], axis=1) < 1.6 + long / 2).any() or (np.abs(P[:, 0]).min() < 66 and P[:, 1].min() < 109): return False
+        return not any(within(P, c).any() or (away(P, np.r_[c, c[:1]]) < .12).any() for c in walls if np.linalg.norm(c.mean(0) - [x, z]) < 40) and all(math.hypot(x - q[0], z - q[1]) > (long + q[4]) / 2 for q in found)
+    def spot(u, side, who, spread, room=None):
+        i = min(np.searchsorted(at, u) - 1, len(seg) - 1); t = (W[i + 1] - W[i]) / seg[i]; n = np.array([t[1], -t[0]]); c = W[i] + t * (u - at[i]); long, wide = (4.3, 1.3) if who == "donkey" else (2.9, 1.1)
+        for v in np.arange(4.8, 9, .3):
+            x, z = c + n * side * v; yaw = math.atan2(*t) + (math.pi if r.random() < .5 else 0) + r.normal() * spread
+            if (room is None or math.hypot(x - room[0], z - room[1]) < 6) and free(x, z, yaw, long, wide): found.append([round(float(x), 2), round(float(z), 2), round(float(yaw), 2), who, long]); return found[-1]
+    side, u = 1, 34.
+    while u < at[-1] - 12:  # a donkey every thirty cubits or so, and now and then a pen
+        if spot(u, side, "donkey", .08): side = -side; u += r.uniform(22, 40)
+        else: u += 1.5
+    pens, u = 0, 48.
+    while u < at[-1] - 16 and pens < 6:
+        side = 1 if r.random() < .5 else -1; first = spot(u, side, "sheep", .5); n = 1
+        if first:
+            for w in r.permutation(np.arange(-5, 5.1, .7)): n += n < 6 and bool(spot(u + w, side, "goat" if r.random() < .4 else "sheep", .6, first))
+        if n >= 4: pens += 1; u += r.uniform(38, 60)
+        else: found[:] = found[:len(found) - n] if first else found; u += 2
+    d["tethers"] = [q[:4] for q in found]; (OUT / "city.json").write_text(json.dumps(d, separators=(",", ":"))); print("[city] standing animals", len(found), {k: sum(q[3] == k for q in found) for k in ("donkey", "sheep", "goat")})
+
+
 if __name__ == "__main__":
-    if "build" in sys.argv: build()
+    if "build" in sys.argv: build(); tethers()
+    elif "tethers" in sys.argv: tethers()
     if "plan" in sys.argv:
         from PIL import Image, ImageDraw
         d = json.loads((OUT / "city.json").read_text()); W = Image.new("RGB", (1500, 760), (226, 214, 190)); D = ImageDraw.Draw(W); f = lambda p: ((60 - p[0]) * 3.05, (p[1] - 50) * 3.3); [D.polygon([f(p) for p in b], fill=(176, 148, 108), outline=(70, 50, 30)) for b in d["blocks"]]; [D.line([f(p) for p in q["points"]], fill=(30, 70, 150), width=2) for q in d["paths"]]; W.save(sys.argv[sys.argv.index("plan") + 1])
