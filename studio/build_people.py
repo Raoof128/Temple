@@ -79,7 +79,7 @@ def tongs(gap=.010, L=.19):
 
 def trumpet(L=1.12):
     """Straight tube of beaten silver, flaring to a bell. Mouth at the origin, runs along +z."""
-    z = np.r_[np.linspace(0, .02, 4), np.linspace(.03, L * .72, 40), np.linspace(L * .74, L, 40)]; r = np.where(z < L * .70, .0078 + .0042 * z / L, .0078 + .0042 * z / L + .058 * (np.clip(z / L - .70, 0, 1) / .30) ** 2.6); r[:3] = [.0125, .0135, .0105]; b = [(a, c) for a, c in zip(r, z)]; b = [(.0048, .006), (.0095, .0)] + b + [(r[-1] + .0022, L + .001), (r[-1] + .0010, L + .003)] + [(max(a - .0016, .006), c) for a, c in zip(r[::-1][:30], z[::-1][:30])]
+    z = np.r_[np.linspace(0, .02, 4), np.linspace(.03, L * .72, 40), np.linspace(L * .74, L, 40)]; r = np.where(z < L * .70, .0078 + .0042 * z / L, .0078 + .0042 * z / L + .044 * (np.clip(z / L - .70, 0, 1) / .30) ** 2.6); r[:3] = [.0125, .0135, .0105]; b = [(a, c) for a, c in zip(r, z)]; b = [(.0048, .006), (.0095, .0)] + b + [(r[-1] + .0022, L + .001), (r[-1] + .0010, L + .003)] + [(max(a - .0016, .006), c) for a, c in zip(r[::-1][:30], z[::-1][:30])]
     v, f = turned(b, 72); bands = [turned([(x - .0005, q - .006), (x + .0026, q - .004), (x + .0026, q + .004), (x - .0005, q + .006)], 72) for q, x in ((.16, .0088), (L * .5, .0105), (L * .74, .0125))]; V, Q = [v], [f]; n = len(v)
     for a, b_ in bands: V.append(a); Q.append(b_ + n); n += len(a)
     return np.concatenate(V), np.concatenate(Q)
@@ -141,10 +141,12 @@ class Figure:
     TORSO = ("spine01", "spine02", "spine03", "spine04", "spine05", "root")
 
     def cut(self):
-        self.poses(); self.p.set_state(self.st["dress"]); top = self.p.joint("upperarm01.L")[2] + .062; kw = dict(cell=.0125, half=.335, hem=.40, height=top, bottom=.085, sleeve=.50, cuff=.135, neck=.074, drop=.045, depth=.17, trim=.13); kw.update(self.tunic); return P.tunic(**kw)
+        """The flat pattern. It is asked for again while a finished person is dressed, so it must neither write the poses anew (raised heads would sink again) nor leave the body in another pose."""
+        was = self.p.state(); self.p.set_state(self.st["dress"]); top = self.p.joint("upperarm01.L")[2] + .062; self.p.set_state(was); kw = dict(cell=.0125, half=.335, hem=.40, height=top, bottom=.085, sleeve=.50, cuff=.135, neck=.074, drop=.045, depth=.17, trim=.13); kw.update(self.tunic); return P.tunic(**kw)
 
     def torso(self, state, share):
-        p = self.p; p.set_state(self.st[state]); b = p.deform(p.v0)[:P.NBODY]; return b[p.W[:P.NBODY, [p.ix[n] for n in self.TORSO]].sum(1) > share]
+        p = self.p; was = p.state(); p.set_state(self.st[state]); b = p.deform(p.v0)[:P.NBODY]; p.set_state(was)  # only a measurement: leave the body as it stood, or whatever is put on next fits another pose
+        return b[p.W[:P.NBODY, [p.ix[n] for n in self.TORSO]].sum(1) > share]
 
     def section(self, z, state="wrap"):
         """Outline of the torso at a height: hull points (n, 2) and centre."""
@@ -249,9 +251,9 @@ class Figure:
     def cloth(self, force=False):
         """Cloth of every pose. The simulation always uses the poses as written; heads are raised afterwards, once, and what lies on them goes along."""
         if force or not hasattr(self, "draped"):
-            c = self.simulated(force); chin = dict(self.chin)
-            for k in POSES:  # nobody peers up from under the brows: the head comes up until the eyes sit level
-                if k not in chin and k not in getattr(self, "gaze", {}): self.p.set_state(self.st[k]); a = math.degrees(self.p.lift(self.cam) - .06); chin.update({k: min(a, 15)} if a > .5 else {})
+            self.poses(); c = self.simulated(force); chin = dict(self.chin)
+            for k in POSES:  # nobody peers up from under the brows: the head comes up until the eyes look a little down, which hides the white below them
+                if k not in chin and k not in getattr(self, "gaze", {}): self.p.set_state(self.st[k]); a = math.degrees(self.p.lift(self.cam) + .08); chin.update({k: min(a, 22)} if a > .5 else {})
             for k, a in chin.items():
                 p = self.p; p.set_state(self.st[k]); j = p.joint("head").copy(); x = p.R[p.ix["head"]] @ np.array([1., 0, 0]); Q = np.array(Matrix.Rotation(math.radians(-a), 3, Vector(x))); p.turn("head", Q); self.st[k] = p.state()
                 for l in self.layers():
@@ -280,7 +282,7 @@ class Figure:
     def lids(self, pose):
         """The face of a pose, with eyelids that follow the eyes: they rise when someone looks up from a bowed head and sink when they look down."""
         E = dict(self.faces[pose][0]); g = self.p.gaze(getattr(self, "gaze", {}).get(pose, self.cam)); up = math.degrees(np.mean([math.asin(np.clip((g[s] @ [0, -1., 0])[2], -1, 1)) for s in "LR"])); k = min(abs(up) / 25, 1)
-        for n, w in ((("eyeLookUp*", k), ("eyeWide*", .55 * k)) if up > 0 else (("eyeLookDown*", .8 * k),)): E[n] = E.get(n, 0) + w
+        for n, w in ((("eyeLookUp*", k), ("eyeWide*", .55 * k)) if up > 0 else (("eyeLookDown*", .8 * k), ("eyeBlink*", .45 * max(0, k - .35)))): E[n] = E.get(n, 0) + w
         if up < -4 and "eyeWide*" in E: E["eyeWide*"] *= .3  # wide lids over lowered eyes would show nothing but white
         return E
 
@@ -338,6 +340,11 @@ class Figure:
         if name == "tunic": _, _, f, uv, _ = self.cut()
         else: l = next(l for l in self.layers() if l["name"] == name); f, uv = l["f"], l["uv"]
         self.p.set_state(self.st[pose]); self.p.cur = self.now["w"]; X = c[f"{name}_{pose}"].astype(float)
+        if name == "tunic":
+            fl = self.cut()[1]; torso = ~((np.abs(fl[:, 0]) > .25) & (fl[:, 2] > 1.06)) if len(fl) == len(X) else np.ones(len(X), bool)
+            if f"apron_{pose}" in c:  # folds that stick out through the leather go back under it
+                l = next(l for l in self.layers() if l["name"] == "apron"); Y, _ = P.tuck(X, c[f"apron_{pose}"].astype(float), l["f"], .009, self.p.joint("spine02"), reach=.07); X = np.where(torso[:, None], Y, X)
+            if hasattr(self, "behind"): X = np.where(torso[:, None], self.behind(X, pose), X)
         if over: b = self.sheet[over]; X = P.clear_of(X, b[0], b[1], .0045)
         o, g = P.finish(name, X, f, uv, mat, thick, kw.pop("levels", 1), hem, body or self.body, **kw); self.sheet = {**getattr(self, "sheet", {}), name: g}; return o
 
@@ -388,11 +395,11 @@ class Figure:
         def rad(D):
             q = np.empty(len(D))
             for k, d in enumerate(D): t = T.ray_cast(Vector(c + d * .3), Vector(-d), .3); q[k] = .3 - t[3] if t[0] is not None else .10
-            return q
+            return np.minimum(q, .116)  # behind a bowed head the rays meet the neck, not the skull
         def mk(G, th): v, f, uv = P.ribbon(G @ R.T + o0, th); out.append(F.obj("cloth", F.mesh("cloth", v * U, f, uv), mat))
-        E_ = np.linspace(0, 1, 26); low = np.radians(8) + np.radians(9) * np.sin(a); UE = low[:, None] + (np.pi / 2 - .02 - low[:, None]) * E_[None]; D = np.stack([np.cos(UE) * np.cos(a)[:, None], np.cos(UE) * np.sin(a)[:, None], np.sin(UE)], -1); q = rad(D.reshape(-1, 3)).reshape(UE.shape); G = c + D * (blur_ring(q) + .0035)[..., None]; k0 = np.arange((n + 1) * 26).reshape(n + 1, 26); fq = np.stack([k0[:-1, :-1], k0[1:, :-1], k0[1:, 1:], k0[:-1, 1:]], -1).reshape(-1, 4); out.append(F.obj("cloth", F.mesh("cloth", (G.reshape(-1, 3) @ R.T + o0) * U, fq, np.stack([np.repeat(a, 26) * .1, np.tile(E_, n + 1) * .15], 1)[fq.reshape(-1)]), mat))
+        E_ = np.linspace(0, 1, 26); low = np.radians(5) - np.radians(np.where(np.sin(a) < 0, 7, 5)) * np.sin(a); UE = low[:, None] + (np.pi / 2 - .02 - low[:, None]) * E_[None]; D = np.stack([np.cos(UE) * np.cos(a)[:, None], np.cos(UE) * np.sin(a)[:, None], np.sin(UE)], -1); q = rad(D.reshape(-1, 3)).reshape(UE.shape); G = c + D * (blur_ring(q) + .0035)[..., None]; k0 = np.arange((n + 1) * 26).reshape(n + 1, 26); fq = np.stack([k0[:-1, :-1], k0[1:, :-1], k0[1:, 1:], k0[:-1, 1:]], -1).reshape(-1, 4); out.append(F.obj("cloth", F.mesh("cloth", (G.reshape(-1, 3) @ R.T + o0) * U, fq, np.stack([np.repeat(a, 26) * .1, np.tile(E_, n + 1) * .15], 1)[fq.reshape(-1)]), mat))
         for j in range(wraps):
-            s = j / (wraps - 1); el = np.radians(3 + 62 * s ** .85) + np.radians(9 * (1 - s) + 4) * np.sin(a + (0.6 if j % 2 else np.pi - .4) + r.uniform(-.3, .3)) * (1 if j else .3) - np.radians(13) * np.cos(a) * (1 - s) * 0; el = el + np.radians(11) * np.sin(-a) * (1 - s) * -.9; el[-1] = el[0]; half = w * .55 / .105 * (1 - .25 * s); G = np.empty((n + 1, m, 3)); fold = sum(r.uniform(.3, 1) * np.sin(k * a + r.uniform(0, 6)) for k in (1, 2, 3, 5))
+            s = j / (wraps - 1); el = np.radians(3 + 62 * s ** .85) + np.radians(4 * (1 - s) + 3) * np.sin(a + (0.6 if j % 2 else np.pi - .4) + r.uniform(-.3, .3)) * (1 if j else .3) - np.radians(13) * np.cos(a) * (1 - s) * 0; el = el + np.radians(np.where(np.sin(a) < 0, 7, 5)) * np.sin(-a) * (1 - s); el[-1] = el[0]; half = w * .55 / .105 * (1 - .25 * s); G = np.empty((n + 1, m, 3)); fold = sum(r.uniform(.3, 1) * np.sin(k * a + r.uniform(0, 6)) for k in (1, 2, 3, 5))
             for k, q in enumerate(x):
                 E = el + q * half; D = np.stack([np.cos(a) * np.cos(E), np.sin(a) * np.cos(E), np.sin(E)], 1); G[:, k] = c + D * (rad(D) + .0045 + .0032 * s + .0095 * np.sqrt(max(1 - q * q, 0)) + .0018 * np.abs(np.sin(2.6 * q * np.pi + fold * .8)) + .0008 * np.sin(23 * a + 4 * q + j))[:, None]
             for ax in range(3): G[..., ax] = P.blur(np.r_[G[-9:-1, :, ax], G[..., ax], G[1:9, :, ax]], (1.6, .5))[8:-8]
@@ -494,7 +501,7 @@ def scalp(c, q=None):
 OLD, MID, YOUNG = [next((P.SYS / "skins" / k).glob("*diffuse*.png")) for k in ("old_caucasian_male", "middleage_caucasian_male", "young_caucasian_male")]
 
 class Man(Figure):
-    bare = (("lowerarm01", "lowerarm02"), ("lowerleg01", "lowerleg02")); chest_skin = .08
+    bare = (("upperarm02", "lowerarm01", "lowerarm02"), ("upperleg02", "lowerleg01", "lowerleg02")); chest_skin = .08
     sandals = True
     def stuffs(self):
         m = dict(thread=P.flat_mat("ppl_thread", (.50, .42, .31), .85), cord=P.flat_mat("ppl_cord", (.20, .125, .07), .85, bump=.004), sole=P.flat_mat("ppl_sole", (.13, .075, .042), .7), strap=P.flat_mat("ppl_strap", (.15, .085, .05), .6)); m.update(self.cloths()); return m
@@ -538,15 +545,19 @@ class Porter(Man):
         # holds it out: here, you try
         self.set(self.stand("R", 2, 9, 13, 5), 6, turn=0, tilt=9, nod=0, root=(0, .02, 0)); self.c["react"] = (np.array([.0, -.52, 1.17]), (1, 0, .06), (0, -.80, .60)); self.hand("R", (-.165, -.435, 1.09), (.30, -.88, .20), (.88, .10, .45), self.WRAP, (-.9, .3, -.5), fore=20); self.hand("L", (.165, -.435, 1.10), (-.30, -.88, .20), (-.88, .10, .45), self.WRAP, (.9, .3, -.5), fore=20); s["react"] = p.state(); return s
     def layers(self): return [self.headcloth("headcloth", -.40, .46, .62, grip=.150, fall=48, hold=.22, over="head")]
-    def cloths(self): return dict(robe=P.cloth_mat("ppl_porter_tunic", "hessian_380", (.36, .255, .155), dust=.9, sweat=1.0, stain=.6, through=.04), cloth=P.cloth_mat("ppl_porter_headcloth", "rough_linen", (.50, .39, .26), stripes=((.010, .016, (.22, .05, .035)), (.022, .025, (.22, .05, .035))), dust=.4, sweat=.8, through=.15), silver=metal_mat("ppl_silver", (.80, .77, .72), .30, .7))
+    def cloths(self): return dict(robe=P.cloth_mat("ppl_porter_tunic", "hessian_380", (.36, .255, .155), dust=.9, sweat=.6, stain=.6, through=.04), cloth=P.cloth_mat("ppl_porter_headcloth", "rough_linen", (.50, .39, .26), stripes=((.010, .016, (.22, .05, .035)), (.022, .025, (.22, .05, .035))), dust=.4, sweat=.8, through=.15), silver=metal_mat("ppl_silver", (.80, .77, .72), .30, .7))
     def sweat_at(self, V, u):
         """Chest, between the shoulder blades, under the arms and along the belt."""
         z = self.belt_z; x = np.where(u[:, 0] > .8, u[:, 0] - 4 * self.tunic["hem"], u[:, 0]); b = np.where(u[:, 0] > .8, 1.25, 1.0); return np.clip(b * np.exp(-(x / .10) ** 2 - ((u[:, 1] - 1.27) / .15) ** 2) + np.exp(-((np.abs(x) - .43) / .07) ** 2 - ((u[:, 1] - 1.16) / .12) ** 2) + .7 * np.exp(-((u[:, 1] - z) / .03) ** 2), 0, 1)
     def dress(self, pose, c, h):
         m = self.m; o = self.wear("tunic", c, pose, m["robe"], .0021, stitch=m["thread"], attrs={"sweat": self.sweat_at}) + self.cords(3, .0055, m["cord"]) + self.wear("headcloth", c, pose, m["cloth"], .0012, .005, (h["v"], h["f"]), over="tunic", low=(.2, .0), attrs={"sweat": lambda V, u: np.exp(-(u[:, 1] / .05) ** 2) * (np.abs(u[:, 0]) < .13)}) + self.feet()
-        V = self.sheet["headcloth"][0]; R = self.p.R[self.p.ix["head"]]; hj = self.p.joint("head"); L = (V - hj) @ R; q = L[(L[:, 2] > .02) & (np.abs(L[:, 0]) < .13) & (np.abs(L[:, 1]) < .16)]
+        V = self.sheet["headcloth"][0]; R = self.p.R[self.p.ix["head"]]; hj = self.p.joint("head"); L = (V - hj) @ R; q = L[(L[:, 2] > .02) & (np.abs(L[:, 0]) < .13) & (np.abs(L[:, 1]) < .16)]; b = (h["v"] - hj) @ R; q = np.r_[q, b[b[:, 2] > .02]]  # the forehead too: the cord crosses it
         for d in (0, .010): G = P.ring_band(q, np.array([0, .015, 0]), .083 + d, .085 + d, 2, 160, tilt=(0, -.30)).mean(1); a = P.tube(G @ R.T + hj, .0062, 10, flute=.14, turns=80); o.append(F.obj("cord", F.mesh("cord", a[0] * U, a[1]), m["cord"]))
         return o
+    def behind(self, X, pose):
+        """Cloth stays between the body and the block he hugs. On his hip the block faces inwards, and this would flatten his chest."""
+        if pose != "idle": return X
+        F0 = frame(*self.c[pose]); o = F0(np.zeros((1, 3)))[0]; B = F0(np.eye(3)) - o; L = (X - o) @ B.T; out = np.hypot(*np.maximum(np.abs(L[:, :2]) - (.140, .118), 0).T); lim = -.034 + 2.5 * out; d = np.maximum(L[:, 2] - lim, 0) * (out < .06); return X - (d[:, None] * B[2])
     def things(self, pose): v, f = socket_block(); return [("socket", frame(*self.c[pose])(v), f, None, "silver")]
     def hairs(self, pose, h):
         S, _ = self.grow(h, lambda c, q: beard(c, .9, .012), 5200, lambda c, r: r.uniform(.0015, .0042, len(c)), lambda c, r: np.c_[c[:, 0] * 0, np.full(len(c), -.3), np.full(len(c), -1.)] + r.normal(0, .35, (len(c), 3)), n=4, out=.8, lift=.0003); T, _ = self.grow(h, scalp, 2600, .03, lambda c, r: np.c_[np.sign(c[:, 0]) * .2, np.full(len(c), .6), np.full(len(c), -.9)], 1, n=7, curl=(.002, 20), out=.25, shell=self.under(h, .004)); return [P.hair_object("stubble", [(S, .00005, .00003, .05)], self.m["hair"]), P.hair_object("hair", [(T, .00005, .00002, .0)], self.m["hair"])]
@@ -557,7 +568,7 @@ class Huram(Man):
     """Broad bronze founder from Tyre. Bald, singed, proud of every ox."""
     id = "huram"; seed = 17; paint = str(OLD); tone = (.335, .175, .105); iris = (.10, .062, .028); eye_age = .6; dust = .05; sweat = .35; grime = .9
     spec = dict(sex=1, age=.80, muscle=.86, weight=.74, height=.5, metres=1.70, race=(.7, .05, .25), shape={"head/head-round": .45, "head/head-scale-horiz-incr": .25, "nose/nose-hump-incr": .55, "nose/nose-scale-vert-incr": .35, "nose/nose-scale-depth-incr": .45, "nose/nose-point-width-incr": .35, "cheek/*-cheek-bones-incr": .55, "cheek/*-cheek-volume-incr": .35, "forehead/forehead-scale-vert-incr": .25, "eyes/*-eye-bag-incr": .35, "eyes/*-eye-corner2-down": .15, "eyes/*-eye-height2-decr": .2, "neck/neck-scale-horiz-incr": .5, "mouth/mouth-scale-horiz-incr": .4, "mouth/mouth-lowerlip-volume-incr": .3, "ears/*-ear-lobe-incr": .6, "asym/asym-brown-1-r": .5, "asym/asym-nose-3-l": .5, "asym/asym-mouth-1-r": .4, "asym/asym-cheek-2-l": .4, "asym/asym-ear-1-l": .5})
-    rest = dict(brow=.75, frown=.35, crow=.8, under=.6, nasolabial=.65, smile=.3, marionette=.2, bunny=.25, cheek=.3); look = dict(red=.8, spots=.75, dark_eyes=.3, pore=1.1, lip=(.255, .130, .088))
+    rest = dict(brow=.75, frown=.35, crow=.8, under=.6, nasolabial=.65, smile=.3, marionette=.2, bunny=.25, cheek=.3); look = dict(red=.8, spots=.75, dark_eyes=.3, pore=1.1, lip=(.255, .130, .088), scalp=.85)
     faces = {
         "idle": ({"mouthSmileLeft": .35, "mouthSmileRight": .45, "cheekSquint*": .3, "eyeSquint*": .2, "browOuterUp*": .15}, dict(crow=.4, smile=.3)),
         "talk": ({"jawOpen": .30, "mouthSmile*": .45, "browOuterUp*": .5, "browInnerUp": .35, "cheekSquint*": .35, "mouthUpperUp*": .25, "mouthLowerDown*": .3, "eyeWideRight": .15}, dict(brow=(.6, .6), crow=.6, nasolabial=.4, smile=.5)),
@@ -568,14 +579,14 @@ class Huram(Man):
         p = self.p; s = {"dress": P.arms_out(p)}; self.st = s
         self.set(self.stand("L", 2.5, 9, 13, 2), 3); self.hand("R", (-.31, -.10, .84), (0, -.3, -1), (1, .2, 0), self.SOFT, (-.8, .5, 0)); self.hand("L", (.31, -.10, .84), (0, -.3, -1), (-1, .2, 0), self.SOFT, (.8, .5, 0)); s["wrap"] = p.state()
         # hammer resting in his open palm, chest out
-        self.set(self.stand("L", 3, 9, 14, -5), 3, turn=5, tilt=4, nod=-2); y = self.chest(0, 1.08) - .10; self.hand("L", (.20, y - .02, 1.055), (-.90, -.30, .05), (0, .15, 1), self.SOFT, (.9, .4, -.6), fore=40); self.hand("R", (-.205, y - .03, 1.115), (.55, -.72, .10), (.70, .55, -.15), self.FIST, (-.9, .4, -.6), fore=5, thumb=(30, 34, 30), thumb_in=20, spread=0); s["idle"] = p.state()
+        self.set(self.stand("L", 3, 9, 14, -5), 3, turn=5, tilt=4, nod=-2); y = self.chest(0, 1.08) - .17; self.hand("L", (.20, y - .02, 1.055), (-.90, -.30, .05), (0, .15, 1), self.SOFT, (.9, .4, -.6), fore=40); self.hand("R", (-.205, y - .03, 1.115), (.55, -.72, .10), (.70, .55, -.15), self.FIST, (-.9, .4, -.6), fore=5, thumb=(30, 34, 30), thumb_in=20, spread=0); s["idle"] = p.state()
         self.set(self.stand("L", 3, 9, 14, -4), 3, turn=-7, tilt=-5, nod=-3); self.hand("L", (.39, -.33, 1.17), (.35, -.80, .45), (-.10, -.35, .92), self.OPEN, (.8, .5, -.8), fore=45, spread=6); self.hand("R", (-.27, -.24, .93), (.10, -.95, -.25), (.95, .10, .1), self.FIST, (-.9, .5, -.3), thumb=(30, 34, 30), thumb_in=20, spread=0); s["talk"] = p.state()
         # behold: number seven
         self.set(self.stand("L", 3, 10, 14, -9), 0, turn=6, tilt=7, nod=-7, root=(0, .02, 0)); self.hand("L", (.60, -.26, 1.33), (.86, -.42, .25), (-.10, -.50, .86), self.OPEN, (.5, .6, -.8), fore=55, spread=7); self.hand("R", (-.58, -.30, 1.25), (-.80, -.52, .22), (.10, -.50, .86), self.OPEN, (-.5, .6, -.8), fore=55, spread=7); s["react"] = p.state(); return s
     def layers(self): return [self.apron(w0=.15, w1=.30, z1=.52)]
     def cloths(self): return dict(robe=P.cloth_mat("ppl_huram_tunic", "caban", (.33, .13, .075), dust=.5, stain=.5, through=.04), apron=self.leather("ppl_huram_apron", (.17, .085, .045), .8), bronze=metal_mat("ppl_armring", (.60, .36, .16), .26, .5), wood=P.flat_mat("ppl_handle", (.22, .125, .065), .55))
     def dress(self, pose, c, h):
-        m = self.m; o = self.wear("tunic", c, pose, m["robe"], .0020, stitch=m["thread"]); b = self.sheet["tunic"]; T = b[0], b[1]; o += self.wear("apron", c, pose, m["apron"], .0034, .010, T, stitch=m["thread"], low=(.2, 0.)) + self.sash(m["apron"], .034, 1, ("apron",), .0, .004) [:1] + self.apron_ties(c, pose) + self.feet(); return o
+        m = self.m; o = self.wear("tunic", c, pose, m["robe"], .0020, stitch=m["thread"]); o += self.wear("apron", c, pose, m["apron"], .0034, .010, None, stitch=m["thread"], low=(.2, 0.)) + self.sash(m["apron"], .034, 1, ("apron",), .0, .004) [:1] + self.apron_ties(c, pose) + self.feet(); return o
     def things(self, pose):
         o = []; p = self.p; a, b = p.joint("lowerarm01.R"), p.joint("wrist.R"); d = unit(b - a); c = a + (b - a) * .30; w = self.now["w"][:P.NBODY] if hasattr(self, "now") else p.deform(p.v0)[:P.NBODY]; t = (w - a) @ d; q = w[(np.abs(t - .30 * np.linalg.norm(b - a)) < .015) & (p.W[:P.NBODY, [p.ix["lowerarm01.R"], p.ix["lowerarm02.R"]]].sum(1) > .6)]; r = np.linalg.norm((q - c) - ((q - c) @ d)[:, None] * d, axis=1); c = q.mean(0); to = frame(c, (0, 0, 1) if abs(d[2]) < .9 else (1, 0, 0), d); r = np.percentile(np.linalg.norm((q - c) - ((q - c) @ d)[:, None] * d, axis=1), 85) + .0045
         for k, z in enumerate((-.011, 0, .011)): t_ = np.linspace(0, 2 * np.pi, 90); v, f = P.tube(np.stack([np.cos(t_) * (r + (k == 1) * .0015), np.sin(t_) * (r + (k == 1) * .0015), z + .001 * np.sin(3 * t_ + k)], 1), .0052, 14); o.append(("ring", to(v), f, None, "bronze"))
@@ -584,7 +595,7 @@ class Huram(Man):
         return o
     def hairs(self, pose, h):
         # curls in rows, as Phoenician beards were dressed
-        S, c = self.grow(h, lambda c, q: beard(c, 1.0, .0), 15000, lambda c, r: (.016 + .036 * smoothstep(-.055, -.10, c[:, 2])) * r.uniform(.8, 1.1, len(c)), lambda c, r: np.c_[c[:, 0] * 3, np.full(len(c), -.35), np.full(len(c), -1.)], n=16, clump=260, curl=(.0042, 95), frizz=.05, out=.45, grav=.3, lift=.0006); g = np.clip(.1 + .9 * np.exp(-((np.abs(c[:, 0]) - .012) / .014) ** 2) * (c[:, 2] < -.07) + (c[:, 2] > -.02) * .6, 0, 1)
+        S, c = self.grow(h, lambda c, q: beard(c, 1.0, .0), 15000, lambda c, r: (.016 + .036 * smoothstep(-.055, -.10, c[:, 2])) * r.uniform(.8, 1.1, len(c)), lambda c, r: np.c_[c[:, 0] * 3, np.full(len(c), -.35), np.full(len(c), -1.)], n=16, clump=260, curl=(.0042, 95), frizz=.05, out=.45, grav=.3, lift=.0006); g = np.clip(.12 + .45 * np.exp(-((np.abs(c[:, 0]) - .012) / .022) ** 2) * smoothstep(-.055, -.085, c[:, 2]) + .3 * smoothstep(-.035, -.005, c[:, 2]), 0, 1)
         T, _ = self.grow(h, lambda c, q: scalp(c, q) * (c[:, 2] < .045) * (c[:, 1] > .05), 4200, .010, lambda c, r: np.c_[c[:, 0] * 0, np.full(len(c), .5), np.full(len(c), -.8)], 2, n=5, out=.4, frizz=.1); return [P.hair_object("beard", [(S, .000055, .00003, g)], self.m["hair"]), P.hair_object("stubble", [(T, .00005, .00003, .6)], self.m["hair"])]
 
 
@@ -606,7 +617,7 @@ class Ithamar(Man):
         self.set(self.stand("R", 2, 6, 10, 4), 8, turn=5, tilt=3, nod=1); L(); self.hand("R", (-.105, -.335, 1.225), (.86, -.25, -.42), (.30, .25, -.92), self.POINT, (-.85, .3, -.7), fore=0, thumb=(26, 30, 24), thumb_in=18); s["idle"] = p.state()
         self.set(self.stand("R", 2, 6, 10, 2), 5, turn=-6, tilt=-4, nod=-1); L(1.09); self.hand("R", (-.245, -.290, 1.285), (-.10, -.30, .95), (.55, -.80, -.15), self.POINT, (-.8, .3, -.9), fore=20, thumb=(28, 34, 26), thumb_in=20); s["talk"] = p.state()
         # one is missing
-        self.set(self.stand("R", 1, 6, 10, 7), 13, turn=9, tilt=4, nod=10); L(1.10); h = p.joint("head"); self.hand("R", (h[0] - .125, h[1] - .085, h[2] - .055), (.10, .18, .97), (.93, .32, -.10), self.FLAT, (-.9, -.2, -.6), fore=10, spread=6); s["react"] = p.state(); g, al, n, x = self.grip("L", .100, .035); self.gaze = {"react": g + [0, 0, .02]}; return s
+        self.set(self.stand("R", 1, 6, 10, 7), 13, turn=9, tilt=4, nod=10); L(1.10); h = p.joint("head"); self.hand("R", (h[0] - .125, h[1] - .085, h[2] - .055), (.10, .18, .97), (.93, .32, -.10), self.FLAT, (-.9, -.2, -.6), fore=10, spread=6); s["react"] = p.state(); g, al, n, x = self.grip("L", .100, .035); self.gaze = {"react": g + [0, -.35, -.05]}; return s  # he looks past the sherds in his hand, or the lids would hide his eyes
     def cloths(self):
         m = dict(robe=P.cloth_mat("ppl_ithamar_tunic", "rough_linen", (.72, .655, .53), size=.27, dust=.35, stain=.15, through=.14), sash=P.cloth_mat("ppl_ithamar_sash", "rough_linen", (.66, .58, .44), stripes=((.006, .011, (.05, .085, .30)), (.014, .018, (.34, .03, .045))), dust=0, through=.05), reed=P.flat_mat("ppl_reed", (.42, .29, .14), .55), nib=P.flat_mat("ppl_nib", (.03, .024, .02), .6))
         for i in range(5): m[f"sherd{i}"] = ink_mat(f"ppl_sherd{i}", ink(PACK / f"ink{i}.png", i), ((.42, .21, .12), (.46, .28, .17), (.36, .19, .12), (.50, .33, .21), (.40, .23, .15))[i])
@@ -624,7 +635,7 @@ class Ithamar(Man):
 @person
 class Solomon(Man):
     """Thirty, a king, and enjoying a private thought."""
-    id = "solomon"; thatch = .85; chin = {"react": 4}; seed = 31; paint = str(YOUNG); tone = (.375, .205, .122); iris = (.085, .042, .017); eye_age = .2; grime = .03
+    id = "solomon"; thatch = .85; chin = {"react": 10}; seed = 31; paint = str(YOUNG); tone = (.375, .205, .122); iris = (.085, .042, .017); eye_age = .2; grime = .03
     spec = dict(sex=1, age=.57, muscle=.55, weight=.50, height=.6, metres=1.74, race=(.8, .05, .15), shape={"head/head-oval": .35, "nose/nose-hump-incr": .30, "nose/nose-scale-depth-incr": .25, "nose/nose-scale-vert-incr": .2, "nose/nose-curve-convex": .3, "cheek/*-cheek-bones-incr": .45, "eyes/*-eye-corner2-down": .2, "eyes/*-eye-eyefold-down": .25, "eyebrows/eyebrows-trans-down": .2, "mouth/mouth-lowerlip-volume-incr": .35, "mouth/mouth-upperlip-volume-incr": .15, "forehead/forehead-trans-backward": .15, "asym/asym-brown-1-r": .45, "asym/asym-nose-4-l": .35, "asym/asym-mouth-2-r": .5, "asym/asym-eye-1-l": .3, "asym/asym-jaw-1-l": .3})
     rest = dict(brow=.2, frown=.2, crow=.25, under=.35, nasolabial=.3); look = dict(red=.4, spots=.25, dark_eyes=.5, pore=.8, lip=(.275, .135, .092))
     faces = {
@@ -679,7 +690,7 @@ class Bezalel(Man):
     def layers(self): return [self.apron(w0=.14, w1=.28, z1=.50)]
     def cloths(self): return dict(robe=P.cloth_mat("ppl_bezalel_tunic", "rough_linen", (.45, .35, .225), dust=.4, stain=.5, through=.06), apron=self.leather("ppl_bezalel_apron", (.25, .135, .068), 1.0), gold=metal_mat("ppl_goldwork", (.92, .62, .22), .20, .1), iron=metal_mat("ppl_hammerhead", (.50, .31, .15), .34, .7), wood=P.flat_mat("ppl_handle", (.22, .125, .065), .55))
     def dress(self, pose, c, h):
-        m = self.m; o = self.wear("tunic", c, pose, m["robe"], .0018, stitch=m["thread"]); b = self.sheet["tunic"]; return o + self.wear("apron", c, pose, m["apron"], .0032, .010, (b[0], b[1]), stitch=m["thread"], low=(.2, 0.)) + self.sash(m["apron"], .030, 1, ("apron",), .0, .004)[:1] + self.apron_ties(c, pose) + self.feet()
+        m = self.m; o = self.wear("tunic", c, pose, m["robe"], .0018, stitch=m["thread"]); return o + self.wear("apron", c, pose, m["apron"], .0032, .010, None, stitch=m["thread"], low=(.2, 0.)) + self.sash(m["apron"], .030, 1, ("apron",), .0, .004)[:1] + self.apron_ties(c, pose) + self.feet()
     def things(self, pose):
         o = []; h, k = hammer((.0125, .048), .25)
         if pose == "react": V = self.sheet["apron"][0] if hasattr(self, "sheet") else None; z = self.belt_z + .0; to = frame(np.array([-.135, (self.chest(-.13, z) if V is None else self.outside(np.array([[-.135, 0, z]]), .018, ("apron",))[0]), z - .015]), (1, 0, .1), (.08, 0, 1))
@@ -736,7 +747,7 @@ class Oholiab(Man):
         p = self.p; v = p.v0[:P.NBODY]; d = np.full(len(v), -1.0)
         for s in "LR": i, j = p.ix[f"wrist.{s}"], p.ix[f"finger3-1.{s}"]; a = unit(p.H[j] - p.H[i]); m = (v[:, 0] > 0) == (p.H[i][0] > 0); d[m] = ((v[m] - p.H[i]) @ a)
         d[p.W[:P.NBODY][:, [k for n, k in p.ix.items() if n.startswith(("wrist", "finger", "metacarpal", "lowerarm02"))]].sum(1) < .5] = -1.0
-        r = P.uv_raster(np.repeat(d[:, None], 3, 1), p.f, p.ft, P.HANDS, col.shape[1], col.shape[0])[0][..., 0]; k = (smoothstep(-.02, .05, r + .012 * n1) * (.62 + .16 * n2 + .10 * n1)).clip(0, .85)[..., None]
+        r = P.uv_raster(np.repeat(d[:, None], 3, 1), p.f, p.ft, P.HANDS, col.shape[1], col.shape[0])[0][..., 0]; k = (smoothstep(-.02, .05, r + .020 * n1) * (.44 + .20 * n2 + .20 * n1) * (.7 + .6 * smoothstep(.05, .15, r))).clip(0, .85)[..., None]
         b, u, s = np.array([.030, .050, .26]), np.array([.16, .015, .15]), np.array([.36, .020, .035]); w1 = smoothstep(.10, .17, r + .02 * n1)[..., None]; w2 = (smoothstep(.6, 1.4, n1) * smoothstep(.08, .14, r))[..., None]; dye = (b * (1 - w1 * .6) + u * w1 * .6) * (1 - w2) + s * w2; tone = P.lum(col)[..., None] / max(float(np.median(P.lum(col))), 1e-4)
         return col * (1 - k) + k * dye * tone.clip(.4, 1.8)
     def poses(self):
@@ -781,7 +792,7 @@ class Trumpeter(Man):
         self.set(self.stand("L", 1, 4, 7, 1, **up), 2, turn=4, tilt=-3, nod=-1); self.hand("R", (-.150, -.215, 1.020), (.62, -.70, .10), (.72, .66, 0), G, (-.9, .4, -.6), thumb=(30, 34, 30), thumb_in=20, spread=0); self.hand("L", (.065, -.275, 1.215), (-.85, -.45, .10), (-.42, .88, 0), G, (.9, .3, -.7), thumb=(30, 34, 30), thumb_in=20, spread=0); s["idle"] = p.state()
         self.set(self.stand("L", 2, 5, 10, 2, clavicle_R=[("y", 6)]), 5, turn=-7, tilt=6, nod=0); self.hand("L", (.150, -.245, 1.040), (-.55, -.80, .10), (-.80, .58, 0), G, (.9, .4, -.6), thumb=(30, 34, 30), thumb_in=20, spread=0); self.hand("R", (-.270, -.300, 1.180), (-.20, -.62, .72), (.40, -.75, .40), self.OPEN, (-.8, .4, -.9), fore=25, spread=6); s["talk"] = p.state()
         # the note that came in early
-        self.set(self.stand("L", 1.5, 3, 12, 8, clavicle_L=[("y", -13)], clavicle_R=[("y", 13)]), 14, turn=9, tilt=-9, nod=2); self.hand("R", (-.105, -.270, 1.120), (.70, -.62, .20), (.62, .74, 0), G, (-.95, .2, -.5), thumb=(30, 34, 30), thumb_in=20, spread=0); self.hand("L", (.095, -.285, 1.235), (-.80, -.52, .15), (-.52, .82, 0), G, (.95, .2, -.5), thumb=(30, 34, 30), thumb_in=20, spread=0); s["react"] = p.state(); return s
+        self.set(self.stand("L", 1.5, 3, 12, 8, clavicle_L=[("y", -13)], clavicle_R=[("y", 13)]), 14, turn=9, tilt=-9, nod=2); self.hand("R", (-.105, -.270, 1.120), (.70, -.62, .20), (.62, .74, 0), G, (-.95, .2, -.5), thumb=(30, 34, 30), thumb_in=20, spread=0); self.hand("L", (.095, -.285, 1.235), (-.80, -.52, .15), (-.52, .82, 0), G, (.95, .2, -.5), thumb=(30, 34, 30), thumb_in=20, spread=0); s["react"] = p.state(); self.gaze = {"react": np.array([.25, -1.3, .5])}; return s
     def cloths(self): lin = dict(size=.27, stain=.08); return dict(robe=P.cloth_mat("ppl_trumpeter_tunic", "rough_linen", (.76, .70, .58), dust=.18, through=.15, **lin), sash=P.cloth_mat("ppl_trumpeter_sash", "rough_linen", (.68, .61, .48), stripes=((.005, .011, (.05, .085, .30)), (.014, .017, (.30, .03, .05))), dust=0, through=.05), cap=P.cloth_mat("ppl_trumpeter_cap", "rough_linen", (.76, .70, .59), dust=.05, through=.10, **lin), silver=metal_mat("ppl_trumpet", (.86, .83, .78), .17, .3))
     def dress(self, pose, c, h): m = self.m; return self.wear("tunic", c, pose, m["robe"], .0012, stitch=m["thread"], low=(.3, 0)) + self.sash(m["sash"], .058, 5) + self.cap(h, m["cap"]) + self.feet()
     def things(self, pose):

@@ -2,24 +2,17 @@
 
 ## State in one line
 
-**No person is finished.** There is no `ppl_<id>.blend` in `work/assets` and no `ppl_<id>.glb` in `public/assets`, because no figure has
-been through a path-traced render yet. What exists is the whole pipeline as code, all nine people described in it, and previews from
-a small rasteriser of our own (`notes/people_preview.jpg`: eight faces in three expressions, one
-beard test). Those previews have no skin scattering, no real hair shading and no eye colour. They are not renders.
+**All nine have been path traced in three poses and looked at from close by (2026-12-31). Only the woman of the mirrors is saved and stands in the game.**
+Her saved files (`work/assets/ppl_mirror.blend`, the web copy and the view `t-laver`) are older than the eye fix below, so she must be saved and rendered again.
+The other eight still have to be saved (`save web`) and rendered into the views they stand in.
 
 ## Per person
 
-| id | face, 3 expressions | stance, hands, props | hair or beard | clothes simulated | rendered, saved, web copy |
-|---|---|---|---|---|---|
-| mirror | seen as a dressed figure, reads well | seen, good | written, never looked at | yes, all three poses, `work/people/sim/mirror.npz` | no |
-| porter | seen, good | seen, good (then made bulkier, seen again) | written, never looked at | no | no |
-| huram | seen, good | seen, good | seen from three sides, beard good, bald crown wrong | no | no |
-| ithamar | seen, good | seen; the pen behind the ear was moved afterwards, not looked at again | written, never looked at | no | no |
-| solomon | seen, good | seen; chin hand and gold band changed afterwards, not looked at again | written, never looked at | no | no |
-| bezalel | seen, good | seen, good | written, never looked at | no | no |
-| lamps | seen, good | seen, good | beard and wound cap written, never looked at | no | no |
-| oholiab | seen, good | seen; head goes back a little too far in the reaction | written, never looked at | no | no |
-| trumpeter | seen, good | seen, good; the bell of the trumpet is large | wound cap written, never looked at | no | no |
+| id | three poses rendered and seen | clothes simulated | saved, web copy, in the views |
+|---|---|---|---|
+| mirror | yes; the talking mouth is a little stiff | yes | yes, but from before the eye fix |
+| porter, huram, ithamar, bezalel, lamps, oholiab, trumpeter | yes, with all fixes below | yes | no |
+| solomon | yes; not yet looked at with the eye fix | yes | no |
 
 ## Commands (run from `studio/`, with the Python of `requirements.txt` plus scipy 1.18.1; a C compiler named `gcc` must exist)
 
@@ -36,15 +29,32 @@ beard test). Those previews have no skin scattering, no real hair shading and no
 not repeated. The scans `caban`, `rough_linen`, `hessian_380`, `wool_boucle` and `Leather029` must be in `work/textures`.
 Do not copy `work/people/cache` to another computer: it holds a compiled library for one processor. It is made again by itself.
 
-**Never run so far:** the stages `shot`, `save` and `web`; the build of skin, eye, hair, cloth and metal materials; belts, sashes, sandals, stitches,
-aprons, skeins of thread; every simulation except the mirror woman's. The simulation code was reorganised after her cloth was made: her stored cloth was
-checked to have the right number of points for the new pattern, but the new code has not simulated anything. Expect ordinary bugs.
+**Never run so far:** `web` for anyone but the woman of the mirrors.
+
+**Why new cloth slipped (found 2026-12-31).** The solver was compiled with `-ffast-math`. With Apple's compiler every robe then slid about 7 cm to one side
+(four runs of four, each with another order of the constraints). Without that flag it stayed in the middle (six of six), 4 to 9 cm on average from the stored cloth,
+with a neckline about 1.5 cm lower. Which calculation goes wrong was not traced. Her original cloth is still in use.
+
+**Aprons and the Porter's head cloth (found 2026-12-31).** These are marked `over` and are draped after the tunic, not with it.
+
+- Simulated together with the tunic, an apron's corners were drawn in through it. The Porter's head cloth settled well but was pulled off his head as he moved from pose to pose.
+- They are now hung fresh in each pose and left to settle on the finished tunic (`Drape.wear_over`).
+- An apron lies on a smooth shell round the outermost folds (`shell()` in `simulate`). On the tunic itself, the leather was caught in a narrow fold when Bezalel crossed his arms.
+- The row under the apron string is pinned evenly round the waist.
+
+**White eyes and floating caps (found 2026-12-31).** Three faults that looked like bad poses and were not.
+
+- The faces of the cornea pointed inwards. Seen from behind, a surface with a refractive index mirrors everything beyond about 47 degrees, so eyes seen at a slant turned white. `eye_mesh` now turns them outward. A clear surface that looks too bright is worth this check first.
+- `cut()` wrote the poses anew each time a tunic was put on, so heads that `cloth()` had raised sank again in every pose but the first.
+- `torso()` and `cut()` left the body in another pose, and a cap made after the sash was fitted to that one. Both now put the pose back. Anything that only measures must do the same.
 
 ## How it works
 
 - `people_lib.py`: body from base mesh and shape targets; expressions from face units; own rig with reaching arms; painted wrinkles, pores and
   colour for the head; own cloth solver in C; eyes, hair strands, materials; finishing of cloth (thickness, hems, stitches).
 - `build_people.py`: `Figure` holds what all share (dressing, belts, head cloths, caps, curls); one class per person holds spec, faces, poses, clothes, props.
+- Eyelids follow the gaze (`lids`). `chin` raises a head after the simulation and takes the head cloth along. `P.tuck` keeps a robe below the cloth
+  over it, and `P.end_under` ends hairs there.
 - Figures are built in metres, facing -Y, left hand at +X, soles on z = 0, then scaled to cubits, turned to the camera and put on the spot in `cast.json`.
 - Each object carries `component` = `ppl.<id>`, `part` = `person`, `pose` = `idle`, `talk` or `react`.
 
@@ -66,26 +76,20 @@ pattern in the code, draped by the solver. The Human Base Meshes bundle is not u
 - The fine linen of Ithamar, Solomon, the lamp keeper and the trumpeter was written for the scan `woven_linen`. That scan has no entry in CREDITS.json, so its source is
   not established and the code now uses `rough_linen` instead. A finer weave with a known CC0 source would suit them better.
 - The stand-in garment of the `stance` check is too close-fitting on the chest. Use those pictures for hands and balance only and do not publish them.
-- Huram's bald crown still shows painted stubble from the skin photograph. `head_maps` has a `scalp` setting to look at first.
 - A few stray hairs hang free below the nape and behind the jaw, where the head mesh ends.
-- The mirror woman's scarf slides back in the laugh; the grey hair at her brow has to cover the gap. The sleeve pokes through the scarf in two small places in the
-  preview; `wear(..., over="tunic")` is meant to cure it and is untested.
-- Her chest showed through the robe in the talk pose. The hidden trunk is now smoothed (`soften_chest`), but her stored cloth is older than that change, so simulate her again.
-- Lips were too pink in the face previews. The men's values were lowered afterwards and not looked at again.
+- The mirror woman's laugh: a small piece of sleeve still shows in front of the scarf behind her fingers. Leaving out hidden parts of the robe cured it but tore a hole at her
+  chest, so only the belt is trimmed that way.
+- Browser copies: a face that uses one corner twice makes Blender hang in edit mode. `quads()` writes triangles that way, so `F.mesh` now turns them back into real triangles.
+- In the browser copy the hair on top is a few hundred flat ribbons over painted hair. It holds from a step away, not from close by. She also stands still: the copy holds the idle pose only.
 - Ithamar's inscriptions are short words and tally strokes in the old script. Nobody has checked them.
 - Test renders in `shots` use a plain sand ground and sun, not the building.
 
 ## Next steps
 
-1. `python build_people.py mirror sim shot`, fix what breaks, look at the close-up first. She sets the level for the rest.
-2. When she holds up: `save web`, then check her on her spot in the building.
-3. Then porter, huram, ithamar, solomon, bezalel, lamps, oholiab, trumpeter: `barber`, `sim quick`, `shot`, look, fix, `save web`.
-4. Fewer excellent people beat nine poor ones.
+1. `save web` for all nine, one at a time under `tools/guard.py`, then `check_assets.py ppl_<id>` and `index_assets.py`. Look at each copy in the game.
+2. Render the viewpoints where they stand (`src/game/cast.json`), with their other two poses, and look at them before publishing.
 
-## Asked for and not reached
+## Not checked
 
-- Path-traced full and close-up pictures of each person, reviewed and corrected.
-- The nine `.blend` assets and the nine web copies (idle pose, at most 18,000 triangles and 900 KB, one colour and one normal map of 1K, own material).
-- All three poses of a person under about 400 MB when loaded: not measured.
-- Checking that faces resemble no real person at render quality, and that each standing point works inside the building.
-- Sweat, dust, gold dust, burn marks and dyed hands exist in the code and have never been seen.
+- Whether all three poses of a person stay under about 400 MB when loaded.
+- Whether each standing point works inside the building, and whether any face resembles a real person.

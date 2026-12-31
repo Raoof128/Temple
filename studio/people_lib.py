@@ -224,7 +224,7 @@ class Person:
         """World rotations that point each eye at a world target from its posed place."""
         i = self.ix["head"]; out = {}
         for s in "LR":
-            c = self.h[i] + self.R[i] @ (self.eye[s] - self.H[i]); d = unit(self.R[i].T @ (np.asarray(tgt) - c)); up = np.clip(math.asin(np.clip(d[2], -1, 1)), -.32, .20); yaw = np.clip(math.atan2(d[0], -d[1]), -.50, .50); d = np.array([math.sin(yaw) * math.cos(up), -math.cos(yaw) * math.cos(up), math.sin(up)])  # an eye turns only so far; past that the head must do it
+            c = self.h[i] + self.R[i] @ (self.eye[s] - self.H[i]); d = unit(self.R[i].T @ (np.asarray(tgt) - c)); up = np.clip(math.asin(np.clip(d[2], -1, 1)), -.25, .20); yaw = np.clip(math.atan2(d[0], -d[1]), -.50, .50); d = np.array([math.sin(yaw) * math.cos(up), -math.cos(yaw) * math.cos(up), math.sin(up)])  # an eye turns only so far; past that the head must do it
             out[s] = np.array(Vector((0, -1, 0)).rotation_difference(Vector(d)).to_matrix())
         return out
 
@@ -625,6 +625,7 @@ def eye_mesh(c, k, R, rng, iris=(.10, .045, .018), age=.5, red=.3):
     arc = (np.exp(-((u - 1.0) / .07) ** 2) * age * .5)[..., None]; col = ir * (1 - t) + sc * t; col = col * (1 - arc) + np.array([.42, .42, .42]) * arc * .9 + col * arc * .1
     m = len(a); q = F.grid_faces(m, nb) if hasattr(F, "grid_faces") else None; f = (np.arange((m - 1) * nb).reshape(m - 1, nb)); f = np.stack([f, f + nb, np.roll(f, -1, 1) + nb, np.roll(f, -1, 1)], -1).reshape(-1, 4)
     r2 = R * (1.0 + .052 * smoothstep(1.18, .0, u) ** .9); V2 = c + dirs * r2[..., None]
+    f = f[:, ::-1]  # faces look outward: seen from behind, the cornea would mirror everything beyond 47 degrees and the eye turns white
     return V1.reshape(-1, 3), f, col.reshape(-1, 3), V2.reshape(-1, 3), f
 
 
@@ -710,7 +711,7 @@ def eye_mats():
 
 def mouth_mats():
     import materials as M
-    g = M.G("ppl_teeth"); c = g.img(SYS / "teeth/teeth_base/teeth.png", g.node("UVMap"), data=False); n = g.noise(g.pos(), 60., 3.); c = g.v("MULTIPLY", g.v("MULTIPLY", c, (.74, .60, .42)), g.xyz(1, 1 - n * .12, 1 - n * .3)); m1 = g.done(g.bsdf(Base_Color=c, Roughness=.22, Subsurface_Weight=.3, Subsurface_Radius=(1., .8, .5), Subsurface_Scale=.002 * U, Coat_Weight=.5, Coat_Roughness=.08))
+    g = M.G("ppl_teeth"); c = g.img(SYS / "teeth/teeth_base/teeth.png", g.node("UVMap"), data=False); n = g.noise(g.pos(), 60., 3.); c = g.v("MULTIPLY", g.v("MULTIPLY", c, (1.95, 1.72, 1.36)), g.xyz(1, 1 - n * .12, 1 - n * .3)); m1 = g.done(g.bsdf(Base_Color=c, Roughness=.22, Subsurface_Weight=.3, Subsurface_Radius=(1., .8, .5), Subsurface_Scale=.002 * U, Coat_Weight=.5, Coat_Roughness=.08))
     g = M.G("ppl_tongue"); c = g.v("MULTIPLY", g.img(SYS / "tongue/tongue01/tongue01_diffuse.png", g.node("UVMap"), data=False), (.8, .7, .7)); b = g.noise(g.pos(), 400., 2.); m2 = g.done(g.bsdf(Base_Color=c, Roughness=.3, Subsurface_Weight=.4, Subsurface_Radius=(1., .4, .3), Subsurface_Scale=.004 * U, Normal=g.bump(b * .0004), Coat_Weight=.4, Coat_Roughness=.1)); return m1, m2
 
 
