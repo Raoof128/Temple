@@ -50,7 +50,7 @@ def wing(rng, low=False, k=1.0):
 
 
 def parts(seed, low=False, level=3):
-    P = F.cherub(seed, posed_body(level), np.load(SIM), ROBE, wing, low, (.012, .064), ((1, .012, .34), (-1, -.014, .30)), (.011, .00045)); return P
+    P = F.cherub(seed, posed_body(level), np.load(SIM), ROBE, wing, low, (.012, .064), ((1, .012, .34), (-1, -.014, .30)), (.011, .00045), .30); return P
 
 
 COMP = "tmp.cherubim"; TALL, REACH, FLOOR, Y0 = 10.0, 5.0, 3.0, 51.0    # 1 Kings 6:23-26: ten cubits high, each wing five cubits
@@ -73,7 +73,7 @@ def build():
 def web():
     core.reset(); P = parts(3); s, w, z = fit(P); wl = F.wings(3, wing, True); x = np.abs(wl[0][:, 0]).max(); wl = (wl[0] * [REACH / s / x, 1, 1], *wl[1:]); P["wings"] = wl; nw = 2 * len(wl[1]); T = {"robe": 14000, "flesh": 11000, "eyes": 400, "collar": 3500, "sash": 1200, "hair": 14000, "fillet": 900}; k = (59000 - nw) / sum(T.values()); print("wings", nw, "share", round(k, 2)); prims, im = F.cherub_web(P, wl, {a: int(b * k) for a, b in T.items()}, len(np.load(SIM)["f"]) * 16)
     for p in prims: p["v"] = p["v"] * s
-    F.write_glb(NAME, {"cherub": prims}, [("cherub", COMP, "cherub", np.array([[1, 0, 0, x], [0, 1, 0, Y0], [0, 0, 1, FLOOR + z], [0, 0, 0, 1.]])) for x in (-5.0, 5.0)], [F.GOLD_WEB], im, 120000)
+    F.write_glb(NAME, {"cherub": prims}, [("cherub", COMP, "cherub", np.array([[1, 0, 0, x], [0, 1, 0, Y0], [0, 0, 1, FLOOR + z], [0, 0, 0, 1.]])) for x in (-5.0, 5.0)], [F.GOLD_WEB], im, 120000, tight=True)
 
 
 VIEWS = {"front": ((0, 34, 7.6), (0, 51, 8.0), 34), "one": ((-8.5, 41, 6.2), (-5, 51, 8.1), 40), "face": ((-6.0, 46.6, 11.6), (-5, 50.6, 12.0), 85), "hands": ((-6.6, 46.8, 8.6), (-5, 50.6, 8.4), 62), "hem": ((-6.6, 46.6, 5.0), (-5, 50.8, 4.2), 60), "feather": ((-8.4, 46.6, 10.6), (-8.0, 51, 10.6), 60)}
