@@ -171,6 +171,36 @@
    "assets/pillars.json"
   ]
  },
+ "assets/priest_tab.blend": {
+  "bytes": 102942312,
+  "sha256": "8c09dd71e78c919b84624663fc106cefc3b9a0a598e48af3f99735abab620b0c",
+  "parts": [
+   "assets/priest_tab.blend.part01",
+   "assets/priest_tab.blend.part02"
+  ]
+ },
+ "assets/priest_tab.json": {
+  "bytes": 922,
+  "sha256": "3d613b1c1baca77008a252b2234e2dfec9ddcece4d3368267445a8ea90a91587",
+  "parts": [
+   "assets/priest_tab.json"
+  ]
+ },
+ "assets/priest_tmp.blend": {
+  "bytes": 102387580,
+  "sha256": "89c1218ef1d61534212f9a9fea933e4860883d712346ebf2cdfe2850d0bcb191",
+  "parts": [
+   "assets/priest_tmp.blend.part01",
+   "assets/priest_tmp.blend.part02"
+  ]
+ },
+ "assets/priest_tmp.json": {
+  "bytes": 922,
+  "sha256": "b1acfc43793a318f8218e3c2edb80a1174afb83444b068f59c04f05784b31e07",
+  "parts": [
+   "assets/priest_tmp.json"
+  ]
+ },
  "assets/reliefs.blend": {
   "bytes": 38554250,
   "sha256": "c6896605be048bd495b0e0fc9018854aeee535ad97563147c42114486270ec64",
