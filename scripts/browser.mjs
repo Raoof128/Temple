@@ -22,15 +22,15 @@ let failed = 0;
 export const ok = (name, good, seen = '') => { if (!good) failed += 1; console.log(good ? 'ok  ' : 'FAIL', name, good ? '' : JSON.stringify(seen).slice(0, 400)); };
 export const finish = () => { server.close(); console.log(failed ? `${failed} failed` : 'all passed', `(pictures in ${SHOTS})`); process.exitCode = failed ? 1 : 0; };
 
-/** flat: no WebGL, which is quick and also a case the page must survive. storage: what localStorage holds at the start. */
-export async function run(name, size, hash, steps, { flat = false, storage = {}, init } = {}) {
+/** motion: let things move, as for a visitor who has not asked for less. flat: no WebGL, which is quick and also a case the page must survive. storage: what localStorage holds at the start. */
+export async function run(name, size, hash, steps, { flat = false, storage = {}, init, motion = false } = {}) {
   if (!existsSync(join(DIST, 'index.html'))) throw new Error('Run npm run build first');
   if (!server.listening) await new Promise((r) => server.listen(0, '127.0.0.1', r));
   mkdirSync(SHOTS, { recursive: true });
   const b = await chromium.launch(process.platform === 'linux' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : process.platform === 'darwin' ? { args: ['--use-angle=metal'] } : {}); // on a Mac the headless browser draws on the processor unless told otherwise
   try {
     const [width, height] = SIZES[size], small = size === 'phone' || size === 'landscape';
-    const c = await b.newContext({ viewport: { width, height }, hasTouch: small || size === 'tablet', isMobile: small, reducedMotion: 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(60000);
+    const c = await b.newContext({ viewport: { width, height }, hasTouch: small || size === 'tablet', isMobile: small, reducedMotion: motion ? 'no-preference' : 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(60000);
     p.on('pageerror', (e) => ok(`${name}: no page errors`, false, e.message));
     p.on('console', (m) => { if (m.type() === 'error' && !/WebGL|status of 404/.test(m.text())) ok(`${name}: no console errors`, false, m.text()); });
     await p.addInitScript(({ flat, storage }) => { if (flat) HTMLCanvasElement.prototype.getContext = () => null; try { for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); } catch { /* no storage */ } }, { flat, storage: { seen: '1', ...storage } });
