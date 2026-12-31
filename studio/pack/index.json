@@ -72,8 +72,8 @@
   ]
  },
  "assets/court_hangings.blend": {
-  "bytes": 75189551,
-  "sha256": "3cf72439d04a7c47a79507e195e1e3aa325f2446639a431929a696cb7a85d98f",
+  "bytes": 42867891,
+  "sha256": "e3eb2bd3dbd8a574d0e04f207b3cbc4aad4e726d57c16a3abe0ae339bf0b4a47",
   "parts": [
    "assets/court_hangings.blend"
   ]
@@ -377,8 +377,8 @@
   ]
  },
  "assets/tent_coverings.blend": {
-  "bytes": 125679980,
-  "sha256": "895058a7ebff2401a9442b077550356515bcd44c31ed3cdc67797e9fd48f580c",
+  "bytes": 111481708,
+  "sha256": "3f0893c58dfe70aff81d1c94795f82dda6de0514352b731b872ab7547885280e",
   "parts": [
    "assets/tent_coverings.blend.part01",
    "assets/tent_coverings.blend.part02"
