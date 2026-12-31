@@ -1,0 +1,23 @@
+# The city in the rendered views from above
+
+`s-air` and `s-open` look over the wall of the court. They show the same streets and houses as the page (`city.md`), with people and animals standing where they would walk. All of it is a reconstruction: the text gives no plan of the city.
+
+| Step | Command |
+|---|---|
+| Build the part | `python studio/build_city_asset.py`, a few seconds. Writes `work/assets/city.blend`, 14 MB |
+| Render | `GB=7.9 WIDTHS="8192 4096" SPP=32 TIMES="day dusk night" POSES=none studio/tools/render_all.sh <folder> temple:s-air` |
+
+## Things worth knowing
+
+- Houses come from `build_city.py`, people and animals from the light copies in `public/assets/crowd`, dyes from the lists in `src/app/crowd.js`. So page and pictures show the same city, but not the same person in the same spot.
+- `render_world.py` loads the city only for the views in `CITY`. After the thinning it calls `settle()`: the hill sinks under the streets, and trees and stones there go. Before the thinning it has no effect, because `slim_asset.py` finds its stored copies by name, number of points and outer size only, and brings the untouched hill back.
+- `evening()` lights the street lamps and about half of the windows at dusk and at night.
+- People stand on some roofs, only where the floor is free for an arm's length all round.
+- `GROUND` was measured: it takes the red out of the street picture so that it meets the hill in the same colour.
+- A person is about 50 pixels tall from there at 8192 pixels, so light figures are enough.
+
+## Pictures at 8192 x 4096
+
+- A strip takes two to two and a half minutes on the M2 and 6.7 GB. There are six for each picture.
+- `develop.py` cleans every strip in a process of its own. In one process it went past 7 GB. If joining fails, the finished strips are kept.
+- `publish_panos.py` writes three sizes: `-large` (8192), the usual one (4096) and `-small` (1536). `large.json` lists the large ones. Phones and small computers stay with 4096.
