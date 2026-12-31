@@ -51,14 +51,14 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
 | The living city | A street with houses, stalls, a walking crowd of fourteen different bodies, donkeys, sheep and goats, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
 | The living camp | All 433 tents with ways, hearths, standards, a walking crowd and flocks, in the browser model only. Not tried on a real phone | `studio/notes/camp.md` |
-| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. The 14 that show people were rendered again with the finished ones. The 15 that see the sky also have dusk and night, with people in their resting pose only; the five closed rooms look the same at any hour | below |
+| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048 or larger, looked at and in the page. The 14 that show people were rendered again with the finished ones. The 15 that see the sky also have dusk and night, with people in their resting pose only; the five closed rooms look the same at any hour | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
 1. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
-2. Render the other viewpoints at 8192 x 4096 too. `public/photo/large.json` lists the ones that are done. See `studio/notes/city-from-above.md` for the settings.
+2. Render the other viewpoints at 8192 x 4096 too, then dusk and night of the Temple's court, which do not show the city yet. `public/photo/large.json` lists the ones that are done. Render `s-air` and `s-open` again: their bushes are from before the leaf masks. See `studio/notes/city-from-above.md` for the settings.
 3. Play both chapters by hand, on a computer and on a phone.
 4. Ask someone who did not build it for a hard review of the look.
 

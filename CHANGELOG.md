@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Raouf: The four views in the Temple's court are new by day at 8192 x 4096: the gate, the steps, the bronze Sea and the wheeled stands. The gate opens on the living street and roofs show over the south wall. Solomon, the trumpeter and Huram are finer in all three poses. Dusk and night of these four are still the older pictures without the city.
 - Raouf: The gate of the court is new by day at 8192 x 4096. The twelve standards of the camp are cloth in the wind, not flat boards, and Porter is finer in all three poses.
 - Raouf: Bushes and trees were drawn as whole cards on black ground in the rendered views under the open sky, because the plant files point at pictures without transparency. `fetch.py` now brings the masks and `terrain_lib.cut_out()` uses them. Views rendered before this still show dark bushes and are being replaced one by one.
 - Raouf: The trodden path no longer stops at a line where the court's ground meets the land.
