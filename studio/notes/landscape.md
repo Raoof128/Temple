@@ -9,7 +9,7 @@ from close by. In the browser the ground is toned towards the renders by `LAND` 
 
 | Piece | State |
 | --- | --- |
-| Skies | Finished and baked: day, dusk, night. The day sky is in the outdoor views. Dusk and night are used for the rendered views too. At dusk the sun stands lower than in the page (`dir` in `TIMES`), a band of afterglow is added (`glow`), and the camera sees the sky darker than it lights the ground (`seen`), as with a grey filter in front of a lens. After sunset the hearths of the camp burn (`hearths()`), which is an inference. |
+| Skies | Finished and baked: day, dusk, night. The day sky is in the outdoor views. Dusk and night are used for the rendered views too. At dusk the sun stands lower than in the page (`dir` in `TIMES`), a band of afterglow is added (`glow`), and the camera sees the sky darker than it lights the ground (`seen`), as with a grey filter in front of a lens. After sunset the hearths of the camp burn (`hearths()`), which is an inference. Most hearths stand behind tent cloth, so `_open_fires()` adds fourteen in the open. Flames need the vertex colour `flame` and at least 32 transparent bounces, or they turn invisible or black. |
 | `masonry.blend` | Rebuilt 2026-12-31 with the wear changes below. In the Temple views; the wear has not been judged from close by. |
 | `masonry.glb` | Rebuilt 2026-12-31 from the current .blend, 93,734 triangles, 5.1 MB. |
 | `env_sinai.blend` | Built 12:08 UTC, 1.99 million stored faces. In the Tabernacle views. |

@@ -196,21 +196,45 @@ def lamps(structure, lamp_watts=None, fire_watts=None):
     return made
 
 
+def _dim(tree, socket, k):
+    """Multiply what goes into a socket by k."""
+    if not socket.is_linked: socket.default_value *= k; return
+    a = socket.links[0].from_socket; n = tree.nodes.new("ShaderNodeMath"); n.operation = "MULTIPLY"; n.inputs[1].default_value = k; tree.links.new(a, n.inputs[0]); tree.links.new(n.outputs[0], socket)
+
+
 def hearths(time, watts=22):
     """After sunset the hearths of the camp burn. That people cooked there is an inference; the ash stands in the goods of build_camp.py."""
-    s = bpy.context.scene; ash = [o for o in bpy.data.objects if ".ash" in o.name and not o.hide_render]
+    s = bpy.context.scene; ash = [o for o in bpy.data.objects if o.name.startswith("goods.") and ".ash" in o.name and not o.hide_render]  # only those of the camp: the altar has ash too
     for o in [o for o in bpy.data.objects if o.name.startswith("hearth_")]: bpy.data.objects.remove(o)
     if time == "day" or not ash: return
     import materials
+    ash = ash + _open_fires(s)
     rg = np.random.default_rng(5); V, Q = [], []; b = 0
-    for i in range(7):  # tongues of flame
-        a = i * 2.4; r = .17 * math.sqrt(i / 7); h = rg.uniform(.45, .95) * (1.1 - r * 2); w = rg.uniform(.07, .12); z = np.linspace(0, 1, 9); t = np.linspace(0, 2 * np.pi, 10, endpoint=False); wide = w * np.sin(np.pi * np.clip(z * .8 + .2, 0, 1)) ** .8 + .002; lean = .10 * np.sin(z * 3 + i)
+    for i in range(11):  # tongues of flame
+        a = i * 2.4; r = .20 * math.sqrt(i / 11); h = rg.uniform(.35, .85) * (1.1 - r * 2.4); w = rg.uniform(.035, .065); z = np.linspace(0, 1, 9); t = np.linspace(0, 2 * np.pi, 10, endpoint=False); wide = w * np.sin(np.pi * np.clip(z * .8 + .2, 0, 1)) ** .8 + .002; lean = .13 * np.sin(z * 4 + i * 1.7)
         V.append(np.stack([(math.cos(a) * r * (1 - z * .5) + lean * z)[:, None] + wide[:, None] * np.cos(t), (math.sin(a) * r * (1 - z * .5))[:, None] + wide[:, None] * np.sin(t), np.repeat(z[:, None] * h, 10, 1)], -1).reshape(-1, 3)); k = np.arange(80); j = (k % 10 + 1) % 10 + k // 10 * 10; Q.append(np.stack([k, j, j + 10, k + 10], 1) + b); b += 90
-    me = bpy.data.meshes.new("hearth_flame"); me.from_pydata(np.concatenate(V).tolist(), [], np.concatenate(Q).tolist()); me.shade_smooth(); me.materials.append(materials.get("flame")); l = bpy.data.lights.new("hearth_light", "POINT"); l.energy = watts * (1 if time == "night" else .8); l.shadow_soft_size = .22; l.color = blackbody(1950); bpy.context.view_layer.update()
+    me = bpy.data.meshes.new("hearth_flame"); me.from_pydata(np.concatenate(V).tolist(), [], np.concatenate(Q).tolist()); me.shade_smooth()
+    t = np.tile(np.repeat(np.linspace(0, 1, 9), 10), 11); at = me.color_attributes.new("flame", "FLOAT_COLOR", "POINT"); at.data.foreach_set("color", np.stack([t, .35 - .3 * t, 0 * t, 0 * t + 1], 1).astype(np.float32).ravel())  # the flame material reads height and heat here
+    m = bpy.data.materials.get("hearth_flame") or materials.get("flame").copy(); m.name = "hearth_flame"; me.materials.append(m); s.cycles.transparent_max_bounces = max(32, s.cycles.transparent_max_bounces)  # eleven tongues are 22 clear surfaces; with 8 they turn black
+    for n in m.node_tree.nodes:
+        if n.type == "EMISSION" and "dim" not in n: n["dim"] = 1; _dim(m.node_tree, n.inputs["Strength"], .10 if time == "night" else .16)
+    l = bpy.data.lights.new("hearth_light", "POINT"); l.energy = watts * (1 if time == "night" else .8); l.shadow_soft_size = .22; l.color = blackbody(1950); bpy.context.view_layer.update()
     for i, a in enumerate(ash):
         c = sum((a.matrix_world @ Vector(q) for q in a.bound_box), Vector()) / 8
         f = bpy.data.objects.new(f"hearth_flame.{i}", me); f.location = (c.x, c.y, c.z + .02); f.rotation_euler.z = rg.uniform(0, 6.28); f.scale = [rg.uniform(.8, 1.15)] * 3; f.visible_shadow = False; s.collection.objects.link(f); p = bpy.data.objects.new(f"hearth_light.{i}", l); p.location = (c.x, c.y, c.z + .55); s.collection.objects.link(p)
     print(f"[sky] {len(ash)} hearths burn", flush=True)
+
+
+def _open_fires(s, n=14, seed=8):
+    """Fires in the open between the nearest tents, for the evening only, because the hearths of the camp stand behind the cloth. Returns their ash heaps."""
+    rg = np.random.default_rng(seed); src = [next((o for o in bpy.data.objects if o.name.startswith(f"goods.0.{k}") and not o.name.startswith("hearth")), None) for k in ("ash", "stones", "wood")]; tents = np.array([(o.matrix_world @ Vector((0, 0, 0)))[:2] for o in bpy.data.objects if o.name.startswith("tent.") and ".cloth" in o.name]); at, out = [], []
+    for x, y in rg.uniform((-80, -112), (80, 90), (4000, 2)):
+        if len(at) == n: break
+        if (abs(x) < 36 and -66 < y < 58) or (abs(x + 1) < 7 and y < 0) or np.linalg.norm(tents - (x, y), axis=1).min() < 10.5 or any(math.hypot(x - a, y - b) < 19 for a, b in at): continue
+        at.append((x, y)); turn = rg.uniform(0, 6.28)
+        for q in src:
+            if q: o = bpy.data.objects.new("hearth_" + q.name, q.data); o.location = (x, y, 0); o.rotation_euler.z = turn; o.scale = q.scale; s.collection.objects.link(o); out += [o] if q is src[0] else []
+    bpy.context.view_layer.update(); return out
 
 
 def outdoors(k):

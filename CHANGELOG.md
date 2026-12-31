@@ -45,7 +45,7 @@
 - Raouf: Animals in the city: donkeys on a halter with firewood or baskets, flocks of fat-tailed sheep and goats behind a shepherd, and tied animals along the street. They are sculpted and coloured in `studio/build_beasts.py` without downloads. Like the people they are invented.
 - Raouf: Six more people walk in the city: two men, two women, a girl and a small child. That makes fourteen bodies instead of eight.
 - Raouf: Children look like children. `studio/people_lib.py` only knew young and old adults, so the boy was a small man. It now uses the child shapes of the same free body data.
-- Raouf: Dusk has an afterglow and a darker sky, and the hearths of the camp burn after sunset. `studio/tools/render_all.sh` takes `TIMES="dusk night"` and renders both from one scene.
+- Raouf: Dusk has an afterglow and a darker sky, and the hearths of the camp burn after sunset, with fourteen more fires in the open between the tents. The camp and its fires are inferred. `studio/tools/render_all.sh` takes `TIMES="dusk night"` and renders both from one scene.
 - Raouf: The trodden path before the gate of the court no longer stops in a straight line. It runs on into the road through the camp.
 
 ## 2026-12-30
