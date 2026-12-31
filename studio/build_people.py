@@ -635,7 +635,7 @@ class Ithamar(Man):
 @person
 class Solomon(Man):
     """Thirty, a king, and enjoying a private thought."""
-    id = "solomon"; thatch = .85; chin = {"react": 10}; seed = 31; paint = str(YOUNG); tone = (.375, .205, .122); iris = (.085, .042, .017); eye_age = .2; grime = .03
+    id = "solomon"; web_hair = 2600; thatch = .85; chin = {"react": 10}; seed = 31; paint = str(YOUNG); tone = (.375, .205, .122); iris = (.085, .042, .017); eye_age = .2; grime = .03
     spec = dict(sex=1, age=.57, muscle=.55, weight=.50, height=.6, metres=1.74, race=(.8, .05, .15), shape={"head/head-oval": .35, "nose/nose-hump-incr": .30, "nose/nose-scale-depth-incr": .25, "nose/nose-scale-vert-incr": .2, "nose/nose-curve-convex": .3, "cheek/*-cheek-bones-incr": .45, "eyes/*-eye-corner2-down": .2, "eyes/*-eye-eyefold-down": .25, "eyebrows/eyebrows-trans-down": .2, "mouth/mouth-lowerlip-volume-incr": .35, "mouth/mouth-upperlip-volume-incr": .15, "forehead/forehead-trans-backward": .15, "asym/asym-brown-1-r": .45, "asym/asym-nose-4-l": .35, "asym/asym-mouth-2-r": .5, "asym/asym-eye-1-l": .3, "asym/asym-jaw-1-l": .3})
     rest = dict(brow=.2, frown=.2, crow=.25, under=.35, nasolabial=.3); look = dict(red=.4, spots=.25, dark_eyes=.5, pore=.8, lip=(.275, .135, .092))
     faces = {
@@ -837,6 +837,8 @@ def web(fig, size=1024):
         if not over or not o.name.startswith("cord"): continue
         v, f = low[i]; W = np.concatenate([low[j][0][low[j][1]].mean(1) for j in over]); c = v[f].mean(1); d, j = F.cKDTree(W).query(c); mid = v.mean(0)[:2]; out = np.linalg.norm(c[:, :2] - mid, axis=1) - np.linalg.norm(W[j][:, :2] - mid, axis=1)
         low[i] = v, f[~((d < .10) & (out > -.07))]
+    def is_metal(o): return any(n.type == "BSDF_PRINCIPLED" and (n.inputs["Metallic"].links or n.inputs["Metallic"].default_value > .5) for q in o.material_slots for n in q.material.node_tree.nodes)
+    metal = [is_metal(o) for o in rest]
     k = np.cumsum([0] + [len(v) for v, _ in low]); V = np.concatenate([v for v, _ in low]); Q = np.concatenate([f + a for (_, f), a in zip(low, k)]); uv = F.unwrap(V, Q, WEB_REST, margin=.002); keep = {}
     for m in {s.material for o in rest for s in o.material_slots}:   # plain colour for the bake: no metal, no scattering
         for n in m.node_tree.nodes:
@@ -880,7 +882,12 @@ def web(fig, size=1024):
             for j in rng.choice(n, min(n, max(20, int(room * n / tot))), replace=False):
                 p = F.resample(X[off[j]:off[j + 1]].astype(float), 5); c = p.mean(0); t = unit(np.gradient(p, axis=0)); _, i = T.query(p); nrm = unit(p - hv.mean(0)); s = unit(np.cross(t, nrm)) * (.0055 * U * np.array([.7, 1, 1, .8, .15]))[:, None]; vs.append(np.concatenate([p - s, p + s])); a = np.arange(4); fs.append(np.stack([a, a + 5, a + 6, a + 1], 1) + b); b += 10; u0 = rng.uniform(.64, .985); us.append(np.tile([[u0, .338], [u0 + .006, .338], [u0 + .006, .338], [u0, .338]], (4, 1)))
         prims.append(F.prim(np.concatenate(vs), np.concatenate(fs), np.concatenate(us)))
-    img = [F.jpeg_bytes(sheet, 80), F.jpeg_bytes(nor, 52)]; mat = {"name": "ppl_" + fig.id, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": .82}, "normalTexture": {"index": 1}, "doubleSided": True, "extras": {"own": True}}
+    from PIL import ImageDraw
+    shine = Image.new("L", (size, size), 0); dr = ImageDraw.Draw(shine)  # where the metal parts lie on the sheet: silver, bronze and gold mirror, all else does not
+    for i, m_ in enumerate(metal):
+        if m_: [dr.polygon([(float(a) * size, (1 - float(b)) * size) for a, b in t], fill=255) for t in uv.reshape(-1, 4, 2)[fq[i]:fq[i + 1]]]
+    w = np.asarray(shine, np.float32)[..., None] / 255; rm = np.array([1., .82, 0.]) * (1 - w) + np.array([1., .36, 1.]) * w; print("[web] metal parts", [o.name for o, m_ in zip(rest, metal) if m_])
+    img = [F.jpeg_bytes(sheet, 80), F.jpeg_bytes(nor, 52), F.jpeg_bytes(rm, 90)]; mat = {"name": "ppl_" + fig.id, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 2}, "metallicFactor": 1, "roughnessFactor": 1}, "normalTexture": {"index": 1}, "doubleSided": True, "extras": {"own": True}}
     for p in prims: p["v"] = p["v"]
     out = F.write_glb("ppl_" + fig.id, {"person": prims}, [("person", "ppl." + fig.id, "person", None)], [mat], img, 18000, tight=True); assert out.stat().st_size <= 900e3, "web copy too large"; return out
 
