@@ -70,7 +70,7 @@ Fast previews without the renderer are listed at the top of `preview_sculpts.py`
 - `sea_rim.jpg` shows the old, faulty brim: flat petals with a hard crease and small teeth. It has since been remodelled and was checked only in the fast preview.
 - Not seen since the change: new brim, new ox surface, new shaft colour, sharper stand panels.
 - Never rendered: every relief (walls and doors), stand wheel and top close-ups, pillar foot.
-- The web copies load with the right place, size, names and winding, but nobody has looked at them in the web app. The direction of their normal maps has not been confirmed by eye. If the carving looks pushed in instead of raised, flip the green channel in `bake_normal` and `Atlas.add` in `sculpt_lib.py`.
+- The web copies of the carvings, the Sea and the pillars have been seen in the web app (2026-12-31), raised as they should be. The page keeps a part's own material when it brings a normal map (`src/app/dress.js`). The stands have not been looked at. If a carving looks pushed in instead of raised, flip the green channel in `bake_normal` and `Atlas.add` in `sculpt_lib.py`.
 
 ## Known faults
 

@@ -385,6 +385,7 @@ def side(key, c, ax):
     """Which way a face looks: +1 where the outside lies on the positive side of this axis. Lining faces keep to their plane."""
     if key[0] == "tmp.court": m = [0.0, -4.0][ax] if key[1] != "gateTower" else -105.5 if ax else math.copysign(8.5, c[0]); return 1.0 if c[ax] > m else -1.0
     if abs(c[0]) < 11.5 and ax == 0: return 0.0  # the leaf that carries the panelling
+    if key[0] == "tmp.walls" and ax == 1 and min(abs(c[1]), abs(c[1] - 60)) < 1.6: return 0.0  # the same at the two ends of the house: the gold is .05 thick, and stones set further forward came through it
     return 1.0 if c[ax] > [0.0, 30.0][ax] else -1.0
 
 
