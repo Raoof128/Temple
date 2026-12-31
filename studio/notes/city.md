@@ -47,11 +47,14 @@ Street at 1440 x 900, double density screen, drawn at 1.3 to 1.5 times. Two runs
 
 The number of people made no clear difference, and neither did the light: whatever was measured first was fastest. A night frame takes about 2 ms longer to draw than one by day (11.5 against 9.4).
 
-The table is from before the animals. Phones load about 120 people instead of 219, fewer animals, and leave out three of the figures (`extra` in `index.json`). That number has not been tried on a real phone.
+The table is from before the animals. Measured again on 2027-01-01 with everything in the street (219 people and 47 animals), same screen, the two busiest places, each light three times in changing order: 60 frames a second every time, the slowest twentieth of the frames at most 19 ms, and the sharpness stayed at 1.5. More memory was free than for the table, which may be why it is faster.
+
+Phones load about 120 people instead of 219, fewer animals, and leave out three of the figures (`extra` in `index.json`). That number has not been tried on a real phone.
 
 ## Not done
 
 - Everybody in the crowd has one of fourteen bodies. Faces repeat from close by, and the picture is stretched behind the ears.
+- From very close, a robe can come through the head cloth of a woman who walks.
 - Animals make no sound and never stop to eat while they are led.
 - Safari, Firefox and a real phone.
 - The desert camp round the Tabernacle has no crowd.
