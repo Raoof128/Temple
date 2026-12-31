@@ -29,7 +29,7 @@ Units are cubits. Model axes: +X north, +Y up, +Z east. The doors face east. In 
 | Render all viewpoints with little memory | `studio/tools/render_all.sh <folder> [temple:s-sea ...]`, then `python studio/publish_panos.py <folder> [s-sea,...]` |
 | Render on a graphics card | Set `TEMPLE_GPU=METAL` (Mac), `OPTIX` or `CUDA` (NVIDIA). Try `studio/speed_test.py` first |
 | Change the story | `src/game`, then `npm test` |
-| Change the city or its crowd | `studio/build_city.py`, `studio/build_crowd.py`, `src/app/city.js`, `src/app/crowd.js`, then `npm test` |
+| Change the city or its crowd | `studio/build_city.py`, `studio/build_crowd.py`, `studio/build_beasts.py`, `src/app/city.js`, `src/app/crowd.js`, then `npm test` |
 
 Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.render` so only one runs at a time. `studio/CONTRACT.md` has the rules for sculpted parts.
 
@@ -49,3 +49,4 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 - Raouf: 2026-12-31. The living city stands in the browser model: `src/app/city.js`, `crowd.js`, `arrive.js`, built by `studio/build_city.py` and `build_crowd.py`. Read `studio/notes/city.md` first. The crowd stays out of the holy places, and the label "reconstruction" stays on the arrival page. Check it with motion on (`motion: true` in `scripts/browser.mjs`), because reduced motion stands everybody still.
 - Raouf: 2026-12-31. All nine people and the priest are saved. After a change to a person's light copy only, run `build_people.py <id> idle web` (about a minute), then `index_assets.py`.
 - Raouf: 2026-12-31. The 14 viewpoints with people are new, with talking and reacting poses. After changing a person, render the pieces again with `POSES=only PATCH=1 studio/tools/render_all.sh <folder> <view>` and publish that view alone. Small bright specks on skin need more samples (`SPP=192 NOISE=.006`). After changing a game panel, look at the pictures of `check_game.mjs --3d` at phone size: the checks do not notice a head that is cut off.
+- Raouf: 2026-12-31. The city has animals (`studio/build_beasts.py`, standing places from `build_city.py tethers`) and fourteen bodies. In `people_lib.py` an age below .4 means a child: do not go back to small adults. Dusk and night renders: `TIMES="dusk night" studio/tools/render_all.sh <folder> <view>`, `GB=7.9` for the Temple, then `publish_panos.py <folder> <view>-dusk,<view>-night`. Talking and reacting pictures exist by day only, and the page leaves them out at other hours.
