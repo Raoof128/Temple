@@ -171,6 +171,20 @@
    "assets/pillars.json"
   ]
  },
+ "assets/ppl_porter.blend": {
+  "bytes": 81408384,
+  "sha256": "728f77dd920add6a95b79dbce7bddf84628d37f0d9c7af3e71a228b5edc8f072",
+  "parts": [
+   "assets/ppl_porter.blend"
+  ]
+ },
+ "assets/ppl_porter.json": {
+  "bytes": 117,
+  "sha256": "670332012fde8e3b0e27239a110ff2478bfce9461cea9583d5529e81c17fade1",
+  "parts": [
+   "assets/ppl_porter.json"
+  ]
+ },
  "assets/priest_tab.blend": {
   "bytes": 102942312,
   "sha256": "8c09dd71e78c919b84624663fc106cefc3b9a0a598e48af3f99735abab620b0c",
