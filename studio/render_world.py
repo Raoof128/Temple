@@ -35,6 +35,8 @@ OUTER = {"tab.goat", "tab.ram", "tab.tachash"}  # covers above the linen: from i
 DRESS = {("tab.boards", "board"): "goldWall"}  # sheet gold nailed over wood (Exodus 26:29), where the measured model only says gold
 # The text names no lamp in the innermost room, and 1 Kings 8:12 speaks of thick darkness: with none, the picture is black. The only
 # light it lets us carry in is the high priest's censer of coals (Leviticus 16:12), so a faint one stands beside the viewer. Conjecture.
+# stops below the meter after sunset, where .45 is not enough: the porch is dark itself but looks out on the sky and into the lamplit hall
+EVENING = {"s-porch": {"dusk": 1.1, "night": 1.8}}
 WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight outweighs the lamps, so the camera is set between the two
          **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
 THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
@@ -198,7 +200,7 @@ def shoot(sky, name, place, w, h, exposure=0):
     v = bpy.context.scene.view_settings; bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = w, h
     if sky: sky.grade(place, a.time)  # white balance; the exposure is set next
     if name in WHITE: v.white_balance_temperature, v.white_balance_tint = WHITE[name]
-    v.exposure = (meter() - (.45 if TAG else 0) if place == "inside" else sky.exposure_for(place, a.time) if sky else 0) + exposure  # after sunset a room is a little darker than the meter wants
+    v.exposure = (meter() - (EVENING.get(name, {}).get(a.time, .45) if TAG else 0) if place == "inside" else sky.exposure_for(place, a.time) if sky else 0) + exposure  # after sunset a room is a little darker than the meter wants
     if a.only_poses: return
     cuts, r = __import__("develop").strips(w) if a.raw else [(0, w)], bpy.context.scene.render
     if a.seam:  # the join behind the viewer, seen by the camera turned right round, so that it lies in the middle of a strip
