@@ -198,7 +198,7 @@ def shoot(sky, name, place, w, h, exposure=0):
     v = bpy.context.scene.view_settings; bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = w, h
     if sky: sky.grade(place, a.time)  # white balance; the exposure is set next
     if name in WHITE: v.white_balance_temperature, v.white_balance_tint = WHITE[name]
-    v.exposure = (meter() if place == "inside" else sky.exposure_for(place, a.time) if sky else 0) + exposure
+    v.exposure = (meter() - (.45 if TAG else 0) if place == "inside" else sky.exposure_for(place, a.time) if sky else 0) + exposure  # after sunset a room is a little darker than the meter wants
     if a.only_poses: return
     cuts, r = __import__("develop").strips(w) if a.raw else [(0, w)], bpy.context.scene.render
     if a.seam:  # the join behind the viewer, seen by the camera turned right round, so that it lies in the middle of a strip

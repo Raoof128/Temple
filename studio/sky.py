@@ -156,7 +156,7 @@ def apply(time="day", structure=None, clip=True):
 def grade(place="outside", time="day"):
     """Exposure plus the camera's white balance: inside, a photographer sets it part of the way towards lamp light."""
     v = bpy.context.scene.view_settings; v.exposure = exposure_for(place, time); v.use_white_balance = place == "inside"
-    if v.use_white_balance: v.white_balance_temperature, v.white_balance_tint = BALANCE
+    if v.use_white_balance: v.white_balance_temperature, v.white_balance_tint = BALANCE; v.look = "AgX - Medium High Contrast"  # the softer look of the night sky turns lamplit gold into pink copper
 
 
 def detach():
