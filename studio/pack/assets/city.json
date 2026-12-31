@@ -1,0 +1,5 @@
+{
+ "name": "city",
+ "replaces": [],
+ "notes": "The city on the ridge south of the court, as in the page (build_city.py), with people and animals standing along its ways. A reconstruction: the text gives no plan, and every street, house and person is invented. render_world.py calls settle(), which clears the hill under it."
+}

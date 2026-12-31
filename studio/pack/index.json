@@ -71,6 +71,20 @@
    "assets/cherubim_debir.json"
   ]
  },
+ "assets/city.blend": {
+  "bytes": 14050133,
+  "sha256": "978eea6bb891ce121a6ce5ad01ca98e4b15c034e87e3baef75c107e1b751e46f",
+  "parts": [
+   "assets/city.blend"
+  ]
+ },
+ "assets/city.json": {
+  "bytes": 326,
+  "sha256": "944ba75b8a598eb9cc2f0a002bd54cf579b8c1c613592e70a947d5d66828546c",
+  "parts": [
+   "assets/city.json"
+  ]
+ },
  "assets/court_hangings.blend": {
   "bytes": 42867891,
   "sha256": "e3eb2bd3dbd8a574d0e04f207b3cbc4aad4e726d57c16a3abe0ae339bf0b4a47",
