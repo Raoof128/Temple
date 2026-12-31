@@ -22,7 +22,8 @@ ap.add_argument("--pose", help="with --only-poses: this pose only. A second rend
 ap.add_argument("--who", help="with --only-poses: this person only")
 ap.add_argument("--fill", help="try another portrait light: watts,kelvin")
 ap.add_argument("--scene", help="a .blend file. If it is missing, build the scene, save it there and stop. If it is there, open it and render: a process that starts from the thinned scene never holds the full one")
-a = ap.parse_args(); out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+a = ap.parse_args(); TAG = "" if a.time == "day" else f"-{a.time}"  # t-gate-dusk.png beside t-gate.png
+out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
 CAST = json.loads((core.ROOT.parent / "src/game/cast.json").read_text())[a.structure]
 S = json.loads((core.ROOT / "stations.json").read_text())[a.structure]; prefix = "tab." if a.structure == "tabernacle" else "tmp."
 # Parts outside the rooms. The sky still lights the scene, and the measured model still stands in for walls and coverings.
@@ -52,7 +53,10 @@ def mem(what):
 def scene(removed, stations):
     f = pathlib.Path(a.scene) if a.scene else None
     if f and f.exists():
-        bpy.ops.wm.open_mainfile(filepath=str(f.resolve()), load_ui=False); bpy.context.scene.cycles.device = "GPU" if core.gpu() else "CPU"; mem("scene opened"); return optional("sky")
+        bpy.ops.wm.open_mainfile(filepath=str(f.resolve()), load_ui=False); bpy.context.scene.cycles.device = "GPU" if core.gpu() else "CPU"; mem("scene opened"); sky = optional("sky")
+        if sky and bpy.context.scene.world.name.split(".")[0] != f"sky_{a.time}": sky.apply(a.time, a.structure)  # one saved scene serves every time of day
+        if sky: sky.hearths(a.time)
+        return sky
     sky = assemble(removed, stations)
     if f:
         bpy.data.orphans_purge(do_recursive=True); tmp = f.with_suffix(".part.blend"); bpy.ops.wm.save_as_mainfile(filepath=str(tmp.resolve()), copy=True, compress=False, relative_remap=False)
@@ -180,6 +184,7 @@ def fill(sky):
 
 def shoot(sky, name, place, w, h, exposure=0):
     if sky and place == "inside": fill(sky)
+    if sky and place == "inside" and TAG: sky.outdoors({"dusk": .12, "night": .05}[a.time])
     for o in [o for o in bpy.data.objects if o.name.startswith("censer")]: bpy.data.objects.remove(o)
     if sky and name in CENSER:
         l = bpy.data.lights.new("censer", "POINT"); l.energy, at = CENSER[name]; l.shadow_soft_size = .12; l.color = sky.blackbody(sky.LAMP if prefix == "tab." else sky.LAMP_TEMPLE); o = bpy.data.objects.new("censer", l); o.location = bpy.context.scene.camera.location + Vector(at); bpy.context.scene.collection.objects.link(o)
@@ -193,11 +198,11 @@ def shoot(sky, name, place, w, h, exposure=0):
     if a.seam:  # the join behind the viewer, seen by the camera turned right round, so that it lies in the middle of a strip
         c = bpy.context.scene.camera; c.rotation_mode = "XYZ"; c.rotation_euler.z += math.pi; e = __import__("develop").SEAM; r.use_border = r.use_crop_to_border = True
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (w // 2 - e + .01) / w, (w // 2 + e + .01) / w, 0, 1
-        core.render(out / f"{name}.seam.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=True); r.use_border = r.use_crop_to_border = False; return
+        core.render(out / f"{name}{TAG}.seam.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=True); r.use_border = r.use_crop_to_border = False; return
     for i, (x0, x1) in enumerate(cuts):
         if a.strip not in (None, i): continue
         if len(cuts) > 1: r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + .01) / w, (x1 + .01) / w, 0, 1
-        core.render(out / (f"{name}.{i}.png" if len(cuts) > 1 else f"{name}.png"), w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=a.raw)
+        core.render(out / (f"{name}{TAG}.{i}.png" if len(cuts) > 1 else f"{name}{TAG}.png"), w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=a.raw)
     r.use_border = r.use_crop_to_border = False
 
 
@@ -213,4 +218,4 @@ else:
         for s in todo:
             if s.get("removed", 0) != removed: continue
             core.camera(s["position"], pano=True); shoot(sky, s["id"], s["place"], a.w, a.w // 2, s.get("exposure", 0) + a.exposure)
-            if not a.no_poses: poses(s, a.w, a.w // 2)
+            if not a.no_poses and not TAG: poses(s, a.w, a.w // 2)

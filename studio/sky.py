@@ -27,9 +27,10 @@ import core, terrain_lib as tl
 CACHE = core.WORK / "sky"; CACHE.mkdir(exist_ok=True)
 SUN_ANGLE = math.radians(0.53)
 # src: sky image; dir: towards the light, MODEL axes, as TIMES in src/app/world.js; col: light colour, None = as photographed
+# Dusk is the exception: the sun stands five degrees high here and fourteen in the page, whose streets need the longer light.
 TIMES = {
     "day": dict(src="kloofendal_48d_partly_cloudy_puresky", dir=(-62, 96, 74), bend=(), sky=1.25, col=(1.0, .945, .865), normal=4.9, aureole=4.0, cap=14, haze=(.95, .90, .80), gain=1.0, exposure=-0.45),
-    "dusk": dict(src="qwantani_sunset_puresky", dir=(-48, 26, -96), bend=((40, 34),), physical=dict(altitude=1000, air_density=1.0, aerosol_density=2.6, ozone_density=1.6), sky=.62, col=(1.0, .60, .30), normal=2.6, gain=1.0, exposure=0.55),
+    "dusk": dict(src="qwantani_sunset_puresky", dir=(-48, 9.5, -96), bend=((40, 34),), physical=dict(altitude=600, air_density=1.35, aerosol_density=4.5, ozone_density=2.2), sky=.46, glow=((1.0, .36, .085), 9.0, 75, 11), tint=(1.10, .98, .90), col=(1.0, .47, .17), normal=2.3, gain=1.0, seen=(.36, 1.45), exposure=0.85),
     "night": dict(src="qwantani_moon_noon_puresky", stars="kloppenheim_02_puresky", dir=(58, 92, 40), bend=(), col=(.80, .88, 1.0), normal=None, fall=.8, cap=8, gain=0.02, dim=.55, exposure=2.1),
 }
 INSIDE = 4.4  # stops over the day setting for a gilded room lit by its lamps
@@ -65,7 +66,10 @@ def _bake(time, w=4096):
         wide = lambda v, r: tl.blur(np.concatenate([v[:, -3 * r:], v, v[:, :3 * r]], 1), r)[:, 3 * r:-3 * r]
         el = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None]; az = np.radians((np.arange(w) + .5) / w * 360 - 180)[None]; ang = np.degrees(np.arccos(np.clip(np.sin(el) * math.sin(math.radians(el_out)) + np.cos(el) * math.cos(math.radians(el_out)) * np.cos(az - math.radians(az_out)), -1, 1)))[: h // 2]
         L = a.mean(-1)[: h // 2]; ring = np.interp(ang, np.arange(181), np.array([np.median(L[(ang >= k) & (ang < k + 2)]) if ((ang >= k) & (ang < k + 2)).any() else 1 for k in range(181)])); L = L / ring  # what the clouds do, apart from the glow round the sun
-        veil = np.ones((h, w), np.float32); veil[: h // 2] = 1 + (np.clip(L / np.maximum(wide(np.minimum(L, 3).astype(np.float32), w // 40), 1e-6), .75, 2.4) - 1) * tl.smooth(4, 16, ang) * tl.smooth(1, 9, np.degrees(el[: h // 2])); base = _clear_sky(T, w); a = base * veil[..., None]
+        veil = np.ones((h, w), np.float32); veil[: h // 2] = 1 + (np.clip(L / np.maximum(wide(np.minimum(L, 3).astype(np.float32), w // 40), 1e-6), .75, 2.4) - 1) * tl.smooth(4, 16, ang) * tl.smooth(1, 9, np.degrees(el[: h // 2])); base = _clear_sky(T, w)
+        if "glow" in T:  # the band of afterglow round the sunset, and a warmer white balance, as the eye has at this hour
+            c, much, wide_, tall = T["glow"]; e_ = np.degrees(el); daz = np.degrees(np.abs(np.angle(np.exp(1j * (az - math.radians(az_out)))))); band = np.exp(-(daz / wide_) ** 2) * np.exp(-np.maximum(e_, 0) / tall) * (e_ > -8); base = (base + (np.array(c, np.float32) * much * T["sky"] / math.pi) * band[..., None]) * np.array(T["tint"], np.float32); up_ = (base @ np.array([.2126, .7152, .0722], np.float32) * np.cos(el) * np.sin(el))[: h // 2].sum() * (math.pi / h) * (2 * math.pi / w); base = (base * (T["sky"] / up_)).astype(np.float32)
+        a = base * veil[..., None]
     el = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None]; az = np.radians((np.arange(w) + .5) / w * 360 - 180)[None]
     se, sa = math.radians(el_out), math.radians(az_out); ang = np.degrees(np.arccos(np.clip(np.sin(el) * math.sin(se) + np.cos(el) * math.cos(se) * np.cos(az - sa), -1, 1)))
     om = np.cos(el) * (math.pi / h) * (2 * math.pi / w)
@@ -134,13 +138,16 @@ def apply(time="day", structure=None, clip=True):
     """Set the world, the sun or moon lamp and the outside exposure. Returns the lamp object."""
     s = bpy.context.scene; im, meta = _env(time)
     w = bpy.data.worlds.new(f"sky_{time}"); w.use_nodes = True; s.world = w; t = w.node_tree; bg = t.nodes["Background"]
-    n = tl.Nodes(t); v = n("VectorRotate", rotation_type="Z_AXIS", inputs={"Vector": n("TexCoord", out="Generated"), "Angle": -math.pi / 2}); t.links.new(n("TexEnvironment", v, image=im), bg.inputs[0]); w.cycles.sampling_method = "AUTOMATIC"
+    n = tl.Nodes(t); v = n("VectorRotate", rotation_type="Z_AXIS", inputs={"Vector": n("TexCoord", out="Generated"), "Angle": -math.pi / 2}); c_ = n("TexEnvironment", v, image=im); seen, rich = TIMES[time].get("seen", (1, 1))
+    if seen != 1:  # what a photographer does at sunset with a grey filter over the sky: the camera sees it darker, the ground gets all of its light
+        lp = n("LightPath", out="Is Camera Ray"); h_ = n("HueSaturation", inputs={"Color": c_}, out=None); t.links.new(n.math("ADD", 1.0, n.math("MULTIPLY", lp, rich - 1)), h_.inputs["Saturation"]); t.links.new(n.math("ADD", 1.0, n.math("MULTIPLY", lp, seen - 1)), h_.inputs["Value"]); c_ = h_.outputs[0]
+    t.links.new(c_, bg.inputs[0]); w.cycles.sampling_method = "AUTOMATIC"
     for o in [o for o in bpy.data.objects if o.get("temple_sun")]: bpy.data.objects.remove(o)
     l = bpy.data.lights.new("sun", "SUN"); c = meta["irradiance"]; l.energy = max(c); l.color = [v / max(c) for v in c]; l.angle = SUN_ANGLE
     o = bpy.data.objects.new("sun", l); o["temple_sun"] = True; o.rotation_euler = sun_dir(time).to_track_quat("Z", "Y").to_euler(); s.collection.objects.link(o)
     names = {c.name.split(".")[0] for c in bpy.data.collections}; structure = structure or ("temple" if {"temple", "env_moriah", "masonry"} & names else "tabernacle")
     for g in bpy.data.node_groups:
-        if g.name.split(".")[0] == "temple_air": g.nodes["air_sky"].image = im; g.nodes["air_length"].outputs[0].default_value = VISIBLE[structure]
+        if g.name.split(".")[0] == "temple_air": g.nodes["air_sky"].image = im; g.nodes["air_length"].outputs[0].default_value = VISIBLE[structure]; next(q for q in g.nodes if q.type == "EMISSION").inputs["Strength"].default_value = seen
     if clip:  # the measured mountains are up to 20 km away
         for c in bpy.data.cameras: c.clip_end = max(c.clip_end, 80000)
     s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast" if time != "night" else "AgX - Base Contrast"; s.view_settings.exposure = exposure_for("outside", time); return o
@@ -187,6 +194,30 @@ def lamps(structure, lamp_watts=None, fire_watts=None):
     for o in bpy.data.objects:  # the modelled flame must not shade the light inside it
         if o.get("part") == "flame" or o.name.split(".")[-1] == "flame": o.visible_shadow = False
     return made
+
+
+def hearths(time, watts=22):
+    """After sunset the hearths of the camp burn. That people cooked there is an inference; the ash stands in the goods of build_camp.py."""
+    s = bpy.context.scene; ash = [o for o in bpy.data.objects if ".ash" in o.name and not o.hide_render]
+    for o in [o for o in bpy.data.objects if o.name.startswith("hearth_")]: bpy.data.objects.remove(o)
+    if time == "day" or not ash: return
+    import materials
+    rg = np.random.default_rng(5); V, Q = [], []; b = 0
+    for i in range(7):  # tongues of flame
+        a = i * 2.4; r = .17 * math.sqrt(i / 7); h = rg.uniform(.45, .95) * (1.1 - r * 2); w = rg.uniform(.07, .12); z = np.linspace(0, 1, 9); t = np.linspace(0, 2 * np.pi, 10, endpoint=False); wide = w * np.sin(np.pi * np.clip(z * .8 + .2, 0, 1)) ** .8 + .002; lean = .10 * np.sin(z * 3 + i)
+        V.append(np.stack([(math.cos(a) * r * (1 - z * .5) + lean * z)[:, None] + wide[:, None] * np.cos(t), (math.sin(a) * r * (1 - z * .5))[:, None] + wide[:, None] * np.sin(t), np.repeat(z[:, None] * h, 10, 1)], -1).reshape(-1, 3)); k = np.arange(80); j = (k % 10 + 1) % 10 + k // 10 * 10; Q.append(np.stack([k, j, j + 10, k + 10], 1) + b); b += 90
+    me = bpy.data.meshes.new("hearth_flame"); me.from_pydata(np.concatenate(V).tolist(), [], np.concatenate(Q).tolist()); me.shade_smooth(); me.materials.append(materials.get("flame")); l = bpy.data.lights.new("hearth_light", "POINT"); l.energy = watts * (1 if time == "night" else .8); l.shadow_soft_size = .22; l.color = blackbody(1950); bpy.context.view_layer.update()
+    for i, a in enumerate(ash):
+        c = sum((a.matrix_world @ Vector(q) for q in a.bound_box), Vector()) / 8
+        f = bpy.data.objects.new(f"hearth_flame.{i}", me); f.location = (c.x, c.y, c.z + .02); f.rotation_euler.z = rg.uniform(0, 6.28); f.scale = [rg.uniform(.8, 1.15)] * 3; f.visible_shadow = False; s.collection.objects.link(f); p = bpy.data.objects.new(f"hearth_light.{i}", l); p.location = (c.x, c.y, c.z + .55); s.collection.objects.link(p)
+    print(f"[sky] {len(ash)} hearths burn", flush=True)
+
+
+def outdoors(k):
+    """Dim everything the sky and the sun send, for pictures from inside: at night the camera is set for lamps, and the moonlit court would look like day."""
+    s = bpy.context.scene; s.world.node_tree.nodes["Background"].inputs[1].default_value = k
+    for o in bpy.data.objects:
+        if o.get("temple_sun"): o.data.energy *= k
 
 
 if __name__ == "__main__":
