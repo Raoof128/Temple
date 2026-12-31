@@ -75,16 +75,16 @@ Rules the writing keeps to: scripture is quoted exactly and shown apart; everyth
 
 ## Known faults
 
-- If `public/photo/poses.json` does not list a person for a viewpoint, the game shows that person in the 3D model instead. Until those renders exist, the holy place switches between the grey test render and the model.
+- If `public/photo/poses.json` does not list a person for a viewpoint, the game shows that person in the 3D model instead. All nine are listed since 2026-12-31.
 - On a phone held sideways, the larger jobs need scrolling.
 - Loaves and oxen are placed with buttons only. Sticks, crates and wicks can also be dragged, with a mouse or pen but not by touch.
 
 ## Next steps
 
 1. Play both chapters through in the 3D view on a computer with a graphics card, and fix what feels slow or unclear.
-2. Run `node scripts/check_game.mjs --3d`. It opens every job at both sizes and saves pictures. It has not been run yet.
+2. Run `node scripts/check_game.mjs --3d`. It opens every job at both sizes and saves pictures. Last run on 2026-12-31 on a MacBook Air M2, with the new viewpoints: everything passed.
 3. Read the script aloud: `node scripts/game_script.mjs` writes every line to `game-script.txt`.
 4. Try Safari, Firefox, a real phone, and VoiceOver.
-5. When people are rendered into the viewpoints, add them to `poses.json` and check that no panel covers a face.
+5. After rendering a person again, check that no panel covers the face. Tall panels used to push heads out of the picture on phones; `focusPerson` in `src/app/world.js` now makes room. Looked at for every job at desktop and phone size on 2026-12-31.
 
 The browser checks need a build first (`npm run build`) and Playwright, which is not in `package.json`: `npm install --no-save playwright && npx playwright install chromium`.
