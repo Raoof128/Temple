@@ -41,6 +41,7 @@ EVENING = {"s-porch": {"dusk": 1.1, "night": 1.8}}
 WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight outweighs the lamps, so the camera is set between the two
          **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
 CITY = {"s-air", "s-open"}  # the views from above, which look over the wall of the court into the city (build_city_asset.py)
+STREET = CITY | {"s-gate", "s-sea", "s-steps", "s-stands"}  # the court, whose gate stands open to the street
 THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
 CENSER = {"t-most": (1.0, (.9, -.5, -1.3)), "s-debir": (12.0, (3.5, 1.5, 7.0))}  # strength and place, measured from the camera. In the Temple it hangs high: held low, the Ark mirrored it as a white patch
 # The lamp keeper faces the doors, so only cool daylight falls on his front, and a camera balanced for lamps in a room of gold turned
@@ -105,7 +106,7 @@ def assemble(removed, stations=()):
             if other or 0 < layers.get(k, o.get("layer", 0)) <= removed:
                 o.hide_render = True
                 if a.lean: bpy.data.objects.remove(o)
-    if prefix == "tmp." and stations and set(stations) <= CITY and not a.no_assets and (core.ASSETS / "city.blend").exists(): names.append("city"); core.load_asset("city", material=get)
+    if prefix == "tmp." and stations and set(stations) <= STREET and not a.no_assets and (core.ASSETS / "city.blend").exists(): names.append("city"); core.load_asset("city", material=get)
     if not any(n.startswith("env_") for n in names):  # stand-in ground until the landscape is built
         bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -0.01 if prefix == "tab." else -0.3)); bpy.context.object.data.materials.append(get("sand"))
         for l in bpy.context.object.data.uv_layers[0].data: l.uv *= 900
