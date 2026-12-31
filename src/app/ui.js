@@ -24,7 +24,7 @@ export function createUI(app) {
   const docked = createDock(app, dock);
   const pad = createPad(app), hint = h('p.hint.cloth', h('span.for-mouse', 'Click the view, then walk with W A S D or the arrows. Drag to look. Esc to stop.'), h('span.for-touch', 'Pad to walk, drag to look.'));
   const key = legend(app), caption = h('p.caption.cloth');
-  float.append(hint, pad, key, caption);
+  float.append(hint, pad, key, caption, app.city.bar.root);
   if (app.world.flat) float.append(h('p.hint.cloth.flat', 'The 3D view needs WebGL, which is not available here. Search and the entries still work.'));
 
   // ---- sheet handle: half height or tall
@@ -48,7 +48,7 @@ export function createUI(app) {
     },
     sync(changed) {
       for (const b of names) b.setAttribute('aria-pressed', String(b.dataset.s === app.structure));
-      docked.sync(); panel?.sync(); app.game?.paintBar();
+      docked.sync(); app.city.bar.sync(); panel?.sync(); app.game?.paintBar();
       body.dataset.time = app.timeShown(); body.dataset.mode = app.view.mode; body.toggleAttribute('data-evidence', app.view.evidence);
       if (app.view.mode === 'photo') { const s = stationNow(app); caption.replaceChildren(s ? h('b', `${s.name}. `) : '', 'Path-traced render of the reconstruction, not a photograph.'); }
       else if (app.left === 'places') ui.toggleLeft(null, { focus: false });

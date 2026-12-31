@@ -8,6 +8,7 @@ import { createWorld } from './world.js';
 import { createUI } from './ui.js';
 import { STRUCTURES } from './ui-search.js';
 import { reducedMotion, store } from './ui-dom.js';
+import { createCityVisit } from './arrive.js';
 import { registerTools } from './webmcp.js';
 import { createGameUI, personOf } from '../game/ui-game.js';
 
@@ -38,6 +39,8 @@ const app = {
   /** The light actually on screen: a viewpoint may not be rendered for every time of day. */
   timeShown() { const t = app.view.mode === 'photo' ? world.photoTimes?.() ?? [] : []; return !t.length || t.includes(app.view.time) ? app.view.time : t[0]; },
   preferPhoto() { wantPhoto = true; },
+  preferModel() { wantPhoto = false; },
+  enterCity: (o) => app.city.enter(o),
   /** The rendered viewpoint that shows an item, if this build has it. */
   photoFor(id) { const s = world.stations ?? []; return id === 'overview' ? s.find((t) => t.place === 'outside' && !t.removed) : s.find((t) => t.id === best[id]); },
   /** Travels to an item: through the renders where one shows it, otherwise in the 3D model. */
@@ -160,6 +163,7 @@ function parse() {
 }
 async function follow() {
   const r = parse();
+  if (location.hash === '#temple/city') return app.enterCity();
   if (r.id) return app.open(r.id, { push: false });
   if (r.verse) return app.openVerse(r.verse, { push: false });
   if (r.structure && r.structure !== app.structure) return app.switchTo(r.structure, { push: false });
@@ -170,7 +174,8 @@ async function start() {
   const first = parse();
   app.structure = first.structure ?? 'tabernacle';
   try { world = await createWorld($('scene'), { components }); } catch (e) { console.warn('3D view unavailable', e); world = flatWorld(); document.body.dataset.flat = 'on'; }
-  ui = createUI(app);
+  if (window.__temple) window.__temple.world = world; // for the browser checks
+  app.city = createCityVisit(app); ui = createUI(app);
   app.game = createGameUI(app, $('game'));
   world.on('pick', (id) => { if (app.game.pick(id)) return; if (ui.tour.active && !id) return; if (id) app.open(id, { fly: false }); else if (app.selected) app.close(); });
   world.on('hover', (hit) => ui.hover(hit));
@@ -184,6 +189,6 @@ async function start() {
   if (!first.id && !first.verse && !store.get('seen')) ui.toggleLeft('intro', { focus: false });
   ui.layout(); world.flyTo('overview', { duration: 0 });
   registerTools(app);
-  if (first.id || first.verse) await follow(); else if (app.hasPhotos()) await app.enterPhoto();
+  if (location.hash === '#temple/city') await app.enterCity(); else if (first.id || first.verse) await follow(); else if (app.hasPhotos()) await app.enterPhoto();
 }
 start();

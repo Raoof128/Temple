@@ -43,10 +43,11 @@ export function createDock(app, dock) {
   const tab = (panel, label, ic) => h('button.tab', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'left', onclick: () => app.toggleLeft(panel) }, icon(ic), h('span', label));
   const items = tab('items', 'All items', 'list'), view = tab('view', 'View', 'view');
   const tour = h('button.tab', { type: 'button', onclick: () => app.startTour() }, icon('walk'), h('span', 'Guided walk'));
+  const city = h('button.tab.to-city', { type: 'button', onclick: () => app.enterCity() }, icon('eye'), h('span', 'Into the city'));
   const place = h('span.fine'), places = tab('places', 'Viewpoints', 'eye'); places.lastChild.append(place);
-  dock.append(h('div.dock-mode', mode.root), items, tour, places, h('div.dock-peel', peel.root), view);
+  dock.append(h('div.dock-mode', mode.root), items, tour, city, places, h('div.dock-peel', peel.root), view);
   return { sync() {
-    mode.sync(); peel.sync(); mode.inputs[0].row.hidden = !app.hasPhotos();
+    mode.sync(); peel.sync(); mode.inputs[0].row.hidden = !app.hasPhotos(); city.hidden = app.structure !== 'temple' || !!app.world.flat || app.city.inside || !!app.game?.active;
     const photo = app.view.mode === 'photo'; places.hidden = !photo; dock.querySelector('.dock-peel').hidden = photo;
     place.textContent = photo ? stationNow(app)?.name ?? '' : ''; places.setAttribute('aria-expanded', String(app.left === 'places'));
     items.setAttribute('aria-expanded', String(app.left === 'items')); view.setAttribute('aria-expanded', String(app.left === 'view')); } };
@@ -99,7 +100,7 @@ export function introPanel(app) {
     h('p', 'Search any part of the Tabernacle or Solomon’s Temple, or walk in from the eastern gate. Every measurement cites its verse and says how sure it is.'),
     h('p', 'Or put on an apron. In the story you are the newest apprentice, first at the tent and then at the temple, and the people who built them have work for you.'),
     h('ul.key-list', Object.entries(EVIDENCE).map(([k, e]) => h('li', mark(k, { label: true }), h('span.fine', e.hint)))),
-    h('div.actions', h('button.primary', { type: 'button', onclick: () => app.play() }, 'Play the story'), h('button', { type: 'button', onclick: () => app.toggleLeft(null) }, 'Explore'), h('button', { type: 'button', onclick: () => app.startTour() }, 'Guided walk'))), sync() {} };
+    h('div.actions', h('button.primary', { type: 'button', onclick: () => app.play() }, 'Play the story'), h('button', { type: 'button', onclick: () => app.toggleLeft(null) }, 'Explore'), h('button', { type: 'button', onclick: () => app.startTour() }, 'Guided walk'), !app.world.flat && h('button', { type: 'button', onclick: () => app.enterCity() }, 'Travel to the city'))), sync() {} };
 }
 
 /** Legend for the evidence tint: same hue and same pattern as the model. */

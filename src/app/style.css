@@ -317,3 +317,21 @@ dialog header { position: sticky; top: 0; background: var(--linen); padding: 1.2
 }
 @media (forced-colors: active) { .ev-mark { forced-color-adjust: none; } .cloth, #bar { border: 1px solid; } }
 .play { color: var(--blue); font-weight: 700; }
+
+/* ---- the city ---- */
+.arrive { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #0b0a12; color: #f3efe4; opacity: 0; transition: opacity 1s ease; text-align: center; padding: 1.5rem; }
+.arrive[hidden] { display: none; }
+.arrive.on { opacity: 1; }
+.arrive > div { max-width: 34rem; display: grid; gap: 1rem; justify-items: center; }
+.arrive-year { font: 400 clamp(3.25rem, 13vw, 7rem)/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; margin: 0; color: #f2c879; }
+.arrive-place { font: 400 1.5rem/1.25 var(--serif); margin: 0; }
+.arrive blockquote { margin: 0; font: italic 400 1.0625rem/1.5 var(--serif); } .arrive blockquote p { margin: 0 0 0.35rem; }
+.arrive .fine { color: #c9c4b6; margin: 0; font-style: normal; }
+.arrive button { color: #f3efe4; border: 1px solid #8f8a7d; padding: 0.5rem 1.4rem; min-height: 44px; } .arrive button:hover { background: #26242f; }
+body[data-city] #dock { display: none; }
+.streetbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.35rem 0.75rem; padding: 0.45rem 0.7rem; border-radius: 2px; pointer-events: auto; }
+.streetbar[hidden] { display: none; }
+body[data-city] .pad { margin-bottom: 0.75rem; }
+.streetbar .seg button { background: none; border: 0; padding: 0.35rem 0.8rem; min-height: 40px; cursor: pointer; } .streetbar .seg button + button { border-left: 1px solid var(--edge); }
+.streetbar .seg button[aria-pressed='true'] { background: var(--ink); color: var(--linen); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .arrive { transition: none; } }
