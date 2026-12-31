@@ -4,21 +4,20 @@ Covers `sky.py`, `terrain_lib.py`, `build_env_sinai.py`, `build_env_moriah.py`, 
 
 ## State
 
-No path-traced render of `env_sinai` or `env_moriah` has ever been looked at. Every attempt ran out of memory or was still waiting
-when work stopped. The browser copies of both were only seen in the flat preview tool. Treat both settings as unjudged.
+Both settings have been seen in the 20 rendered views and in the browser model (2026-12-31). Nobody has rendered them on their own
+from close by. In the browser the ground is toned towards the renders by `LAND` in `src/app/dress.js`.
 
 | Piece | State |
 | --- | --- |
-| Skies | Finished and baked: day, dusk, night. The new day sky (clouds) has not been seen in a scene render. |
-| `masonry.blend` | Built 12:12 UTC with the wear changes below. Sizes measured. Those changes have not been rendered. |
-| `masonry.glb` | Built 11:27 UTC, 93,254 triangles, 5.1 MB. Older than the .blend: no wear changes and no window rebate. |
-| `env_sinai.blend` | Built 12:08 UTC, 1.99 million stored faces. Not rendered. |
-| `env_sinai.glb` | Built 11:59 UTC, 114,820 triangles (land 88,116), 2.1 MB. Ground is darker than in the .blend. No plants. |
-| `env_moriah.blend` | Built 12:08 UTC, 2.39 million stored faces. Not rendered. |
-| `env_moriah.glb` | Built 12:03 UTC, 114,976 triangles (land 83,580), 2.6 MB. No plants. |
+| Skies | Finished and baked: day, dusk, night. The day sky is in the outdoor views. Dusk and night have only been seen in the browser. |
+| `masonry.blend` | Rebuilt 2026-12-31 with the wear changes below. In the Temple views; the wear has not been judged from close by. |
+| `masonry.glb` | Rebuilt 2026-12-31 from the current .blend, 93,734 triangles, 5.1 MB. |
+| `env_sinai.blend` | Built 12:08 UTC, 1.99 million stored faces. In the Tabernacle views. |
+| `env_sinai.glb` | Rebuilt 2026-12-31, land 88,116 triangles, 2.3 MB. Plants are back as repeated copies. |
+| `env_moriah.blend` | Built 12:08 UTC, 2.39 million stored faces. In the Temple views. |
+| `env_moriah.glb` | Rebuilt 2026-12-31, land 83,580 triangles, 2.7 MB. Plants are back as repeated copies. |
 
-Shrubs and trees were taken out of the two .glb files by hand. Their pictures need a short render that never got its turn, and
-the stand-ins were plain rectangles. `web` without the word `draft` makes the pictures and puts the plants back.
+`web` needs the elevation files in `studio/work/dem` (43 MB, public domain, see below). `web draft` leaves out the plant pictures.
 
 ## Rebuild
 
@@ -75,16 +74,16 @@ removed exactly.
 ## Requests and where they stand
 
 - Stone wear: done in `masonry.blend`, not rendered. Rounder and chipped arrises, face relief, stones up to 0.03 proud or back,
-  run-off under cornices and cedar, dust and splash at the foot, trodden ramp and way to the steps. `masonry.glb` lacks it.
+  run-off under cornices and cedar, dust and splash at the foot, trodden ramp and way to the steps.
 - Ramp pattern: done in `masonry.blend`, not rendered. Each merged stone carries its own random number (`stone` attribute).
 - Sky without clouds: done. The day sky is now a photograph with clouds and a low band of haze.
-- Lattice gap: done in `masonry.blend` with a stone rebate; `check_assets.py` reported nothing floating. `masonry.glb` lacks it.
+- Lattice gap: done in `masonry.blend` with a stone rebate; `check_assets.py` reported nothing floating.
 - Smaller Sinai scene: cut by a third. The target of 3 GB is not confirmed.
 - Chamber corner slots: closed in both files.
 
 ## Next steps
 
-1. `build_masonry.py web`, `build_env_sinai.py web`, `build_env_moriah.py web`, so the browser copies match and regain their plants.
+1. Done 2026-12-31: `web` for the masonry and both settings.
 2. Render one small view of each setting, look at it, fix the most obvious fake thing, repeat. Start with `eye` and `air`.
 3. Render `corner` and `ramp` of the masonry and judge whether the wear is too strong for a new building.
 4. Measure memory with everything loaded. If it is too high, thin the land mesh first (`naz` and the ring count in each `build()`).
