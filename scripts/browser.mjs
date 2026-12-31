@@ -27,7 +27,7 @@ export async function run(name, size, hash, steps, { flat = false, storage = {},
   if (!existsSync(join(DIST, 'index.html'))) throw new Error('Run npm run build first');
   if (!server.listening) await new Promise((r) => server.listen(0, '127.0.0.1', r));
   mkdirSync(SHOTS, { recursive: true });
-  const b = await chromium.launch(process.platform === 'linux' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
+  const b = await chromium.launch(process.platform === 'linux' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : process.platform === 'darwin' ? { args: ['--use-angle=metal'] } : {}); // on a Mac the headless browser draws on the processor unless told otherwise
   try {
     const [width, height] = SIZES[size], small = size === 'phone' || size === 'landscape';
     const c = await b.newContext({ viewport: { width, height }, hasTouch: small || size === 'tablet', isMobile: small, reducedMotion: 'reduce' }), p = await c.newPage(); p.setDefaultTimeout(60000);

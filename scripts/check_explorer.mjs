@@ -11,11 +11,11 @@ const init = () => { window.__t = {}; window.toolManager = { registerTool: async
     let x = await st(); ok('search switches structure', x.hash === '#temple/tmp.sea' && /H2/.test(x.focus), JSON.stringify(x));
     await p.goBack(); await p.waitForTimeout(4000); x = await st(); ok('back', x.hash === '' || /tabernacle/.test(x.hash), JSON.stringify(x)); 
     ok('back closes', !x.h2, JSON.stringify(x));
-    await p.keyboard.press('/'); await p.keyboard.press('Control+a'); await p.keyboard.type('exodus 26:33'); await p.waitForFunction(() => /things and/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => {});
+    await p.keyboard.press('/'); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('exodus 26:33'); await p.waitForFunction(() => /things and/.test(document.getElementById('status').textContent), null, { timeout: 5000 }).catch(() => {});
     ok('live', /things and/.test(await p.textContent('#status')), await p.textContent('#status'));
     const n = await p.$$eval('.option', (o) => o.length); for (let i = 0; i < n - 1; i++) await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500); x = await st(); ok('verse', x.hash.includes('EXO.26.33') && x.h2 === 'Exodus 26:33', JSON.stringify(x)); await s('verse');
     await p.keyboard.press('Escape'); x = await st(); ok('esc closes', !x.h2); ok('focus returns', !/BODY/.test(x.focus), x.focus);
-    await p.keyboard.press('/'); await p.keyboard.press('Control+a'); await p.keyboard.type('zzqx'); await p.waitForTimeout(300); ok('none', (await p.textContent('#results')).includes('Nothing matches')); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+    await p.keyboard.press('/'); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('zzqx'); await p.waitForTimeout(300); ok('none', (await p.textContent('#results')).includes('Nothing matches')); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
     ok('results hidden', await p.isHidden('#results'));
     const r = await T('search', { query: 'lampstand' }); ok('mcp search', r.components.length && r.verses.length);
     const c = await T('get_component', { id: 'tab.ark' }); ok('mcp get', c.component.dims[0].metres > 1 && c.verses.length > 5);
