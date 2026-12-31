@@ -375,8 +375,10 @@ export async function createWorld(canvas, { components, base = './' }) {
   // ---- Photo mode: stand at a path-traced panorama ------------------------------------------
   const photo = createPhoto(renderer, `${base}photo/`);
   let patches = {}; // station -> person -> { box, poses } from photo/poses.json
+  let large = new Set(); // pictures that also exist at 8192 x 4096, from photo/large.json
+  const roomy = photo.limit >= 8192 && !globalThis.matchMedia?.('(pointer: coarse)').matches && (navigator.deviceMemory ?? 8) >= 8 && !navigator.connection?.saveData; // phones and small computers keep the usual size
   let shots = {}; // station id -> times rendered, from photo/index.json
-  try { const q = await fetch(`${base}photo/index.json`); if (q.ok) shots = await q.json(); const z = await fetch(`${base}photo/poses.json`); if (z.ok) patches = await z.json(); } catch { /* no panoramas in this build */ }
+  try { const q = await fetch(`${base}photo/index.json`); if (q.ok) shots = await q.json(); const z = await fetch(`${base}photo/poses.json`); if (z.ok) patches = await z.json(); const l = await fetch(`${base}photo/large.json`); if (l.ok) large = new Set(await l.json()); } catch { /* no panoramas in this build */ }
   const stations = (s = state.structure) => (STATIONS[s] ?? []).filter((t) => shots[t.id]);
   const station = (id = state.station) => stations().find((t) => t.id === id);
   const shotKey = (id) => (state.time !== 'day' && shots[id]?.includes(state.time) ? `${id}-${state.time}` : id);
@@ -407,7 +409,8 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (quick) { hop = null; walk.yaw = to.yaw; walk.pitch = to.pitch; camera.position.set(...s.position); settle(); fov = zoom; setFov(fov); }
     else await new Promise((done) => { hop = { from, p: V3(s.position), yaw: nearestTurn(walk.yaw, to.yaw), pitch: to.pitch, fov: zoom, at: performance.now(), dur: Math.min(2600, duration * (0.6 + from.p.distanceTo(V3(s.position)) / 60)), blend: true, done: () => { settle(); done(); } }; });
     if (mine !== hopToken) return true; drawDims(); dirty = true; if (!state.people) hidePeople(true);
-    photo.texture(key).then((full) => { if (photo.key === key && state.mode === 'photo') { (hop?.blend ? u.mapB : u.mapA).value = full; dirty = true; emit('sharp', id); } }).catch(() => {});
+    const put = (tex) => { if (photo.key !== key || state.mode !== 'photo') return false; (hop?.blend ? u.mapB : u.mapA).value = tex; dirty = true; return true; };
+    photo.texture(key).then(async (full) => { if (!put(full)) return; emit('sharp', id); if (!roomy || !large.has(key)) return; await new Promise((r) => setTimeout(r, 400)); if (photo.key === key && put(await photo.texture(key, 'large'))) emit('sharper', id); }).catch(() => {});
     for (const n of stations().filter((t) => t.id !== id).sort((a, b) => V3(a.position).distanceTo(V3(s.position)) - V3(b.position).distanceTo(V3(s.position))).slice(0, 3)) photo.texture(shotKey(n.id), false).catch(() => {});
     return true;
   }

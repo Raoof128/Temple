@@ -49,19 +49,20 @@ export function createPhoto(renderer, base) {
   const material = make(T.DoubleSide), skyMaterial = make(T.BackSide); skyMaterial.depthWrite = false;
   const cache = new Map(), limit = renderer.capabilities.maxTextureSize;
 
-  function texture(id, full = true) {
-    const key = `${id}${full ? '' : '@s'}`;
+  /** size: false for the small picture, true for the usual one (4096 wide), 'large' for 8192 where there is one. */
+  function texture(id, size = true) {
+    const key = `${id}${size === 'large' ? '@l' : size ? '' : '@s'}`;
     if (cache.has(key)) { const v = cache.get(key); cache.delete(key); cache.set(key, v); return v; }
     const p = (async () => {
-      const r = await fetch(`${base}${key.replace('@s', '-small')}.webp`); if (!r.ok) throw new Error(`panorama ${key}: ${r.status}`);
+      const r = await fetch(`${base}${key.replace('@s', '-small').replace('@l', '-large')}.webp`); if (!r.ok) throw new Error(`panorama ${key}: ${r.status}`);
       let bmp = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' });
       if (bmp.width > limit) { const c = document.createElement('canvas'); c.width = limit; c.height = limit / 2; c.getContext('2d').drawImage(bmp, 0, 0, limit, limit / 2); bmp = c; }
       const t = new T.Texture(bmp); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true;
       renderer.initTexture(t); return t;
     })();
     cache.set(key, p); p.catch(() => cache.delete(key));
-    const max = 5; // full-size panoramas are about 100 MB each on the GPU with mipmaps
-    for (const [k, v] of cache) { if ([...cache.keys()].filter((q) => !q.endsWith('@s')).length <= max) break; if (k === key || k.endsWith('@s')) continue; cache.delete(k); v.then((t) => { if (t !== uniforms.mapA.value && t !== uniforms.mapB.value) t.dispose(); }).catch(() => {}); }
+    const kind = (q) => (q.endsWith('@s') ? 's' : q.endsWith('@l') ? 'l' : 'm'), max = { s: Infinity, m: 5, l: 2 }[kind(key)]; // with mipmaps the usual picture takes about 45 MB on the GPU, a large one 180
+    for (const [k, v] of cache) { if ([...cache.keys()].filter((q) => kind(q) === kind(key)).length <= max) break; if (k === key || kind(k) !== kind(key)) continue; cache.delete(k); v.then((t) => { if (t !== uniforms.mapA.value && t !== uniforms.mapB.value) t.dispose(); }).catch(() => {}); }
     return p;
   }
   // ---- Poses: small renders of one person, cross-faded into the panorama ----
@@ -81,5 +82,5 @@ export function createPhoto(renderer, base) {
     reset() { slots.forEach((s, i) => { s.k = s.to = 0; uniforms.poseMix.value[AXIS[i]] = 0; }); },
     step(dt) { let moving = false; slots.forEach((s, i) => { if (s.k === s.to) return; moving = true; s.k = s.to > s.k ? Math.min(s.to, s.k + dt / 0.16) : Math.max(s.to, s.k - dt / 0.16); uniforms.poseMix.value[AXIS[i]] = s.k; }); return moving; },
   };
-  return { poses, uniforms, material, skyMaterial, texture, drop() { for (const v of cache.values()) v.then((t) => t.dispose()).catch(() => {}); cache.clear(); uniforms.mapA.value = uniforms.mapB.value = blank; } };
+  return { poses, limit, uniforms, material, skyMaterial, texture, drop() { for (const v of cache.values()) v.then((t) => t.dispose()).catch(() => {}); cache.clear(); uniforms.mapA.value = uniforms.mapB.value = blank; } };
 }
