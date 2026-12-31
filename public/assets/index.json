@@ -570,6 +570,16 @@
   ]
  },
  {
+  "file": "ppl_porter.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "ppl.porter",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "priest_tab.glb",
   "structure": "tabernacle",
   "replaces": [
