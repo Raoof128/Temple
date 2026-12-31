@@ -560,6 +560,16 @@
   ]
  },
  {
+  "file": "ppl_ithamar.glb",
+  "structure": "tabernacle",
+  "replaces": [
+   [
+    "ppl.ithamar",
+    "person"
+   ]
+  ]
+ },
+ {
   "file": "ppl_mirror.glb",
   "structure": "tabernacle",
   "replaces": [
