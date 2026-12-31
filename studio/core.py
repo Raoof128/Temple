@@ -3,7 +3,8 @@
 Model space (three.js): +X north, +Y up, +Z east.  Blender space: x = X, y = -Z, z = Y.
 So in Blender, +Y points west (towards the Holy of Holies) and the doors face -Y.
 """
-import contextlib, fcntl, json, math, os, pathlib, sys, time
+import contextlib, fcntl, json, math, os, pathlib, subprocess, sys, time
+if sys.platform == "darwin": os.environ.setdefault("CYCLES_CONCURRENT_STATES_FACTOR", "0.25")  # must be set before Blender starts its graphics device. On an M2: 1.4 GB instead of 3.2 GB for the same small room, at the same speed
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 
@@ -87,12 +88,12 @@ def bounds(objs):
     return lo, hi
 
 
-def save_asset(name, objects, replaces, notes=""):
-    """Write objects (already in their final place) to work/assets/<name>.blend with a sidecar the assembler reads."""
+def save_asset(name, objects, replaces, notes="", fine=0):
+    """Write objects (already in their final place) to work/assets/<name>.blend with a sidecar the assembler reads. fine=1: small figures, whose gold keeps its sharp detail."""
     col = bpy.data.collections.new(name)
     for o in objects: col.objects.link(o)
     bpy.data.libraries.write(str(ASSETS / f"{name}.blend"), {col}, fake_user=True, compress=True)
-    (ASSETS / f"{name}.json").write_text(json.dumps({"name": name, "replaces": [list(r) for r in replaces], "notes": notes}, indent=1))
+    (ASSETS / f"{name}.json").write_text(json.dumps({"name": name, "replaces": [list(r) for r in replaces], "notes": notes, **({"fine": fine} if fine else {})}, indent=1))
 
 
 def load_asset(name, material=None):
@@ -104,10 +105,15 @@ def load_asset(name, material=None):
             new = WORK / old.split("/work/")[-1]
             if new.exists(): d.filepath = str(new)
             else: print(f"[asset] {name}: missing file {new}", file=sys.stderr)
+    side = ASSETS / f"{name}.json"; fine = json.loads(side.read_text()).get("fine", 0) if side.exists() else 0
+    for o in col.all_objects if fine else (): o["fine"] = float(fine)  # read by materials.py
+    only = json.loads(side.read_text())["replaces"] if side.exists() else []
+    for o in col.all_objects if len(only) == 1 else ():  # a part that stands for one thing may leave its name out
+        if not o.get("component"): o["component"], o["part"] = only[0]
     if material:  # any material that carries a library name is swapped for the shared one
         for o in col.all_objects:
             for s in o.material_slots:
-                base = s.material and s.material.name.split(".")[0]
+                base = s.material and s.material.name.split(".")[0].removesuffix("_src")  # the cloth scripts saved gold and bronze as gold_src, bronze_src
                 if base and s.material.get("shared", False): s.material = material(base)
     return col
 
@@ -136,7 +142,10 @@ def priority(n):
 def room(gb, minutes, why=""):
     """Wait for free memory, because the system kills the largest job when it runs out. Goes ahead after `minutes`, so nothing waits for ever."""
     f = pathlib.Path("/proc/meminfo")
-    free = lambda: int(f.read_text().split("MemAvailable:")[1].split()[0]) / 1048576 if f.exists() else 1e9
+    if sys.platform == "darwin":  # the limits were chosen on a computer with 16 GB, so a smaller one waits for a smaller amount
+        ask = lambda k: int(subprocess.run(["sysctl", "-n", k], capture_output=True, text=True).stdout or 0); size = ask("hw.memsize") / 2 ** 30; gb = min(gb, gb * size / 16)
+        free = lambda: ask("kern.memorystatus_level") / 100 * size
+    else: free = lambda: int(f.read_text().split("MemAvailable:")[1].split()[0]) / 1048576 if f.exists() else 1e9
     t = time.time()
     while free() < gb and time.time() - t < minutes * 60: time.sleep(5)
     if time.time() - t > 2: print(f"[memory] waited {time.time() - t:.0f}s for {gb} GB, {free():.1f} GB free {why}", file=sys.stderr)
@@ -157,14 +166,15 @@ def cpu_lock(why=""):
         finally: priority(12)
 
 
-def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG", guiding=False):
+def render(path, w=960, h=600, spp=48, noise=0.03, fmt="PNG", guiding=False, raw=False):
     s = bpy.context.scene; c = s.cycles
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = noise; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces = 10; c.diffuse_bounces = 5; c.glossy_bounces = 6; c.sample_clamp_indirect = 8; c.caustics_reflective = False; c.caustics_refractive = False
     c.use_light_tree = True; c.use_guiding = guiding and c.device == "CPU"  # guiding runs on the processor only
-    s.render.use_persistent_data = True
-    s.render.image_settings.file_format = fmt; s.render.filepath = str(path)
+    s.render.use_persistent_data = not raw  # keeping the scene ready for a second render costs memory
+    if raw: import develop; path = develop.store(path, w)  # cleaned later by develop.py
+    else: s.render.image_settings.media_type = "IMAGE"; s.render.image_settings.file_format = fmt; s.render.filepath = str(path)
     with cpu_lock(str(path)):
         t = time.time(); bpy.ops.render.render(write_still=True); print(f"[render] {path} {time.time() - t:.0f}s")
 
