@@ -424,9 +424,14 @@ export async function createWorld(canvas, { components, base = './' }) {
     }
     if (root && state.mode !== 'photo') for (const p of people()) if (!poseNow.has(p.id)) { const g = findComponent(root, p.id); if (g?.rotation.z) g.rotation.z = 0; }
   }
+  const HEADROOM = 0.64; // cubits from the eyes to the top of the picture: the cord on the Porter's head cloth is 0.56 up, and some air
   async function focusPerson(id, { duration = 1200 } = {}) {
     const p = person(id); if (!p) return false; const face = [p.at[0], p.at[1] + HEAD - 0.32, p.at[2]], s = station(p.station);
-    if (s && state.mode === 'photo') { const d = V3(face).distanceTo(V3(s.position)), zoom = T.MathUtils.clamp(T.MathUtils.radToDeg(2 * Math.atan(1.15 / d)) / Math.min(1, camera.aspect * 1.3), 16, 60); return goStation(p.station, { look: face, zoom, duration }); }
+    if (s && state.mode === 'photo') { // above a tall sheet only a strip of the picture shows: it must still hold the head, so look higher and wider
+      const h = canvas.clientHeight || innerHeight, open = T.MathUtils.clamp(1 - (insets.top + insets.bottom) / h, 0.15, 1), d = V3(face).distanceTo(V3(s.position)), usual = 2 * Math.atan(1.15 / d) / Math.min(1, camera.aspect * 1.3);
+      const half = Math.max(HEADROOM + 0.12, d * Math.tan(usual / 2) * open), zoom = T.MathUtils.clamp(T.MathUtils.radToDeg(2 * Math.atan(half / open / d)), 16, 75); face[1] = p.at[1] + HEAD - Math.min(0.32, half - HEADROOM);
+      return goStation(p.station, { look: face, zoom, duration });
+    }
     const from = STATIONS[state.structure].find((q) => q.id === p.station).position, dir = V3(from).sub(V3(face)).normalize(); await goTo({ position: V3(face).addScaledVector(dir, 3.4), target: face }, duration); return true;
   }
   const wideShot = () => { const s = station(); return s ? goStation(s.id, {}) : null; };
@@ -538,6 +543,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     projectPoint(at) { camera.updateMatrixWorld(); const p = V3(at).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 }; },
     project(id) { const b = boundsOf(id), p = b.getCenter(new T.Vector3()).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 }; },
     get camera() { return { position: camera.position.toArray(), target: controls.target.toArray() }; },
+    get openHeight() { return (canvas.clientHeight || innerHeight) - insets.top - insets.bottom; }, // how much of the picture no bar or panel covers
     setInsets(v) { insets = { top: 0, right: 0, bottom: 0, left: 0, ...v }; applyInsets(); },
     evidenceColors: { stated: '#2f6db3', inferred: '#e9a63a', conjecture: '#ecebe6' },
     renderer,

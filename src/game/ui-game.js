@@ -66,17 +66,17 @@ export function createGameUI(app, root) {
   async function look(id) {
     if (face === id || !people[id]) return; face = id; const p = people[id], mine = ++token; travel += 1;
     app.layout(); const spot = drawn[p.station]?.[id] && app.world.stations?.find((s) => s.id === p.station);
-    try { if (spot && app.view.mode !== 'photo') await app.enterPhoto(spot, null); if (!spot && app.view.mode === 'photo') await app.setView({ mode: 'orbit' }, { auto: true }); if (mine === token) { if (app.view.mode === 'photo') await app.world.focusPerson(id, { duration: app.dur(1200) }); else await frame(id, 1200); } } catch (e) { console.warn('person', e); }
+    try { if (spot && app.view.mode !== 'photo') await app.enterPhoto(spot, null); if (!spot && app.view.mode === 'photo') await app.setView({ mode: 'orbit' }, { auto: true }); if (mine === token) { if (app.view.mode === 'photo') { framed = seen(); await app.world.focusPerson(id, { duration: app.dur(1200) }); } else await frame(id, 1200); } } catch (e) { console.warn('person', e); }
     travel -= 1;
   }
   /** In the model we choose the distance, so that a short view above a tall sheet still holds the whole head. */
-  const seen = () => (isSheet() ? root.getBoundingClientRect().top : innerHeight) - bar.getBoundingClientRect().bottom;
+  const seen = () => (app.view.mode === 'photo' ? app.world.openHeight : (isSheet() ? root.getBoundingClientRect().top : innerHeight) - bar.getBoundingClientRect().bottom);
   let framed = 0, framing = 0;
   async function frame(id, ms) {
     const p = people[id], s = stationsOf().find((x) => x.id === p.station), f = [p.at[0], p.at[1] + HEAD - 0.32, p.at[2]], d = s.position.map((v, i) => v - f[i]), l = Math.hypot(...d);
     framed = seen(); const far = 3.4 * Math.min(1.9, Math.max(1, (0.44 * innerHeight) / framed)); return app.world.goTo({ position: f.map((v, i) => v + (d[i] / l) * far), target: f }, app.dur(ms));
   }
-  function reframe() { clearTimeout(framing); if (people[face] && isSheet() && app.view.mode !== 'photo' && Math.abs(seen() - framed) > 40) { const id = face; framing = setTimeout(() => { if (on && face === id && !travel) frame(id, 500); }, 60); } }
+  function reframe() { clearTimeout(framing); const wide = game.state.phase === 'job' && game.scene.job.kind === 'sign'; if (people[face] && (isSheet() || app.view.mode === 'photo') && !wide && Math.abs(seen() - framed) > 40) { const id = face; framing = setTimeout(() => { if (!on || face !== id || travel) return; if (app.view.mode === 'photo') { framed = seen(); app.world.focusPerson(id, { duration: app.dur(500) }); } else frame(id, 500); }, 60); } }
   async function stand(id) { // to a standing point
     if (face === `at:${id}`) return; face = `at:${id}`; token += 1; travel += 1; const s = stationsOf().find((x) => x.id === id); app.layout();
     try {
