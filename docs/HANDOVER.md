@@ -47,16 +47,17 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | Ark cherubim | The faces are sharp now. Hands and sides not seen from close by | `studio/notes/figures.md` |
 | Great cherubim | Built, and seen in the inner room and from close by | `studio/notes/figures.md` |
 | High priest | Built, and in the model and the viewpoints. His sizes differ from the plain figure he replaces; no verse gives them | `studio/notes/figures.md` |
-| The nine people of the game | All nine rendered in three poses and looked at. Only the woman of the mirrors is saved; the game uses plain stand-ins for the other eight | `studio/notes/people.md` |
+| The nine people of the game | All nine saved, and in the browser model. The rendered viewpoints do not show them yet, apart from the woman of the mirrors with her old eyes | `studio/notes/people.md` |
+| The living city | A street with houses, stalls and a walking crowd, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
 | Photoreal viewpoints | All 20 rendered by day at 4096 x 2048, looked at and in the page. No dusk or night yet | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
-1. Save the nine people with `build_people.py <id> save web`, one at a time, then render the viewpoints where they stand (`src/game/cast.json`). The woman of the mirrors too: her saved files have the old eyes (`studio/notes/people.md`).
-2. Build the high priest again (`build`, then `web`): his saved files still have the old eyes. After any change to him, render the viewpoints that show him again: t-laver, t-side, t-open, t-altar, t-air, s-steps, s-sea, s-porch, s-hall, s-open, s-air. Copy them into `studio/work/pano` before `publish_panos.py`, which lists only what is in the folder it is given.
-3. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures. The people there are still simple stand-ins, except the one at the mirror basin.
+1. Render the viewpoints where the nine people stand (`src/game/cast.json`), then publish them. In the same go, the views that show the high priest: t-laver, t-side, t-open, t-altar, t-air, s-steps, s-sea, s-porch, s-hall, s-open, s-air. Copy them into `studio/work/pano` before `publish_panos.py`, which lists only what is in the folder it is given.
+2. Bring more life into the city: animals, water carriers, children, more faces (`studio/notes/city.md`). Then the desert camp in the same way.
+3. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
 4. Render the dusk and night viewpoints. `studio/tools/render_all.sh <folder>` renders by day, one by one, then `python studio/publish_panos.py <folder>`.
 5. Play both chapters by hand, on a computer and on a phone.
 6. Ask someone who did not build it for a hard review of the look.

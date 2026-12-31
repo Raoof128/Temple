@@ -29,6 +29,13 @@
 - Raouf: Eyes no longer turn white when seen at a slant. The faces of the cornea pointed inwards and mirrored the surroundings. The high priest had the same fault. His script is fixed, but his saved model and the one of the woman of the mirrors are not built again yet.
 - Raouf: Heads stay raised in all three poses, and wound caps fit the head they sit on. Measuring the body used to leave it in another pose.
 - Raouf: Teeth are ivory instead of grey, legs are no longer missing below short tunics, and the dye on Oholiab's hands is uneven.
+- Raouf: Added the living city. "Into the city" beside the Temple counts the years back to about 950 BC and sets you down in a street of Jerusalem at the feast of 1 Kings 8:2, with houses, stalls, oil lamps and 209 people who walk, trade, talk and carry water jars and baskets on their heads. Streets, houses and people are invented, and the page says so. Notes in `studio/notes/city.md`.
+- Raouf: The street has day, dusk and night, and street sound that stays off until it is turned on. The address is `#temple/city`.
+- Raouf: `tests/city.test.js` checks that no path runs through a house, through the wall of the court or towards the altar, and that every stored walk closes on itself.
+- Raouf: The picture gets a little softer in the busy street before it gets slow.
+- Raouf: Saved all nine people and the high priest with clear eyes. The people stand in the browser model in place of the plain stand-ins. The rendered viewpoints still show the old state.
+- Raouf: Silver, bronze and gold that people carry now shine like metal in the browser. Solomon has more strands of hair there.
+- Raouf: `studio/check_assets.py` compares people with the floors of their building. The lamp keeper stands on a raised floor and was reported as floating.
 
 ## 2026-12-30
 

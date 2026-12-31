@@ -29,6 +29,7 @@ Units are cubits. Model axes: +X north, +Y up, +Z east. The doors face east. In 
 | Render all viewpoints with little memory | `studio/tools/render_all.sh <folder>`, then `python studio/publish_panos.py <folder>` |
 | Render on a graphics card | Set `TEMPLE_GPU=METAL` (Mac), `OPTIX` or `CUDA` (NVIDIA). Try `studio/speed_test.py` first |
 | Change the story | `src/game`, then `npm test` |
+| Change the city or its crowd | `studio/build_city.py`, `studio/build_crowd.py`, `src/app/city.js`, `src/app/crowd.js`, then `npm test` |
 
 Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.render` so only one runs at a time. `studio/CONTRACT.md` has the rules for sculpted parts.
 
@@ -45,3 +46,5 @@ Blender scripts need Python 3.13 with `bpy` 5.3.1. Wrap every render in `core.re
 - Raouf: 2026-12-31. The high priest is built. Cloth in `studio/figure_lib.py` now meets the body from outside only; anything used with `collider()` needs normals that face outward.
 - Raouf: 2026-12-31. Never compile the solver in `studio/people_lib.py` with `-ffast-math`. The page hides a plain part only if the web copy has a part of the same name, so give every replaced part a node.
 - Raouf: 2026-12-31. All nine people are rendered; eight still have to be saved. In `studio/build_people.py`, a function that only measures the body must put its pose back. Faces of clear surfaces must point outward, or they mirror. The packed files in `studio/pack` are older than the models of this day: run `studio/pack.py pack` once the priest and the people are saved.
+- Raouf: 2026-12-31. The living city stands in the browser model: `src/app/city.js`, `crowd.js`, `arrive.js`, built by `studio/build_city.py` and `build_crowd.py`. Read `studio/notes/city.md` first. The crowd stays out of the holy places, and the label "reconstruction" stays on the arrival page. Check it with motion on (`motion: true` in `scripts/browser.mjs`), because reduced motion stands everybody still.
+- Raouf: 2026-12-31. All nine people and the priest are saved. After a change to a person's light copy only, run `build_people.py <id> idle web` (about a minute), then `index_assets.py`.
