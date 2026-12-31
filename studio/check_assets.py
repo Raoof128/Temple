@@ -10,7 +10,7 @@ import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bpy, core, numpy as np
 
-REACH = 0.06; OUT = core.WORK / "checks"; OUT.mkdir(exist_ok=True)
+CAST = json.loads((pathlib.Path(__file__).resolve().parent.parent / "src/game/cast.json").read_text()); REACH = 0.06; OUT = core.WORK / "checks"; OUT.mkdir(exist_ok=True)
 
 
 def measured():
@@ -60,6 +60,7 @@ def main(names):
             if k not in box: sizes.append({"part": "/".join(k), "problem": "replaced but nothing carries this name"}); continue
             a, b = np.min([q[0] for q in ref[k]], 0), np.max([q[1] for q in ref[k]], 0); off = np.maximum(np.abs(box[k][0] - a), np.abs(box[k][1] - b)); sizes.append({"part": "/".join(k), "measured": np.round(b - a, 3).tolist(), "sculpted": np.round(box[k][1] - box[k][0], 3).tolist(), "worst": round(float(off.max()), 3)})
         L, H = np.concatenate(L), np.concatenate(H); used = {k[0].split(".")[0] for k in gone if k[0]}
+        used |= {{"tabernacle": "tab", "temple": "tmp"}[w] for w, c in CAST.items() if isinstance(c, list) and any("ppl_" + p["id"][4:] == name for p in c)}  # people stand on the floors of their building
         # solid neighbours from the measured model: walls, floors, boards. A hollow shell such as the tent has no thin side, so its box proves nothing.
         keep = np.array([k not in gone and k[0].split(".")[0] in used for k in RK]) & ((RH - RL).min(1) <= 6.1); bl, bh = RL[keep], RH[keep]
         held = L[:, 1] < REACH
