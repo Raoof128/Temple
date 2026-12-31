@@ -258,6 +258,21 @@
    "assets/ppl_porter.json"
   ]
  },
+ "assets/ppl_trumpeter.blend": {
+  "bytes": 99721407,
+  "sha256": "fee3f5b6e593f0109d6d98382af72b65746ed33227121ed89bc5272c8f58250d",
+  "parts": [
+   "assets/ppl_trumpeter.blend.part01",
+   "assets/ppl_trumpeter.blend.part02"
+  ]
+ },
+ "assets/ppl_trumpeter.json": {
+  "bytes": 120,
+  "sha256": "273ce82eb0a0fc8e1de49612b958811fe3124d539118ddb93c49c9df9e61146b",
+  "parts": [
+   "assets/ppl_trumpeter.json"
+  ]
+ },
  "assets/priest_tab.blend": {
   "bytes": 102942312,
   "sha256": "8c09dd71e78c919b84624663fc106cefc3b9a0a598e48af3f99735abab620b0c",
