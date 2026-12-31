@@ -13,7 +13,8 @@ sinai_relief.npz
 fire/*.vdb
 textures/lib/*
 textures/figure_ephod/*
-people/sim/mirror.npz
+people/sim/*
+people/crowd/*.npz
 figcache/cherub_ark_sim.npz
 cover_*.npz
 textures/woven_*/*
