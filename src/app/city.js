@@ -16,12 +16,28 @@ const BODY = { // how each material turns its pictures into colour and relief; `
 export const LAMPLIGHT = `uniform vec4 lamps[8]; uniform vec3 calm; vec3 lampGlow(vec3 at, vec3 n) { vec3 s = vec3(0.); for (int i = 0; i < 8; i++) { vec3 d = lamps[i].xyz - at; float r = dot(d, d); s += vec3(1., .46, .16) * lamps[i].w * max(dot(n, d) / sqrt(r + .01) * .8 + .2, 0.) / (r + 1.5); } return s; }\n`;
 export const SOFTEN = `#include <lights_fragment_end>
   { vec3 w = vec3(.2126, .7152, .0722); float l = dot(reflectedLight.indirectDiffuse, w); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * l / max(dot(diffuseColor.rgb, w), .001), calm.x) * calm.y; reflectedLight.indirectSpecular *= calm.z; }`;
-const CALM = { day: [0.1, 1, 0.7], dusk: [0.62, 1.25, 0.4], night: [0.35, 2.1, 0.6] };
+export const CALM = { day: [0.1, 1, 0.7], dusk: [0.62, 1.25, 0.4], night: [0.35, 2.1, 0.6] };
+
+/** House or tent outlines by square, for walking round them: is one within `r` cubits of a place? */
+export function outlines(blocks, cell = 12) {
+  const none = [], grid = new Map(); for (const c of blocks) { const x = c.map((v) => v[0]), z = c.map((v) => v[1]); for (let i = Math.floor((Math.min(...x) - 1) / cell); i <= (Math.max(...x) + 1) / cell; i++) for (let k = Math.floor((Math.min(...z) - 1) / cell); k <= (Math.max(...z) + 1) / cell; k++) { const key = `${i},${k}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(c); } }
+  return (x, z, r) => (grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) ?? none).some((c) => {
+    let inside = true; const n = c.length, turn = Math.sign((c[1][0] - c[0][0]) * (c[2][1] - c[1][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[1][0]));
+    for (let i = 0; i < n && inside; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % n], L = Math.hypot(bx - ax, bz - az); if ((turn * ((bx - ax) * (z - az) - (bz - az) * (x - ax))) / L < -r) inside = false; }
+    return inside;
+  });
+}
+
+/** Height of the ground at a place, between its measured points, or null outside them. */
+export function heights(g, high, x, z) {
+  const a = (x - g.x) / g.step, b = (z - g.z) / g.step; if (a < 0 || b < 0 || a > g.nx - 1.001 || b > g.nz - 1.001) return null;
+  const i = Math.floor(a), k = Math.floor(b), f = a - i, h = b - k, at = (p, q) => high[p * g.nz + q] * g.scale; return (at(i, k) * (1 - f) + at(i + 1, k) * f) * (1 - h) + (at(i, k + 1) * (1 - f) + at(i + 1, k + 1) * f) * h;
+}
 
 export function createCity({ base, anisotropy }) {
   const group = new T.Group(); group.name = 'city'; group.visible = false;
   const glow = { value: 0 }, light = { lamps: { value: Array.from({ length: 8 }, () => new T.Vector4()) }, calm: { value: new T.Vector3(...CALM.day) } }; let fires = null, lit = 0; let info = null, high = null, covers = null, started = null;
-  const near = [], cell = 12, grid = new Map(); // house outlines by square, for walking round them
+  let near = null;
 
   const picture = async (n, colour) => { const t = await new T.TextureLoader().loadAsync(`${base}assets/city/${n}.webp`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = anisotropy; if (colour) t.colorSpace = T.SRGBColorSpace; return t; };
   function material(name, pics) {
@@ -52,7 +68,7 @@ export function createCity({ base, anisotropy }) {
     }
     const flame = new T.SphereGeometry(0.06, 8, 6).scale(1, 1.9, 1); fires = new T.InstancedMesh(flame, new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, 0.28), fog: false }), j.lamps.length); const at = new T.Matrix4(); j.lamps.forEach((p, i) => fires.setMatrixAt(i, at.makeTranslation(...p))); fires.visible = lit > 0; group.add(fires);
     high = new Int16Array(b, j.ground.at, j.ground.nx * j.ground.nz); covers = new Uint8Array(b, j.ground.cover, j.ground.nx * j.ground.nz); info = j;
-    for (const c of j.blocks) { const x = c.map((v) => v[0]), z = c.map((v) => v[1]); for (let i = Math.floor((Math.min(...x) - 1) / cell); i <= (Math.max(...x) + 1) / cell; i++) for (let k = Math.floor((Math.min(...z) - 1) / cell); k <= (Math.max(...z) + 1) / cell; k++) { const key = `${i},${k}`; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(c); } }
+    near = outlines(j.blocks);
     return j;
   }
 
@@ -72,18 +88,9 @@ export function createCity({ base, anisotropy }) {
     load: () => (started ??= load().catch((e) => { console.warn('city', e); return null; })),
     get info() { return info; },
     /** Height of the street at a place, or null outside the measured ground. */
-    height(x, z) {
-      if (!high) return null; const g = info.ground, a = (x - g.x) / g.step, b = (z - g.z) / g.step; if (a < 0 || b < 0 || a > g.nx - 1.001 || b > g.nz - 1.001) return null;
-      const i = Math.floor(a), k = Math.floor(b), f = a - i, h = b - k, at = (p, q) => high[p * g.nz + q] * g.scale; return (at(i, k) * (1 - f) + at(i + 1, k) * f) * (1 - h) + (at(i, k + 1) * (1 - f) + at(i + 1, k + 1) * f) * h;
-    },
+    height: (x, z) => (high ? heights(info.ground, high, x, z) : null),
     /** Is there a house or a stall within `r` cubits? */
-    blocked(x, z, r = 0.5) {
-      return (grid.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`) ?? near).some((c) => {
-        let s = 0, inside = true; const n = c.length, turn = Math.sign((c[1][0] - c[0][0]) * (c[2][1] - c[1][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[1][0]));
-        for (let i = 0; i < n && inside; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % n], L = Math.hypot(bx - ax, bz - az); s = turn * ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / L; if (s < -r) inside = false; }
-        return inside;
-      });
-    },
+    blocked: (x, z, r = 0.5) => !!near?.(x, z, r),
     get ready() { return !!info; },
   };
   return api;

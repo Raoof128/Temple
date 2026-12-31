@@ -41,6 +41,7 @@ const app = {
   preferPhoto() { wantPhoto = true; },
   preferModel() { wantPhoto = false; },
   enterCity: (o) => app.city.enter(o),
+  enterCamp: (o) => app.city.enter({ ...o, to: 'camp' }),
   /** The rendered viewpoint that shows an item, if this build has it. */
   photoFor(id) { const s = world.stations ?? []; return id === 'overview' ? s.find((t) => t.place === 'outside' && !t.removed) : s.find((t) => t.id === best[id]); },
   /** Travels to an item: through the renders where one shows it, otherwise in the 3D model. */
@@ -164,6 +165,7 @@ function parse() {
 async function follow() {
   const r = parse();
   if (location.hash === '#temple/city') return app.enterCity();
+  if (location.hash === '#tabernacle/camp') return app.enterCamp();
   if (r.id) return app.open(r.id, { push: false });
   if (r.verse) return app.openVerse(r.verse, { push: false });
   if (r.structure && r.structure !== app.structure) return app.switchTo(r.structure, { push: false });
@@ -189,6 +191,6 @@ async function start() {
   if (!first.id && !first.verse && !store.get('seen')) ui.toggleLeft('intro', { focus: false });
   ui.layout(); world.flyTo('overview', { duration: 0 });
   registerTools(app);
-  if (location.hash === '#temple/city') await app.enterCity(); else if (first.id || first.verse) await follow(); else if (app.hasPhotos()) await app.enterPhoto();
+  if (location.hash === '#temple/city') await app.enterCity(); else if (location.hash === '#tabernacle/camp') await app.enterCamp(); else if (first.id || first.verse) await follow(); else if (app.hasPhotos()) await app.enterPhoto();
 }
 start();

@@ -13,6 +13,7 @@ import { createPhoto } from './photo.js';
 import { createDresser } from './dress.js';
 import { buildPeople, HEAD } from '../model/people.js';
 import { createCity } from './city.js';
+import { createCamp } from './camp.js';
 import { createCrowd } from './crowd.js';
 import STATIONS from '../../studio/stations.json';
 import CAST from '../game/cast.json';
@@ -145,14 +146,23 @@ export async function createWorld(canvas, { components, base = './' }) {
   let land3D = null; // measured skyline and ground, once it has loaded
   const dresser = createDresser({ mats, cut, base, anisotropy: renderer.capabilities.getMaxAnisotropy(), setting: (g, s) => { if (s !== state.structure) return; if (land3D) env.remove(land3D); land3D = g; env.add(g); ground.visible = false; showCity(); dirty = true; } });
   let root = null, collide = [], floorAt = () => 0;
-  // ---- The city outside the court, and the people in its streets ---------------------------
-  const city = createCity({ base, anisotropy: renderer.capabilities.getMaxAnisotropy() }), crowd = createCrowd({ base, city, cubit: CUBITS.common.m }); scene.add(city.group, crowd.group);
-  const outside = (x, z) => state.structure === 'temple' && city.ready && (z > 107 || Math.abs(x) > 65.5);
+  // ---- The city or the camp outside the court, and the people in it -------------------------
+  const city = createCity({ base, anisotropy: renderer.capabilities.getMaxAnisotropy() }), crowd = createCrowd({ base, city, cubit: CUBITS.common.m }); const camp = createCamp({ base, anisotropy: renderer.capabilities.getMaxAnisotropy() }), campers = createCrowd({ base, city: camp, cubit: CUBITS.common.m }); scene.add(city.group, crowd.group, camp.group, campers.group);
+  const PLACE = { temple: { land: city, folk: crowd }, tabernacle: { land: camp, folk: campers } }, here = () => PLACE[state.structure] ?? PLACE.tabernacle;
+  const outside = (x, z) => here().land.ready && (state.structure === 'temple' ? z > 107 || Math.abs(x) > 65.5 : state.camp && (Math.abs(x) > 27 || Math.abs(z) > 53));
   const small = globalThis.matchMedia?.('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) < 6;
   function showCity() {
-    const on = state.structure === 'temple' && state.mode !== 'photo'; city.group.visible = on && city.ready; crowd.group.visible = city.group.visible && state.people;
-    if (on && !city.ready) return city.load().then((j) => { if (j) showCity(); return crowd.load(small ? 60 : 150); }).then((n) => { if (n) { showCity(); emit('city', n); } return city.ready; });
+    const { land, folk } = here(), on = state.mode !== 'photo' && (land === city || state.camp);
+    for (const p of Object.values(PLACE)) { p.land.group.visible = p.land === land && on && land.ready; p.folk.group.visible = p.land.group.visible && state.people; }
+    if (on && !land.ready) return land.load().then((j) => { if (j && land === here().land) showCity(); return folk.load(small ? 60 : 150); }).then((n) => { if (n && land === here().land) { showCity(); emit('city', n); } return land.ready; });
+    if (land === camp) { if (camp.ready) pitchCamp(); return Promise.resolve(camp.ready); }
     if (land3D && city.ready && !land3D.userData.cleared) { land3D.userData.cleared = true; const a = new T.Matrix4(), at = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0); land3D.updateMatrixWorld(true); land3D.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && /near/.test(o.material.name) && !o.geometry.userData.sunk) { o.geometry.userData.sunk = true; const P = o.geometry.attributes.position, back = o.matrixWorld.clone().invert(); for (let i = 0; i < P.count; i++) { at.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); const k = at.z > 107 || at.x < -66 ? city.cover(at.x, at.z) : 0; if (!k) continue; at.y -= 2.4 * k; at.applyMatrix4(back); P.setXYZ(i, at.x, at.y, at.z); } P.needsUpdate = true; } if (!o.isInstancedMesh) return; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, a); at.setFromMatrixPosition(a).applyMatrix4(o.matrixWorld); if (city.holds(at.x, at.z)) o.setMatrixAt(i, none); } o.instanceMatrix.needsUpdate = true; }); } renderer.shadowMap.needsUpdate = true; return Promise.resolve(city.ready);
+  }
+  /** The built tents and standards stand in for the plain ones, and stones and bushes make room for them. */
+  function pitchCamp() {
+    let fresh = false; root?.traverse((o) => { if (!o.isMesh || o.userData.replaced) return; const c = o.parent?.userData.component; if ((c === 'tab.camp' && o.userData.part === 'tent') || c === 'tab.standards') { o.userData.replaced = true; o.visible = false; fresh = true; } });
+    if (land3D && !land3D.userData.cleared) { land3D.userData.cleared = fresh = true; const a = new T.Matrix4(), at = new T.Vector3(), none = new T.Matrix4().makeScale(0, 0, 0); land3D.updateMatrixWorld(true); land3D.traverse((o) => { if (!o.isInstancedMesh) return; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, a); at.setFromMatrixPosition(a).applyMatrix4(o.matrixWorld); if (camp.holds(at.x, at.z)) o.setMatrixAt(i, none); } o.instanceMatrix.needsUpdate = true; }); }
+    if (fresh) { renderer.shadowMap.needsUpdate = true; dirty = true; }
   }
   const box3 = new T.Box3();
 
@@ -191,7 +201,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     scene.fog = new T.Fog(t.fog, 260, 1150);
     cloudMat.color.set(state.time === 'night' ? 0xff9a3c : state.time === 'dusk' ? 0xffdcc0 : 0xffffff);
     cloudMat.blending = state.time === 'night' ? T.AdditiveBlending : T.NormalBlending; cloudMat.opacity = state.time === 'night' ? 0.42 : 0.6; cloudMat.needsUpdate = true;
-    city.setTime(state.time); fitSun(); applyInside(true);
+    city.setTime(state.time); camp.setTime(state.time); fitSun(); applyInside(true);
   }
   function fitSun() {
     const t = TIMES[state.time], tab = state.structure === 'tabernacle', c = tab ? [0, 0, 0] : [0, 6, 8], R = tab ? 72 : 122;
@@ -202,7 +212,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   const sunX = new T.Vector3(), sunY = new T.Vector3(), sunZ = new T.Vector3(); let following = false, beat = 0;
   const grain = (n) => { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; };
   function followSun() {
-    const on = state.mode === 'walk' && crowd.group.visible && inside < 0.5; if (!on) { if (following) { following = false; grain(4096); fitSun(); } return; } if (!following) { following = true; grain(2048); }
+    const on = state.mode === 'walk' && here().folk.group.visible && inside < 0.5; if (!on) { if (following) { following = false; grain(4096); fitSun(); } return; } if (!following) { following = true; grain(2048); }
     const R = 46, step = (2 * R) / sun.shadow.mapSize.x, p = camera.position, d = sunZ.fromArray(TIMES[state.time].dir).normalize(); camera.getWorldDirection(look); look.y = 0; look.normalize().multiplyScalar(26).add(p); look.y -= 3;
     sunX.set(0, 1, 0).cross(d).normalize(); sunY.crossVectors(d, sunX); const a = look.dot(sunX), b = look.dot(sunY); look.addScaledVector(sunX, Math.round(a / step) * step - a).addScaledVector(sunY, Math.round(b / step) * step - b); // whole steps, so that edges do not shimmer
     sun.target.position.copy(look); sun.position.copy(look).addScaledVector(d, 260); sun.target.updateMatrixWorld(); Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 60, far: 460 }); sun.shadow.camera.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = (beat ^= 1) === 1; // every second picture is enough
@@ -335,27 +345,29 @@ export async function createWorld(canvas, { components, base = './' }) {
     if (mode === 'walk') {
       fly?.done(); fly = null; controls.enabled = false;
       camera.getWorldDirection(look); if (from !== 'photo') walk.yaw = Math.atan2(-look.x, -look.z); walk.pitch = 0;
-      const p0 = camera.position, h0 = outside(p0.x, p0.z) ? city.height(p0.x, p0.z) : null, street = h0 != null && p0.y - h0 < 12 && !city.blocked(p0.x, p0.z);
+      const p0 = camera.position, h0 = outside(p0.x, p0.z) ? here().land.height(p0.x, p0.z) : null, street = h0 != null && p0.y - h0 < 12 && !here().land.blocked(p0.x, p0.z);
       const out = !street && (Math.abs(camera.position.x) > 60 || Math.abs(camera.position.z) > 110 || camera.position.y > 14);
       if (out) { camera.position.set(0, 0, state.structure === 'tabernacle' ? 58 : 96); walk.yaw = 0; if (state.structure === 'temple') camera.position.set(14, 0, 96); }
       camera.position.y = stand(camera.position.x, camera.position.z) + eye();
     } else { camera.getWorldDirection(look); controls.target.copy(camera.position).addScaledVector(look, 6); controls.enabled = true; if (!quiet) controls.update(); }
     showCity(); emit('mode', mode);
   }
-  const stand = (x, z) => (outside(x, z) ? city.height(x, z) ?? 0 : floorAt(x, z));
-  /** Put the visitor in the street, `along` cubits from the east gate, looking up it or down it. */
-  async function visitCity({ along = 250, look: way = 'temple' } = {}) {
-    if (state.structure !== 'temple' || !(await showCity()) && !city.ready) return false; if (state.mode !== 'walk') setMode('walk'); for (const t of [0, 6, -6, 12, -12, 18, -18, 24]) { const [x, z] = city.info.line[Math.max(0, Math.min(99, Math.round((along + t) / Math.hypot(city.info.line[1][0] - city.info.line[0][0], city.info.line[1][1] - city.info.line[0][1]))))]; if (!city.info.posts.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5.5)) { along += t; break; } } // not in the middle of someone's talk
-    const L = city.info.line, at = (k) => L[T.MathUtils.clamp(Math.round(k), 0, L.length - 1)], step = Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]), i = along / step, a = at(i), b = way === 'house' ? [0, -20] : at(way === 'temple' ? i - 5 : i + 5);
-    crowd.clear(a[0], a[1], 5); camera.position.set(a[0], stand(...a) + eye(), a[1]); walk.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); walk.pitch = 0; walk.vel.set(0, 0, 0); dirty = true; return true;
+  const stand = (x, z) => (outside(x, z) ? here().land.height(x, z) ?? 0 : floorAt(x, z));
+  /** Put the visitor in the street or in the camp, `along` cubits from the gate of the court, looking towards it or away. */
+  async function visitCity({ along = 250, look: way = 'temple', camp: tents = false } = {}) {
+    if (state.structure !== (tents ? 'tabernacle' : 'temple')) return false; if (tents && !state.camp) { state.camp = true; applyMaterials(); } const { land, folk } = here(); if (!(await showCity()) && !land.ready) return false; if (state.mode !== 'walk') setMode('walk');
+    const L = land.info.line, step = Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]), at = (k) => L[T.MathUtils.clamp(Math.round(k), 0, L.length - 1)];
+    for (const t of [0, 6, -6, 12, -12, 18, -18, 24]) { const [x, z] = at((along + t) / step); if (!land.info.posts.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5.5)) { along += t; break; } } // not in the middle of someone's talk
+    const i = along / step, a = at(i), b = way === 'house' ? [0, -20] : at(way === 'temple' ? i - 5 : i + 5);
+    folk.clear(a[0], a[1], 5); camera.position.set(a[0], stand(...a) + eye(), a[1]); walk.yaw = Math.atan2(a[0] - b[0], a[1] - b[1]); walk.pitch = 0; walk.vel.set(0, 0, 0); dirty = true; return true;
   }
-  const blocked = (x, z) => (outside(x, z) ? city.height(x, z) == null || city.blocked(x, z, 0.55) : false) || collide.some(([x0, x1, z0, z1, layer]) => (layer === 9 || layer > state.peel) && x > x0 - 0.45 && x < x1 + 0.45 && z > z0 - 0.45 && z < z1 + 0.45);
+  const blocked = (x, z) => (outside(x, z) ? here().land.height(x, z) == null || here().land.blocked(x, z, 0.55) : false) || collide.some(([x0, x1, z0, z1, layer]) => (layer === 9 || layer > state.peel) && x > x0 - 0.45 && x < x1 + 0.45 && z > z0 - 0.45 && z < z1 + 0.45);
   function stepWalk(dt) {
     const k = walk.keys, f = (k.has('w') || k.has('arrowup')) - (k.has('s') || k.has('arrowdown')) + walk.my, s = (k.has('d') || k.has('arrowright')) - (k.has('a') || k.has('arrowleft')) + walk.mx;
     const sp = (k.has('shift') ? 5.5 : 2.2) / CUBITS[state.cubit].m, sin = Math.sin(walk.yaw), cos = Math.cos(walk.yaw), n = Math.max(1, Math.hypot(f, s));
     look.set((-sin * f + cos * s) / n, 0, (-cos * f - sin * s) / n).multiplyScalar(sp); walk.vel.lerp(look, 1 - Math.exp(-dt * 9));
     const p = camera.position, stuck = blocked(p.x, p.z), nx = p.x + walk.vel.x * dt, nz = p.z + walk.vel.z * dt;
-    if (stuck || !blocked(nx, p.z)) p.x = T.MathUtils.clamp(nx, -425, 200); if (stuck || !blocked(p.x, nz)) p.z = T.MathUtils.clamp(nz, -200, 262);
+    if (stuck || !blocked(nx, p.z)) p.x = T.MathUtils.clamp(nx, state.structure === 'temple' ? -425 : -240, state.structure === 'temple' ? 200 : 240); if (stuck || !blocked(p.x, nz)) p.z = T.MathUtils.clamp(nz, state.structure === 'temple' ? -200 : -240, state.structure === 'temple' ? 262 : 240);
     p.y += (stand(p.x, p.z) + eye() - p.y) * (1 - Math.exp(-dt * 10));
     camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
   }
@@ -490,7 +502,7 @@ export async function createWorld(canvas, { components, base = './' }) {
   new ResizeObserver(resize).observe(canvas); resize();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    const street = state.mode === 'walk' && crowd.group.visible; // the crowd costs more, so the picture starts a little softer there and gives way sooner
+    const street = state.mode === 'walk' && here().folk.group.visible; // the crowd costs more, so the picture starts a little softer there and gives way sooner
     if (street !== busy) { if (street) calmRatio = ratio; busy = street; ratio = street ? Math.min(ratio, 1.5) : calmRatio; slow = 0; resize(); }
     if (busy) { if (dt > 0.0215 && !document.hidden) { if (++slow > 24 && ratio > 1) { ratio = Math.max(1, ratio * 0.86); slow = 0; resize(); } } else slow = Math.max(0, slow - 0.5); }
     else if (dt > 0.045 && !document.hidden) { if (++slow > 50 && ratio > 0.8) { ratio = Math.max(0.75, ratio * 0.8); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
@@ -502,7 +514,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     for (const s of smokes) { const { o, h, r0, r1, speed, p, a } = s.userData, k = (p + (reduced ? 0 : now * 0.001 * speed)) % 1, r = r0 + (r1 - r0) * k; s.position.set(o[0] + Math.sin(a + k * 5) * r * 0.22, o[1] + k * h, o[2] + Math.cos(a * 1.3 + k * 4) * r * 0.22); s.scale.setScalar(r); }
     cloud.visible = inside < 0.5;
     haloMat.opacity = (state.mode === 'photo' ? 0.0 : 0.05) + 0.24 * Math.max(0, 1 - (now - haloAt) / 1600);
-    sky.position.copy(camera.position); stepPeople(now, dt); city.step(camera.position, now, reduced); crowd.step(dt, camera, state.mode === 'walk', reduced); followSun();
+    sky.position.copy(camera.position); stepPeople(now, dt); here().land.step(camera.position, now, reduced); here().folk.step(dt, camera, state.mode === 'walk', reduced); followSun();
     const cv = veil.material.uniforms; if (cv.k.value !== cloudTo) cv.k.value += Math.sign(cloudTo - cv.k.value) * Math.min(Math.abs(cloudTo - cv.k.value), dt / (reduced ? 0.6 : 5)); veil.visible = cv.k.value > 0; if (veil.visible) { cv.t.value = reduced ? 0 : now * 0.001; cv.a.value = camera.aspect; dirty = true; }
     const inPhoto = state.mode === 'photo', glow = now - haloAt < 1700;
     if (inPhoto && !dirty && !hop && !glow) return; dirty = false;
@@ -528,7 +540,9 @@ export async function createWorld(canvas, { components, base = './' }) {
   const setter = (k, f) => (v) => { state[k] = v; f(v); };
   return {
     state, load, select, flyTo, goTo, setMode, exportGLB,
-    visitCity, city, crowd, eye: () => camera,
+    /** For the browser checks: stand at a place and look at another. */
+    placeEye(x, z, tx, tz, up = 0) { camera.position.set(x, stand(x, z) + eye(), z); walk.yaw = Math.atan2(x - tx, z - tz); walk.pitch = up; walk.vel.set(0, 0, 0); dirty = true; },
+    visitCity, city, camp, get crowd() { return here().folk; }, eye: () => camera,
     setMove(x, y) { walk.mx = x; walk.my = y; },
     setPeel: setter('peel', () => { applyMaterials(); select(state.selected); }),
     setSection: setter('section', (v) => { applyMaterials(); select(state.selected); if (v && state.mode === 'orbit' && !state.selected) flyTo('overview'); }),
@@ -538,7 +552,7 @@ export async function createWorld(canvas, { components, base = './' }) {
     setCubit: setter('cubit', () => { applyCubit(); drawDims(); }),
     setEvidence: setter('evidence', applyMaterials),
     setDimensions: setter('dimensions', drawDims),
-    setCamp: setter('camp', applyMaterials),
+    setCamp: setter('camp', () => { applyMaterials(); showCity(); }),
     on(e, f) { (handlers[e] ??= []).push(f); return () => (handlers[e] = handlers[e].filter((g) => g !== f)); },
     projectPoint(at) { camera.updateMatrixWorld(); const p = V3(at).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 }; },
     project(id) { const b = boundsOf(id), p = b.getCenter(new T.Vector3()).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, visible: p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1 }; },

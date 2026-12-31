@@ -1,4 +1,4 @@
-// People walking in the streets. Each figure's walk is stored as positions in a texture (studio/build_crowd.py), so the graphics card moves them
+// People walking in the streets of the city and between the tents of the camp. Each figure's walk is stored as positions in a texture (studio/build_crowd.py), so the graphics card moves them
 // and one draw call shows many, each at a moment of their own. All of them are invented and unnamed. The animals (studio/build_beasts.py) work the same way.
 import * as T from 'three';
 import { LAMPLIGHT, SOFTEN } from './city.js';
@@ -34,6 +34,9 @@ function burdens() {
   return { jar, basket, packs: join([...straps(), ...packs]), wood: join([...straps(), ...wood]), rope: paint(rope, [0.34, 0.26, 0.17], 0.2) };
 }
 
+const fetched = new Map(), once = (k, make) => { if (!fetched.has(k)) fetched.set(k, make()); return fetched.get(k); }; // figures, pictures and walks are read once and shared by the city and the camp
+
+/** `city` is the place they walk in: streets, heights and what is in the way (city.js or camp.js). */
 export function createCrowd({ base, city, cubit = 0.445 }) {
   const group = new T.Group(); group.name = 'crowd'; const kinds = [], folk = []; let started = null;
   const loads = {}; // jar and basket, one draw call each
@@ -55,9 +58,11 @@ export function createCrowd({ base, city, cubit = 0.445 }) {
   function depth(uniforms) { const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, uniforms); s.vertexShader = `${DECODE}${s.vertexShader}`.replace('#include <begin_vertex>', 'vec3 transformed, turn_; step_(transformed, turn_);'); }; m.customProgramCacheKey = () => 'crowd-depth'; return m; }
 
   function kind(d, bin, atlas, room, head) {
-    const lods = d.lods.map((l) => {
-      const n = l.points, rows = Math.ceil((n * head.frames) / 2048), texels = new Int16Array(2048 * rows * 4); texels.set(new Int16Array(bin, l.path, n * head.frames * 4));
-      const walk = new T.DataTexture(texels, 2048, rows, T.RGBAIntegerFormat, T.ShortType); walk.internalFormat = 'RGBA16I'; walk.minFilter = walk.magFilter = T.NearestFilter; walk.needsUpdate = true;
+    const lods = d.lods.map((l, step) => {
+      const n = l.points, walk = once(`${d.id}/${step}`, () => {
+        const rows = Math.ceil((n * head.frames) / 2048), texels = new Int16Array(2048 * rows * 4); texels.set(new Int16Array(bin, l.path, n * head.frames * 4));
+        const t = new T.DataTexture(texels, 2048, rows, T.RGBAIntegerFormat, T.ShortType); t.internalFormat = 'RGBA16I'; t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t;
+      }), texels = walk.image.data;
       const g = new T.BufferGeometry(), p = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = texels[i * 4 + k] * head.scale + (k === 1 ? head.lift : 0);
       g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(bin, l.uv, n * 2), 2)); g.setAttribute('part', new T.BufferAttribute(new Uint8Array(bin, l.part, n), 1)); g.setAttribute('shade', new T.BufferAttribute(new Uint8Array(bin, l.shade, n), 1, true)); g.setIndex(new T.BufferAttribute(new Uint16Array(bin, l.index, l.triangles * 3), 1));
       const own = {}; for (const [k, w] of [['phase', 1], ['cSkin', 3], ['cTunic', 3], ['cShawl', 3], ['cSash', 3]]) { own[k] = new T.InstancedBufferAttribute(new Float32Array(room * w), w).setUsage(T.DynamicDrawUsage); g.setAttribute(k, own[k]); }
@@ -72,7 +77,7 @@ export function createCrowd({ base, city, cubit = 0.445 }) {
 
   // ---- ways: every way is a loop, out on one side and back on the other ----
   function ways(list) {
-    return list.map(({ points, half, kind: type }) => { const s = [0]; for (let i = 1; i < points.length; i++) s.push(s[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])); return { points, s, half, type, long: s.at(-1) }; });
+    return list.map(({ points, half, kind: type, share }) => { const s = [0]; for (let i = 1; i < points.length; i++) s.push(s[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])); return { points, s, half, type, share, long: s.at(-1), round: Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 1 }; });
   }
   function place(w, u, v, out) { // u along, v across
     u = Math.min(w.long, Math.max(0, u)); let i = out.i ?? 0; while (i < w.s.length - 2 && w.s[i + 1] < u) i++; while (i > 0 && w.s[i] > u) i--; out.i = i;
@@ -81,17 +86,19 @@ export function createCrowd({ base, city, cubit = 0.445 }) {
 
   async function load(count) {
     const head = await fetch(`${base}assets/crowd/index.json`).then((r) => (r.ok ? r.json() : null)); if (!head || !(await city.load())) return null;
-    const small = count < 150, skins = {}, skin = (n) => (skins[n] ??= new T.TextureLoader().loadAsync(`${base}assets/crowd/${n}.jpg`).then((t) => { t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; })); // walking and standing animals share a picture
-    const people = head.people.filter((d) => !small || !d.extra), data = await Promise.all(people.map(async (d) => [d, ...(await Promise.all([fetch(`${base}assets/crowd/${d.id}.bin`).then((r) => r.arrayBuffer()), skin(d.skin ?? d.id)]))])); // small screens leave out the extra faces
+    const small = count < 150, skin = (n) => once(n, () => new T.TextureLoader().loadAsync(`${base}assets/crowd/${n}.jpg`).then((t) => { t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; })); // walking and standing animals share a picture
+    const people = head.people.filter((d) => !small || !d.extra), data = await Promise.all(people.map(async (d) => [d, ...(await Promise.all([once(`${d.id}.bin`, () => fetch(`${base}assets/crowd/${d.id}.bin`).then((r) => r.arrayBuffer())), skin(d.skin ?? d.id)]))])); // small screens leave out the extra faces
     for (const [d, b, t] of data) kinds.push(kind(d, b, t, d.animal ? 60 : count + city.info.posts.length + 12, head));
     const W = ways(city.info.paths), street = W.filter((w) => w.type === 'street'), rest = W.filter((w) => w.type !== 'street'), all = rest.reduce((a, w) => a + w.long * (w.type === 'lane' ? 1.4 : 0.7), 0), bag = people.flatMap((d, i) => d.stands || d.animal ? [] : Array({ boy: 1, elder: 1, man1: 2, man2: 2, woman1: 2, woman2: 2, girl: 1, small: 1 }[d.id] ?? 2).fill(i));
+    const shares = W.reduce((a, w) => a + (w.share ?? 0), 0);
     for (let n = 0; n < count; n++) {
-      let way = street[0]; if (n % 100 >= 62) { let r = rnd() * all; way = rest.find((w) => (r -= w.long * (w.type === 'lane' ? 1.4 : 0.7)) <= 0) ?? rest[0]; }
+      let way = street[0]; if (shares) { let r = rnd() * shares; way = W.find((w) => (r -= w.share ?? 0) <= 0) ?? way; } else if (n % 100 >= 62) { let r = rnd() * all; way = rest.find((w) => (r -= w.long * (w.type === 'lane' ? 1.4 : 0.7)) <= 0) ?? rest[0]; }
       const k = bag[Math.floor(rnd() * bag.length)], d = kinds[k], child = d.height < 1.45, size = (child ? 0.86 + rnd() * 0.2 : 0.95 + rnd() * 0.09), dark = 0.78 + rnd() * 0.34;
       folk.push({ k, way, size, dir: rnd() < 0.5 ? 1 : -1, u: rnd() * way.long, side: 0.45 + rnd() * (way.half - 0.45), v: 0, phase: rnd(), pace: 0.86 + rnd() * 0.26, go: 1, x: 0, z: 0, y: 0, yaw: 0, at: {}, turn: 0, cSkin: [dark, dark * 1.02, dark * 1.07], cTunic: dye(WOOL), cShawl: dye(PALE), cSash: pick(SASH) });
     }
     for (const f of folk) { const id = kinds[f.k].id, w = rnd(); if (/woman/.test(id)) f.load = w < 0.3 ? 'jar' : w < 0.48 ? 'basket' : null; else if (/man/.test(id) && w < 0.1) f.load = 'basket'; }
-    herds(street[0], small);
+    if (city.info.dry) for (const f of folk) if (f.load === 'basket') f.load = 'jar'; // no harvest in the wilderness
+    herds(shares ? street : [street[0]], small);
     for (const [k, g] of Object.entries(burdens())) {
       const m = new T.MeshStandardMaterial({ name: k, vertexColors: true, roughness: 0.96, side: T.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, city.light); s.vertexShader = `varying vec3 vWorld;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;'); s.fragmentShader = `varying vec3 vWorld; ${LAMPLIGHT}${s.fragmentShader}`.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * lampGlow(vWorld, inverseTransformDirection(normal, viewMatrix));').replace('#include <lights_fragment_end>', SOFTEN); };
       m.customProgramCacheKey = () => 'burden'; const mesh = new T.InstancedMesh(g, m, folk.filter((f) => (k === 'rope' ? f.rope : f.load === k)).length || 1); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); loads[k] = mesh;
@@ -109,14 +116,14 @@ export function createCrowd({ base, city, cubit = 0.445 }) {
 
   const beast = (k) => { const id = kinds[k].id, tone = /goat/.test(id) ? 0.7 + rnd() * 1.1 : /donkey/.test(id) ? 0.5 + rnd() * 0.75 : 0.8 + rnd() * 0.25, warm = rnd() * 0.16; return { k, beast: true, r: /donkey/.test(id) ? 1.5 : 0.85, size: 0.93 + rnd() * 0.13, phase: rnd(), cSkin: [tone * (1 + warm), tone, tone * (1 - warm)], cTunic: [1, 1, 1], cShawl: dye(PALE), cSash: [1, 1, 1] }; };
 
-  /** Donkeys on a halter behind whoever leads them, and flocks behind a shepherd. They stay on the street, away from the court. */
-  function herds(way, small) {
+  /** Donkeys on a halter behind whoever leads them, and flocks behind a shepherd. They stay on the great ways, away from the court. */
+  function herds(ways_, small) {
     const of = (id) => kinds.findIndex((q) => q.id === id), donkey = of('donkey'), flock = [of('sheep'), of('sheep'), of('goat')]; if (donkey < 0) return; const men = kinds.flatMap((q, i) => (!q.stands && !q.animal && /^(man|elder|boy)/.test(q.id) ? [i] : [])), n = small ? 4 : 10;
     for (let i = 0; i < n; i++) {
-      const sheep = i % 3 === 2, k = pick(men), dark = 0.78 + rnd() * 0.34, lead = { k, way, size: 0.96 + rnd() * 0.07, dir: i % 2 ? 1 : -1, u: 40 + ((way.long - 60) * (i + rnd() * 0.6)) / n, lo: 34, side: sheep ? 1.9 : 1.2 + rnd() * 1.3, v: 0, phase: rnd(), pace: sheep ? 0.72 : 0.82, go: 1, x: 0, z: 0, y: 0, yaw: 0, at: {}, herd: [], cSkin: [dark, dark * 1.02, dark * 1.07], cTunic: dye(WOOL), cShawl: dye(PALE), cSash: pick(SASH) }; folk.push(lead);
+      const way = ways_[i % ways_.length], sheep = i % 3 === 2, k = pick(men), dark = 0.78 + rnd() * 0.34, lead = { k, way, size: 0.96 + rnd() * 0.07, dir: i % 2 ? 1 : -1, u: 40 + ((way.long - 60) * (i + rnd() * 0.6)) / n, lo: way.round ? 0.4 : 34, side: sheep ? 1.9 : 1.2 + rnd() * 1.3, v: 0, phase: rnd(), pace: sheep ? 0.72 : 0.82, go: 1, x: 0, z: 0, y: 0, yaw: 0, at: {}, herd: [], cSkin: [dark, dark * 1.02, dark * 1.07], cTunic: dye(WOOL), cShawl: dye(PALE), cSash: pick(SASH) }; folk.push(lead);
       const add = (kind, gap, off, more) => { const f = { ...beast(kind), lead, gap, off, x: 0, z: 0, y: 0, yaw: 0, ...more }; lead.herd.push(f); folk.push(f); };
       if (sheep) for (let j = 0, m = small ? 4 : 5 + Math.floor(rnd() * 4); j < m; j++) add(pick(flock), 3.4 + Math.floor(j / 2) * 3.1 + rnd() * 0.8, (j % 2 ? 0.85 : -0.85) + (rnd() - 0.5) * 0.5);
-      else { add(donkey, 5.2, 0.35, { rope: true, load: rnd() < 0.6 ? 'packs' : 'wood' }); if (rnd() < 0.3 && !small) add(donkey, 10.6, 0.2, { load: 'packs' }); }
+      else { add(donkey, 5.2, 0.35, { rope: true, load: rnd() < 0.6 && !city.info.dry ? 'packs' : 'wood' }); if (rnd() < 0.3 && !small) add(donkey, 10.6, 0.2, { load: city.info.dry ? 'wood' : 'packs' }); }
     }
   }
   /** The ground a leader has covered, laid out afresh behind a new place. */
