@@ -186,6 +186,20 @@
    "assets/ppl_bezalel.json"
   ]
  },
+ "assets/ppl_huram.blend": {
+  "bytes": 88430295,
+  "sha256": "224311a131bbc7805038fda14eb49b48e65e7cc8ad3380ae844841d9209b8fd8",
+  "parts": [
+   "assets/ppl_huram.blend"
+  ]
+ },
+ "assets/ppl_huram.json": {
+  "bytes": 116,
+  "sha256": "57a87012d45085266aba1bcebd2f2ff5dd84519327576d0409ff1e9b27638466",
+  "parts": [
+   "assets/ppl_huram.json"
+  ]
+ },
  "assets/ppl_ithamar.blend": {
   "bytes": 105624920,
   "sha256": "74c2b6ac229e23f44bd1d731001aae5e20a82c79830aebdf305325b2769199de",
