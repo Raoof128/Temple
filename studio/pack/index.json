@@ -215,6 +215,21 @@
    "assets/ppl_ithamar.json"
   ]
  },
+ "assets/ppl_lamps.blend": {
+  "bytes": 94412008,
+  "sha256": "007a9524e6f6a15ad29023d211db387b9661b5d4b2b05f9e12f3b1cbc70a6835",
+  "parts": [
+   "assets/ppl_lamps.blend.part01",
+   "assets/ppl_lamps.blend.part02"
+  ]
+ },
+ "assets/ppl_lamps.json": {
+  "bytes": 116,
+  "sha256": "6c3d857c38b9a6226b709523a4c9686f53bd8ee306db04f44b9e80ebe51a660c",
+  "parts": [
+   "assets/ppl_lamps.json"
+  ]
+ },
  "assets/ppl_mirror.blend": {
   "bytes": 79479953,
   "sha256": "6d16b08e1a35d18d3fa68b2f31d8bb79fea92865bd805c9fc7ac48895d89d97f",
