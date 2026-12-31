@@ -258,6 +258,21 @@
    "assets/ppl_porter.json"
   ]
  },
+ "assets/ppl_solomon.blend": {
+  "bytes": 130094839,
+  "sha256": "2c59266d0311f6130a6a0f0b259c47b137070872035e1fba6e15487844b9f769",
+  "parts": [
+   "assets/ppl_solomon.blend.part01",
+   "assets/ppl_solomon.blend.part02"
+  ]
+ },
+ "assets/ppl_solomon.json": {
+  "bytes": 118,
+  "sha256": "b00eac759dad28edb972b4a5eb4e6baf7734605574215ce4492033b1f50324b2",
+  "parts": [
+   "assets/ppl_solomon.json"
+  ]
+ },
  "assets/ppl_trumpeter.blend": {
   "bytes": 99721407,
   "sha256": "fee3f5b6e593f0109d6d98382af72b65746ed33227121ed89bc5272c8f58250d",
