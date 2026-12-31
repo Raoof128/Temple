@@ -1,0 +1,14 @@
+{
+ "name": "standards",
+ "replaces": [
+  [
+   "tab.standards",
+   "pole"
+  ],
+  [
+   "tab.standards",
+   "banner"
+  ]
+ ],
+ "notes": "The twelve standards: plain dyed cloth with undyed woven bands, blown by the wind. Scripture gives no colours and no emblems (Numbers 2:2 only names them)."
+}

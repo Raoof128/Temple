@@ -248,7 +248,8 @@ def main():
     dye = dict(purple=(.125, .030, .070), scarlet=(.30, .045, .030), blue=(.045, .075, .175), tachash=(.16, .18, .19))
     for k, c in dye.items(): mats[k] = C.fabric("camp_" + k, MAPS("linen"), (1.22, 1.22), lib=k, mono=(tuple(v * .55 for v in c), tuple(v * 1.35 for v in c), .45, .85), translucent=.28, sheen=.12, patchy=.22, detail=[(4, .1, .03)])
     if "standards" in sys.argv:
-        objs, webs = banners(mats), []; core.save_asset("standards", objs, [("tab.standards", "pole"), ("tab.standards", "banner")], "The twelve standards: plain dyed cloth with undyed woven bands, blown by the wind. Scripture gives no colours and no emblems (Numbers 2:2 only names them)."); return
+        objs, webs = banners(mats), []; [i.unpack(method="REMOVE") for i in bpy.data.images if i.packed_file and "/work/textures/" in i.filepath]  # the linen pictures travel once, in textures/woven_linen
+        core.save_asset("standards", objs, [("tab.standards", "pole"), ("tab.standards", "banner")], "The twelve standards: plain dyed cloth with undyed woven bands, blown by the wind. Scripture gives no colours and no emblems (Numbers 2:2 only names them)."); return
     kinds = range(6) if not test else [int(a) for a in sys.argv[2:]] or range(6); T_ = {k: tent(k, mats, 60 + k * 13) for k in kinds}; G_ = {k: goods(k, mats, 200 + k) for k in range(5)}
     if test:
         for j, k in enumerate(kinds):

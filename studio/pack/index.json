@@ -376,6 +376,20 @@
    "assets/sea.json"
   ]
  },
+ "assets/standards.blend": {
+  "bytes": 9106804,
+  "sha256": "912e872eef4e88f314e32a0029c8ca7723c1e237f55bf1df239a9d182696e8f5",
+  "parts": [
+   "assets/standards.blend"
+  ]
+ },
+ "assets/standards.json": {
+  "bytes": 291,
+  "sha256": "2071e94ba3b8fae3706efd6c71d3875fca05181f73dac90b4ed18d52d39d9e63",
+  "parts": [
+   "assets/standards.json"
+  ]
+ },
  "assets/stands.blend": {
   "bytes": 45979874,
   "sha256": "a5fb6589382db0cbe3587f0b7b58044b1e726c5a2a39265cd3f0b26bea65fd2e",
