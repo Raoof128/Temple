@@ -16,7 +16,7 @@ ap.add_argument("--time", default="day"); ap.add_argument("--out", default=str(c
 ap.add_argument("--raw", action="store_true", help="store raw light, to be cleaned by develop.py, which needs less memory")
 ap.add_argument("--strip", type=int, help="with --raw: only this strip, so that each can have a process of its own")
 ap.add_argument("--seam", action="store_true", help="only a narrow strip across the join behind the viewer; develop.py lays it over the finished picture")
-ap.add_argument("--outlook", action="store_true", help="with --box, for a room whose door stands open: what is seen outside, without the inner rooms. Needs a --scene of its own"); ap.add_argument("--box", help="with --raw: only this part, as name:left,top,right,bottom in pixels, to lay over a finished picture (develop.py --patch <view>-<name>~box) when one small thing has changed")
+ap.add_argument("--outlook", action="store_true", help="with --box, for a room whose door stands open: what is seen outside, without the inner rooms. Needs a --scene of its own"); ap.add_argument("--box", help="with --raw: only this part, as name:left,top,right,bottom in pixels (left below 0 for a part that crosses the join behind the viewer), to lay over a finished picture (develop.py --patch <view>-<name>~box) when one small thing has changed")
 ap.add_argument("--lod", type=int, default=0, help="with --lean: thin outdoor parts as if the picture were this wide")
 ap.add_argument("--lean", action="store_true", help="leave out the parts that cannot be seen from these stations, thin out what is far away, and load textures in tiles, to save memory")
 ap.add_argument("--pose", help="with --only-poses: this pose only. A second render in the same process needs about 2 GB more. `idle` gives a piece to lay over a finished panorama (develop.py --patch)")
@@ -225,8 +225,9 @@ def shoot(sky, name, place, w, h, exposure=0):
         r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (w // 2 - e + .01) / w, (w // 2 + e + .01) / w, 0, 1
         core.render(out / f"{name}{TAG}.seam.png", w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=True); r.use_border = r.use_crop_to_border = False; return
     if a.box:
-        n, q = a.box.split(":"); x0, y0, x1, y1 = map(int, q.split(",")); f = out / f"{name}{TAG}-{n}~box.png"; r.use_border = r.use_crop_to_border = True
-        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + .01) / w, (x1 + .01) / w, (h - y1 + .01) / h, (h - y0 + .01) / h; f.with_suffix(".json").write_text(json.dumps([x0, h - y1, x1, h - y0]))
+        n, q = a.box.split(":"); x0, y0, x1, y1 = map(int, q.split(",")); f = out / f"{name}{TAG}-{n}~box.png"; r.use_border = r.use_crop_to_border = True; f.with_suffix(".json").write_text(json.dumps([x0, h - y1, x1, h - y0]))
+        if x0 < 0: c = bpy.context.scene.camera; c.rotation_mode = "XYZ"; c.rotation_euler.z += math.pi; x0 += w // 2; x1 += w // 2  # it crosses the join behind the viewer: turn the camera right round
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (x0 + .01) / w, (x1 + .01) / w, (h - y1 + .01) / h, (h - y0 + .01) / h
         core.render(f, w, h, a.spp, a.noise, guiding=place == "inside" and not a.no_guiding, raw=True); r.use_border = r.use_crop_to_border = False; return
     for i, (x0, x1) in enumerate(cuts):
         if a.strip not in (None, i): continue
