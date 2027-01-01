@@ -61,14 +61,16 @@ def seam(path, keep=False):
     if not keep: [q.unlink() for q in (f, f.with_suffix(".view.json"))]
 
 
-def patch(path, edge=24):
-    """Lay one person over the finished panorama again, when only the person changed. The piece fades out over `edge` pixels, inside the margin around the person."""
+def patch(path, door=False, edge=24):
+    """Lay one person over the finished panorama again, when only the person changed. The piece fades out over `edge` pixels, inside the margin around the person.
+    `door`: the view out of a doorway. It ends sharply at the sides, and gold that stands in front of it there (door leaves and their carvings) stays."""
     import numpy as np
     from PIL import Image
     path = pathlib.Path(path); st, who = path.name.split("~")[0].rsplit("-", 1); o = path.with_name(st + ".png"); a = np.asarray(Image.open(o).convert("RGB"), np.float32).copy(); b = np.asarray(Image.open(path.with_name(path.name + ".png")).convert("RGB"), np.float32)
     H, W = a.shape[:2]; h, w = b.shape[:2]; x, y0, x1, y1 = json.loads(path.with_name(path.name + ".json").read_text()); y = H - y1; assert (x1 - x, y1 - y0) == (w, h), "the piece was rendered at another size"
     turn = W // 2 if x < 0 else 0; a = np.roll(a, turn, 1); x += turn  # a piece across the join behind the viewer
     ramp = lambda n: np.clip((np.minimum(np.arange(n), np.arange(n)[::-1]) + .5) / edge, 0, 1); k = np.minimum(ramp(h)[:, None], ramp(w)[None])[..., None]; k = k * k * (3 - 2 * k); part = a[y:y + h, x:x + w]
+    if door: v = ramp(h)[:, None, None]; v = v * v * (3 - 2 * v); gold = np.clip((part[..., :1] - part[..., 2:] - 14) / 26, 0, 1); gold[:, 16:-16] = 0; k = np.repeat(v, w, 1) * (1 - gold)
     print(f"[develop] {who} laid over {o.name}, rim differs by {np.abs(part - b)[(k < .5)[..., 0]].mean():.1f} of 255", flush=True); a[y:y + h, x:x + w] = part * (1 - k) + b * k; a = np.roll(a, -turn, 1); Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)).save(o)
 
 
@@ -88,4 +90,4 @@ def clean(path, out, w, h):
 
 if __name__ == "__main__":
     if "--clean" in sys.argv: f = pathlib.Path(sys.argv[-1]); clean(f, f.with_suffix(".part.png"), *size(f)); f.with_suffix(".part.png").replace(f.with_suffix(".clean.png")); sys.exit()
-    for p in [x for x in sys.argv[1:] if not x.startswith("--")]: patch(p) if "--patch" in sys.argv else (seam if "--seam" in sys.argv else develop)(p, "--keep" in sys.argv)
+    for p in [x for x in sys.argv[1:] if not x.startswith("--")]: patch(p, "--door" in sys.argv) if "--patch" in sys.argv else (seam if "--seam" in sys.argv else develop)(p, "--keep" in sys.argv)
