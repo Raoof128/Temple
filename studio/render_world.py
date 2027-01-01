@@ -16,7 +16,7 @@ ap.add_argument("--time", default="day"); ap.add_argument("--out", default=str(c
 ap.add_argument("--raw", action="store_true", help="store raw light, to be cleaned by develop.py, which needs less memory")
 ap.add_argument("--strip", type=int, help="with --raw: only this strip, so that each can have a process of its own")
 ap.add_argument("--seam", action="store_true", help="only a narrow strip across the join behind the viewer; develop.py lays it over the finished picture")
-ap.add_argument("--box", help="with --raw: only this part, as name:left,top,right,bottom in pixels, to lay over a finished picture (develop.py --patch <view>-<name>~box) when one small thing has changed")
+ap.add_argument("--outlook", action="store_true", help="with --box, for a room whose door stands open: what is seen outside, without the inner rooms. Needs a --scene of its own"); ap.add_argument("--box", help="with --raw: only this part, as name:left,top,right,bottom in pixels, to lay over a finished picture (develop.py --patch <view>-<name>~box) when one small thing has changed")
 ap.add_argument("--lod", type=int, default=0, help="with --lean: thin outdoor parts as if the picture were this wide")
 ap.add_argument("--lean", action="store_true", help="leave out the parts that cannot be seen from these stations, thin out what is far away, and load textures in tiles, to save memory")
 ap.add_argument("--pose", help="with --only-poses: this pose only. A second render in the same process needs about 2 GB more. `idle` gives a piece to lay over a finished panorama (develop.py --patch)")
@@ -42,6 +42,9 @@ WHITE = {"t-door": (4600, -15), "s-porch": (4600, -15),  # by the door daylight 
          **dict.fromkeys(("s-hall", "s-mid", "s-inner"), (3600, -50)), "s-debir": (3200, -58)}  # floor, walls and ceiling of gold: light turns redder at each bounce. Measured in s-hall with LAMP_TEMPLE: hue 37 (pure gold 38, copper 17)
 CITY = {"s-air", "s-open"}  # the views from above, which look over the wall of the court into the city (build_city_asset.py)
 STREET = CITY | {"s-gate", "s-sea", "s-steps", "s-stands"}  # the court, whose gate stands open to the street
+# Rooms of the Temple whose doors stand open. The room and all that is seen outside do not fit in 8 GB together, so the room is rendered
+# first and then, with --outlook and --box, the opening alone, with the court, the land and the city but without the inner rooms.
+OUTLOOK = {"s-porch", "s-hall", "s-mid", "s-inner"}
 THIN = {"s-open": .3, "t-open": .5}  # the buildings open from above, inside and out: with 8 GB of memory they only fit with fewer points for each pixel
 CENSER = {"t-most": (1.0, (.9, -.5, -1.3)), "s-debir": (12.0, (3.5, 1.5, 7.0))}  # strength and place, measured from the camera. In the Temple it hangs high: held low, the Ark mirrored it as a white patch
 # The lamp keeper faces the doors, so only cool daylight falls on his front, and a camera balanced for lamps in a room of gold turned
@@ -81,9 +84,10 @@ def mend():
 
 def assemble(removed, stations=()):
     core.reset(); r = bpy.context.scene.render; r.use_texture_cache = r.use_auto_generate_texture_cache = a.lean  # loads only the tiles and sizes the picture needs
-    place = {s["place"] for s in S if s["id"] in stations} or {"inside"}; indoors = a.lean and place == {"inside"}; outdoors = a.lean and place == {"outside"} and not removed; unseen = set()
+    place = {s["place"] for s in S if s["id"] in stations} or {"inside"}; place = {"outside"} if a.outlook else place; indoors = a.lean and place == {"inside"}; outdoors = a.lean and place == {"outside"} and not removed; unseen = set()
     if indoors: unseen = OUTDOOR[prefix] | (VEILED[prefix][1] if stations and set(stations) <= VEILED[prefix][0] else set())
     elif outdoors: unseen = INDOOR[prefix]
+    if a.outlook: unseen = INDOOR[prefix] | {"cherubim_debir", "ppl_lamps"}
     mats, sky = optional("materials"), optional("sky")
     get = mats.get if mats else core.plain_material
     skip, names, hidden = set(), [], []
@@ -106,14 +110,14 @@ def assemble(removed, stations=()):
             if other or 0 < layers.get(k, o.get("layer", 0)) <= removed:
                 o.hide_render = True
                 if a.lean: bpy.data.objects.remove(o)
-    if prefix == "tmp." and stations and set(stations) <= STREET and not a.no_assets and (core.ASSETS / "city.blend").exists(): names.append("city"); core.load_asset("city", material=get)
+    if prefix == "tmp." and stations and set(stations) <= STREET | (OUTLOOK if a.outlook else set()) and not a.no_assets and (core.ASSETS / "city.blend").exists(): names.append("city"); core.load_asset("city", material=get)
     if not any(n.startswith("env_") for n in names):  # stand-in ground until the landscape is built
         bpy.ops.mesh.primitive_plane_add(size=900, location=(0, 0, -0.01 if prefix == "tab." else -0.3)); bpy.context.object.data.materials.append(get("sand"))
         for l in bpy.context.object.data.uv_layers[0].data: l.uv *= 900
     mem("parts")
     for c in CAST:
         n = "ppl_" + c["id"][4:]
-        if a.no_assets or not (core.ASSETS / f"{n}.blend").exists(): continue
+        if a.no_assets or n in unseen or not (core.ASSETS / f"{n}.blend").exists(): continue
         names.append(n); col = core.load_asset(n, material=get)
         if a.lean and stations:  # one person at a time, so that nine full ones are never held together
             here = c["station"] in stations and not a.no_poses
@@ -129,10 +133,13 @@ def assemble(removed, stations=()):
     full = set(stations) == {"s-debir"}  # four gold figures in one room do not fit in 8 GB either, but here nothing goes below what a 4096 pixel picture shows
     if a.lean and (place == {"outside"} or full):
         import slim_asset
-        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096) if full else a.lod or a.w, least=3000 if set(stations) <= CITY else 20000, density=min([THIN.get(i, 1.) for i in stations])); bpy.data.orphans_purge(do_recursive=True)
+        slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096) if full else a.lod or a.w, least=3000 if set(stations) <= CITY else 20000, density=min([THIN.get(i, .5 if a.outlook else 1.) for i in stations])); bpy.data.orphans_purge(do_recursive=True)
     elif a.lean:  # rooms keep every carving; the people outside the door need only the points that can be seen
         import slim_asset
         slim_asset.by_distance([(s["position"][0], -s["position"][2], s["position"][1]) for s in S if s["id"] in stations], max(a.w, 4096), least=2000, only=("priest_", "ppl.")); bpy.data.orphans_purge(do_recursive=True)
+    if a.outlook:  # fine dust on the paving is too small to see from a room
+        for o in [o for o in bpy.data.objects if o.name.split(".")[0] == "court_dust"]: bpy.data.objects.remove(o)
+        bpy.data.orphans_purge(do_recursive=True)
     if "city" in names: optional("build_city_asset").settle()  # after the thinning, which may bring a stored copy of the whole hill
     print("[assets]", names, "left out:", hidden)
     mem("thinned")

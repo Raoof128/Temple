@@ -23,3 +23,7 @@
 - A strip takes two to two and a half minutes on the M2 and 6.7 GB. There are six for each picture.
 - `develop.py` cleans every strip in a process of its own. In one process it went past 7 GB. If joining fails, the finished strips are kept.
 - `publish_panos.py` writes three sizes: `-large` (8192), the usual one (4096) and `-small` (1536). `large.json` lists the large ones. Phones and small computers stay with 4096.
+
+## Rooms with an open door
+
+The porch, the great hall, the lampstands and the inner doors look out through open doors. Until 2027-01-01 every `inside` view left out all that stands outdoors, so the porch looked over a court without the altar and the Sea. Room and outlook together pass 8 GB. So the room is rendered as usual, and then `studio/tools/outlook.sh` renders the opening alone with `--outlook` and lays it over. Put the edge of a box on a wall or a door post, where both passes show the same thing. A box may end at the edge of the picture: `develop.py` does not fade it there, and `seam` closes the join.

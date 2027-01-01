@@ -67,7 +67,8 @@ def patch(path, edge=24):
     from PIL import Image
     path = pathlib.Path(path); st, who = path.name.split("~")[0].rsplit("-", 1); o = path.with_name(st + ".png"); a = np.asarray(Image.open(o).convert("RGB"), np.float32).copy(); b = np.asarray(Image.open(path.with_name(path.name + ".png")).convert("RGB"), np.float32)
     H, W = a.shape[:2]; h, w = b.shape[:2]; x, y0, x1, y1 = json.loads(path.with_name(path.name + ".json").read_text()); y = H - y1; assert (x1 - x, y1 - y0) == (w, h), "the piece was rendered at another size"
-    ramp = lambda n: np.clip((np.minimum(np.arange(n), np.arange(n)[::-1]) + .5) / edge, 0, 1); k = np.minimum(ramp(h)[:, None], ramp(w)[None])[..., None]; k = k * k * (3 - 2 * k); part = a[y:y + h, x:x + w]
+    far = lambda n, lo, hi: np.minimum(np.arange(n) + (1e6 if lo else 0), np.arange(n)[::-1] + (1e6 if hi else 0))  # no fading where the piece ends with the picture, which goes on at the other side
+    ramp = lambda n, lo=False, hi=False: np.clip((far(n, lo, hi) + .5) / edge, 0, 1); k = np.minimum(ramp(h)[:, None], ramp(w, x == 0, x1 == W)[None])[..., None]; k = k * k * (3 - 2 * k); part = a[y:y + h, x:x + w]
     print(f"[develop] {who} laid over {o.name}, rim differs by {np.abs(part - b)[(k < .5)[..., 0]].mean():.1f} of 255", flush=True); a[y:y + h, x:x + w] = part * (1 - k) + b * k; Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8)).save(o)
 
 
