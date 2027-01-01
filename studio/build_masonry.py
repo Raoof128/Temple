@@ -302,7 +302,7 @@ def lay_all(Y, mats, cedar, bronze, bronze_dark):
             for i in range(11): Y.one(("tmp.windows", "lattice"), slat((s * 11.4 + .028 * s, -zc - .65, P + 18.4 + i * .42 - .035), 1.3, "y", s), cedar)
     # gate leaves: bronze plate nailed in bands over timber
     for s, ry in ((-1, 1.9 - math.pi), (1, -1.9)): leaf(Y, s, ry, bronze, bronze_dark)
-    corner_stones(Y, mats)
+    corner_stones(Y, mats); threshold(Y, mats)
 
 
 def corner_stones(Y, mats):
@@ -314,6 +314,20 @@ def corner_stones(Y, mats):
         for i in range(0, len(z) - 1, 2): lay(key, (a1 - t, p, z[i]), (a1, q, z[i + 1]))
         if t > 3.3:  # hollow between two leaves: a cap that closes it, a hair below the stones around it and above the hearts
             for x0, x1 in ((a0, a0 + t), (a1 - t, a1)): lay(key, (x0 + .18, p + .18, z[-1] - .5), (x1 - .18, q - .18, z[-1] - .015))
+
+
+def threshold(Y, mats):
+    """The paving of the porch stopped inside the doorway of the great hall, which is six cubits deep. Run each of its strips on to the
+    gold floor. In `late` and with dice of its own, as in `corner_stones`, so that every other stone stays where it is."""
+    key = ("tmp.podium", "platform"); g = np.random.default_rng(71); ends = {}
+    for c, size, fin, _ in Y.items[key]:
+        if fin == "slab" and abs(c[0]) - size[1] / 2 < 2.5 and -9 < c[1] < 0: k = (round(float(c[0]), 4), float(size[1])); ends[k] = max(ends.get(k, -9), float(c[1] + size[0] / 2))
+    assert ends, "no paving before the door"
+    for n, ((x, w), y) in enumerate(sorted(ends.items())):
+        cut = [y, -.012] if y > -2.6 else [y, y * g.uniform(.42, .6), -.012]
+        for j, (u, v) in enumerate(zip(cut[:-1], cut[1:])):
+            Y.late.setdefault(key, []).append((placed(block_mesh((v - u - JOINT, w - JOINT, .32), 7100 + n * 4 + j, "slab", res=.10), (x, (u + v) / 2, 3 - .17 - g.uniform(0, .010)), (0, 0, math.pi / 2)), mats["slabu"]))
+    print("threshold", {round(k[0], 2): round(v, 2) for k, v in ends.items()})
 
 
 def slat(p, L, axis, s):
