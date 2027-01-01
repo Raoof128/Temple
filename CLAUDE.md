@@ -50,4 +50,4 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 
 ## What to do next
 
-The full list is in `docs/HANDOVER.md`. In short: render the remaining viewpoints at 8192 pixels, and play both chapters by hand.
+The full list is in `docs/HANDOVER.md`. In short: render the Holy of Holies (`s-debir`) at 8192 pixels, then the dusk and night views that lack the city, and play both chapters by hand.

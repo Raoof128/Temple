@@ -1,6 +1,6 @@
 # Handover
 
-Written 30 December 2026, when the project moved to another computer. Brought up to date on 31 December, after the first night of work on a MacBook Air M2 with 8 GB. Read this first, then `AGENT.md`, then the note for the part you work on.
+Written 30 December 2026, when the project moved to another computer. Brought up to date on 1 January 2027, after two nights of work on a MacBook Air M2 with 8 GB. Read this first, then `AGENT.md`, then the note for the part you work on.
 
 ## Start
 
@@ -51,14 +51,18 @@ TEMPLE_GPU=METAL python studio/speed_test.py
 | The nine people of the game | All nine saved, in the browser model and in the viewpoints where they stand, each in three poses | `studio/notes/people.md` |
 | The living city | A street with houses, stalls, a walking crowd of fourteen different bodies, donkeys, sheep and goats, by day, dusk and night, in the browser model only. Not tried on a real phone | `studio/notes/city.md` |
 | The living camp | All 433 tents with ways, hearths, standards, a walking crowd and flocks, in the browser model only. Not tried on a real phone | `studio/notes/camp.md` |
-| Photoreal viewpoints | All 20 rendered by day at 4096 x 2048 or larger, looked at and in the page. The 14 that show people were rendered again with the finished ones. The 15 that see the sky also have dusk and night, with people in their resting pose only; the five closed rooms look the same at any hour | below |
+| Photoreal viewpoints | All 20 rendered by day, looked at and in the page: 19 at 8192 x 4096, and `s-debir` (the Holy of Holies) still at 4096 x 2048. The 14 that show people were rendered again with the finished ones. The 15 that see the sky also have dusk and night, with people in their resting pose only; the five closed rooms look the same at any hour | below |
 
 The published viewpoints are in `public/photo`. The first full test is `studio/notes/renders/temple_first_test.png`.
 
 ## Next steps, in order
 
 1. Most items have been looked at in the browser model (2026-12-31), at one angle each. Not yet: the inner coverings and boards with the layers peeled back, the upper rooms, and the plain figures.
-2. Render the other viewpoints at 8192 x 4096 too, then dusk and night of the Temple's court, which do not show the city yet. `public/photo/large.json` lists the ones that are done. Render `s-air` and `s-open` again: their bushes are from before the leaf masks. See `studio/notes/city-from-above.md` for the settings.
+2. Render what is left of the viewpoints. `public/photo/large.json` lists the large ones that are done, and `studio/notes/city-from-above.md` has the settings.
+   - `s-debir` by day at 8192 x 4096, the last of the 20. It was stopped after the first of six strips. On the computer that began it this command goes on from there, elsewhere it starts from the beginning (about 90 minutes): `GB=7.9 WIDTHS="8192 4096" SPP=32 NOISE=.02 POSES=none studio/tools/render_all.sh studio/work/pano_day2 temple:s-debir`. Look at it, then `python studio/publish_panos.py studio/work/pano_day2 s-debir`. It has no door to the court, so it needs no `outlook.sh`.
+   - Dusk and night of `s-gate`, `s-steps`, `s-sea` and `s-stands`, which do not show the city yet.
+   - Dusk and night of `s-porch`, which lack the altar, the Sea and the city. `outlook.sh` renders day only and needs a setting for the time first.
+   - `s-air` and `s-open` again at all three times: their bushes are from before the leaf masks. Dusk and night of the Tabernacle still have flat flags and dark bushes.
 3. Play both chapters by hand, on a computer and on a phone.
 4. Ask someone who did not build it for a hard review of the look.
 
