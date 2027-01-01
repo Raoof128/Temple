@@ -2,8 +2,9 @@
 
 ## 2027-01-01
 
-- Raouf: Raouf: The view among the lampstands is rendered at 8192 x 4096, with the lamp keeper in his three poses and the altar outside the open door.
-- Raouf: Raouf: The great hall is rendered at 8192 x 4096, with the altar and the court outside its open door. The view through a door can now be rendered in one piece across the join of the picture.
+- Raouf: The view before the inner doors is rendered at 8192 x 4096, with the altar outside the open door. Nineteen of the 20 day views now have this size; the Holy of Holies is left. The repaired stonework, with its paved doorway, is packed in `studio/pack`.
+- Raouf: The view among the lampstands is rendered at 8192 x 4096, with the lamp keeper in his three poses and the altar outside the open door.
+- Raouf: The great hall is rendered at 8192 x 4096, with the altar and the court outside its open door. The view through a door can now be rendered in one piece across the join of the picture.
 - Raouf: The porch of the Temple is new by day at 8192 x 4096. The bronze altar, the Sea, the hills and the city now show through its opening; they had been left out of every picture taken indoors. The dark hole in the floor of the doorway is paved, in the page too. Dusk and night of the porch are still the older pictures.
 - Raouf: All nine views of the Tabernacle are new by day at 8192 x 4096. Oholiab, the woman of the mirrors and Bezalel are finer in all three poses, and the camp seen from above has its twelve cloth standards. Dusk and night of the Tabernacle are still the older pictures, with flat flags and dark bushes.
 - Raouf: The view before the altar of the Tabernacle is new by day at 8192 x 4096, and Ithamar is finer when he talks and reacts.
