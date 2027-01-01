@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+- Raouf: Raouf: The great hall is rendered at 8192 x 4096, with the altar and the court outside its open door. The view through a door can now be rendered in one piece across the join of the picture.
 - Raouf: The porch of the Temple is new by day at 8192 x 4096. The bronze altar, the Sea, the hills and the city now show through its opening; they had been left out of every picture taken indoors. The dark hole in the floor of the doorway is paved, in the page too. Dusk and night of the porch are still the older pictures.
 - Raouf: All nine views of the Tabernacle are new by day at 8192 x 4096. Oholiab, the woman of the mirrors and Bezalel are finer in all three poses, and the camp seen from above has its twelve cloth standards. Dusk and night of the Tabernacle are still the older pictures, with flat flags and dark bushes.
 - Raouf: The four views in the Temple's court are new by day at 8192 x 4096: the gate, the steps, the bronze Sea and the wheeled stands. The gate opens on the living street and roofs show over the south wall. Solomon, the trumpeter and Huram are finer in all three poses. Dusk and night of these four are still the older pictures without the city.
